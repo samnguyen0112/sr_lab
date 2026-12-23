@@ -6,7 +6,10 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
+from motion import estimate_motion
+
 LABELS = {
+    "deblur": "Khử mờ",
     "learned": "Phục hồi AI",
     "denoise": "Khử nhiễu",
     "ml_denoise": "Khử nhiễu AI",
@@ -21,6 +24,10 @@ LABELS = {
 # sigma 1.5 or more scores above .85. See NGHIEN-CUU.md.
 BLUR_SIGMA = .80
 BLUR_SIGMA_LARGE = 1.10
+# Spectrum match (0-1) with a straight camera shake. Auto deblurs only when sure:
+# curved shake and regular textures often reach .75, and deblurring them does harm.
+MOTION_SURE = .80
+MOTION_GUESS = .60
 
 
 def _crops(gray: np.ndarray, size: int = 288):
@@ -47,20 +54,28 @@ def _noise(patch: np.ndarray) -> float:
     return float(np.median(np.abs(vals-np.median(vals)))/.67449)
 
 
-def _edge_sigma(patch: np.ndarray) -> float | None:
+def _edge_sigma(patch: np.ndarray, angle: float | None = None) -> float | None:
     """Edge spread as a Gaussian sigma in pixels (gradient ratio, Zhuo & Sim 2011).
 
     Re-blurring weakens a sharp edge more than one that is already soft. The
     lower quartile follows the sharpest edges, so a blurred background alone
-    does not count. None means too few edges to judge.
+    does not count. With an angle, only edges crossed in that direction are
+    used. None means too few edges to judge.
     """
     if min(patch.shape)<32:
         return None
     def slope(x):
-        return cv.magnitude(cv.Sobel(x,cv.CV_32F,1,0,scale=.125),cv.Sobel(x,cv.CV_32F,0,1,scale=.125))
+        return cv.Sobel(x,cv.CV_32F,1,0,scale=.125),cv.Sobel(x,cv.CV_32F,0,1,scale=.125)
     a=cv.GaussianBlur(patch.astype(np.float32),(0,0),.6)
-    g,soft=slope(a),slope(cv.GaussianBlur(a,(0,0),1.))
-    peak=(g>=cv.dilate(g,np.ones((3,3),np.uint8))-1e-3)&(g>max(3.,float(np.quantile(g,.90))))
+    gx,gy=slope(a)
+    g,soft=cv.magnitude(gx,gy),cv.magnitude(*slope(cv.GaussianBlur(a,(0,0),1.)))
+    use=np.ones(g.shape,bool)
+    if angle is not None:
+        t=np.radians(angle)
+        use=np.abs(gx*np.cos(t)+gy*np.sin(t))>.9*g
+        if use.sum()<25:
+            return None
+    peak=use&(g>=cv.dilate(g,np.ones((3,3),np.uint8))-1e-3)&(g>max(3.,float(np.quantile(g[use],.90))))
     peak[:4]=peak[-4:]=False
     peak[:,:4]=peak[:,-4:]=False
     if peak.sum()<25:
@@ -69,13 +84,26 @@ def _edge_sigma(patch: np.ndarray) -> float | None:
     return float(np.quantile(1/np.sqrt(ratio*ratio-1),.25))
 
 
-def _blur(gray: np.ndarray, size: int = 288) -> float | None:
+def _blur(gray: np.ndarray, size: int = 288, angle: float | None = None) -> float | None:
     """Sharpest of up to 9 regions: a photo is blurred only if all of it is."""
     h,w=gray.shape
     ph,pw=min(size,h),min(size,w)
-    found=[_edge_sigma(gray[y:y+ph,x:x+pw]) for y in sorted({0,(h-ph)//2,h-ph})
+    found=[_edge_sigma(gray[y:y+ph,x:x+pw],angle) for y in sorted({0,(h-ph)//2,h-ph})
            for x in sorted({0,(w-pw)//2,w-pw})]
     return min((s for s in found if s is not None),default=None)
+
+
+def _shake(gray: np.ndarray, limit: float) -> dict | None:
+    """Best straight-shake guess; sure if edges are also soft along its path."""
+    found=estimate_motion(gray)
+    if found is None or found[2]<MOTION_GUESS:
+        return None
+    length,angle,match=found
+    along=_blur(gray,angle=angle)
+    if along is not None and along<.75*limit:
+        return None  # crisp edges along the path: a sharp photo with regular texture
+    sure=match>=MOTION_SURE and along is not None and along>=limit
+    return {"length":length,"angle":angle,"match":round(match,2),"sure":sure}
 
 
 def _grid(patch: np.ndarray) -> float:
@@ -127,7 +155,9 @@ def analyze(rgb: np.ndarray) -> dict:
     face=_face_count(gray)
     blur=_blur(gray)
     # Full-size phone photos are always a little soft at pixel level.
-    blurred=blur is not None and blur>=(BLUR_SIGMA if h*w<=4_000_000 else BLUR_SIGMA_LARGE)
+    limit=BLUR_SIGMA if h*w<=4_000_000 else BLUR_SIGMA_LARGE
+    blurred=blur is not None and blur>=limit
+    motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
     if noise>=7.2:
         method,strength,reason="ml_denoise",min(.70,max(.35,noise/30)),(
@@ -135,6 +165,9 @@ def analyze(rgb: np.ndarray) -> dict:
     elif noise>=3.8:
         method,strength,reason="denoise",.40,(
             "Có dấu hiệu nhiễu nhẹ ở vùng phẳng. Bắt đầu nhẹ để tránh làm bệt kết cấu.")
+    elif motion and motion["sure"]:
+        method,strength,reason="deblur",.75,(
+            f"Ảnh có vẻ bị rung khoảng {motion['length']} px theo góc {motion['angle']}°. Nếu thấy bóng đôi hoặc gợn sóng, hãy giảm độ mạnh.")
     elif blurred:
         method,strength,reason="learned",.80,(
             "Các cạnh đều mềm, ảnh có vẻ bị mờ. Nếu vệt mờ kéo dài theo một hướng, hãy thử Khử mờ với Rung có hướng.")
@@ -151,5 +184,14 @@ def analyze(rgb: np.ndarray) -> dict:
         method,strength,reason="phone",.40,(
             "Không thấy một lỗi nổi trội qua các vùng lấy mẫu. Thử chỉnh ảnh điện thoại nhẹ, hoặc giữ gốc nếu ảnh đã ổn.")
     return {"method":method,"label":LABELS[method],"strength":round(strength,2),"reason":reason,
-            "width":w,"height":h,"signals":{"noise":round(noise,2),"blockiness":round(block,2),
+            "motion":motion,"width":w,"height":h,"signals":{"noise":round(noise,2),"blockiness":round(block,2),
             "face_count":face,"softness":None if blur is None else round(blur,2),"contrast":round(contrast,2)}}
+
+
+def resolve_auto(rgb: np.ndarray, strength: float, params: dict | None) -> tuple[str, float, dict]:
+    """Turn "auto" into a concrete method, strength and blur settings."""
+    choice=analyze(rgb)
+    params=dict(params or {})
+    if choice["method"]=="deblur":
+        params.update(motion=float(choice["motion"]["length"]),angle=float(choice["motion"]["angle"]))
+    return choice["method"],min(1.,strength*choice["strength"]/.55),params

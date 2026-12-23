@@ -16,7 +16,7 @@ Có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×**
 | Ảnh nhỏ, hơi mềm, có cả nhiễu/nén vừa phải | **Phục hồi AI 1×, 45–55%**. Mô hình học sâu xử lý ngay trên lưới gốc. Kéo thấp hơn nếu da, chữ hoặc lá cây trông giả/bệt. |
 | Ảnh chat/JPEG bị khối vuông, viền răng bất thường | **Giảm nén AI (DnCNN-3), 50–65%**; so với Giảm lỗi JPEG cổ điển. Không phải cứ đuôi JPG là cần dùng. |
 | Ảnh đêm có hạt, cạnh vẫn rõ | **Khử nhiễu AI (FFDNet)** hoặc cổ điển, khoảng 35–55%. Bắt đầu nhẹ nếu muốn giữ hạt ảnh và tóc. |
-| Rung một hướng rõ hoặc mờ mềm đều | **Khử mờ** với đúng kiểu và mức vừa phải. Sai hướng độ dài có thể làm ảnh tệ hơn. Nếu không đoán được kiểu lỗi, thử **Phục hồi AI** rồi kiểm tra trước/sau, không mặc định sẽ thành công. |
+| Rung một hướng rõ hoặc mờ mềm đều | **Khử mờ** với đúng kiểu và mức vừa phải. Sai hướng độ dài có thể làm ảnh tệ hơn. Bấm **Ước lượng từ ảnh** để tool tự tìm góc và độ dài vệt rung thẳng. Nếu không đoán được kiểu lỗi, thử **Phục hồi AI** rồi kiểm tra trước/sau, không mặc định sẽ thành công. |
 | Ảnh nhỏ nhưng đã sạch, chỉ muốn cạnh rõ hơn | **Tăng chi tiết 1×, 35–50%**. Chỉ tăng tương phản quanh cấu trúc đang có; không phải khôi phục chi tiết biến mất. |
 | Ảnh người | **Chân dung**, ưu tiên chuyển tông nhẹ, giữ vân da. Không dựng lại hay thay hình học khuôn mặt. |
 | Ảnh hồ, cây cối, kiến trúc | **Phong cảnh**, cho tương phản cục bộ rõ hơn mà vẫn giới hạn quầng ở cạnh lớn. |
@@ -34,7 +34,7 @@ Có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×**
 - Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. CPU mất khoảng 25 giây cho mỗi megapixel đầu vào trên máy đã thử (Core Ultra 7 155H, 8 luồng).
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
 
-**Gợi ý tự động** xét dấu hiệu hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh mờ đều được chuyển sang Phục hồi AI. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ: nếu ảnh rung theo một hướng, hãy tự chọn Khử mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
+**Gợi ý tự động** xét dấu hiệu hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
 
 **Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 18 giây mỗi megapixel, tức vài phút cho ảnh 12 MP; giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
 

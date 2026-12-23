@@ -205,6 +205,9 @@ aside{padding:15px 17px}
 #blurTools input{margin:6px 0 2px;width:100%;cursor:pointer}
 #blurTools .seg button{font-size:12px;height:30px}
 #blurTools .seg{margin-bottom:10px}
+#findMotion{width:100%;padding:7px;font-size:12px;color:var(--green);margin-bottom:8px}
+#motionNote{margin:0 0 8px;font-size:12px;line-height:1.45}
+#motionNote:empty{display:none}
 #blurHelp{margin:5px 0 0;font-size:12px;color:var(--muted)}
 #measure{padding-top:12px;margin-top:14px;border-top:1px solid var(--line)}
 #measure select{max-width:58%;font-size:12px;padding:7px}
@@ -356,8 +359,8 @@ aside{padding:15px 17px}
 <div id="blurMode" class="seg" role="group" aria-label="Dạng mờ cần khử"><button id="gaussian" aria-pressed="true">Mờ mềm</button><button id="directional" aria-pressed="false">Rung có hướng</button></div>
 <div id="gaussianParams"><div class="between"><label for="blur">Độ mờ (σ)</label><output id="blurValue" for="blur"></output></div>
 <input type="range" min="0.4" max="2.8" step="0.1" value="1.2" id="blur"></div>
-<div id="motionParams" hidden><div class="between"><label for="motion">Độ dài vệt rung</label><output id="motionValue" for="motion"></output></div>
-<input type="range" min="1" max="20" step="1" value="9" id="motion">
+<div id="motionParams" hidden><button id="findMotion" class="btn">Ước lượng từ ảnh</button><p id="motionNote" role="status"></p><div class="between"><label for="motion">Độ dài vệt rung</label><output id="motionValue" for="motion"></output></div>
+<input type="range" min="1" max="30" step="1" value="9" id="motion">
 <div class="between"><label for="angle">Góc rung</label><output id="angleValue" for="angle"></output></div>
 <input type="range" min="-180" max="180" step="1" id="angle" value="0"></div>
 <p id="blurHelp"></p></div>
@@ -374,7 +377,7 @@ aside{padding:15px 17px}
 <li><b>Ảnh nhỏ hoặc bị nhiều lỗi nhẹ:</b> thử <b>Phục hồi AI · Real-ESRGAN 1×</b> ở 35–55%, xem 100% để đối chiếu chữ nhỏ, tóc và họa tiết. <b>Tự động</b> dùng phép đo cạnh, nhiễu và dấu hiệu nén để chọn cách xử lý. Đây chỉ là gợi ý, không xác định chắc nguyên nhân ảnh xấu.</li>
 <li><b>Chân dung, Phong cảnh, Ảnh điện thoại</b> chỉnh chi tiết và màu theo loại ảnh. Các chế độ này không thay mặt, không tự sinh chữ và không bảo đảm lấy lại chi tiết nguồn. Với da hoặc chữ, giảm độ mạnh nếu thấy mất kết cấu hoặc quầng cạnh.</li>
 <li><b>Công cụ nâng cao</b> tách khử nhiễu, giảm lỗi JPEG (gồm DnCNN-3), khử mờ và xử lý kết hợp. Chế độ So sánh xử lý các phương pháp độc lập trên cùng một ảnh gốc.</li>
-<li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
+<li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Bấm <b>Ước lượng từ ảnh</b> để tool tự tìm góc và độ dài; cách này chỉ đúng khi tay rung gần như thẳng. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
 <li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
 <li><b>Tải PNG</b> để lưu phương pháp đang chọn trong mục Kết quả. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100% hay 200% không làm thay đổi tệp tải về.</li>
 <li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
@@ -392,7 +395,7 @@ aside{padding:15px 17px}
 const $=id=>document.getElementById(id);
 const all=selector=>Array.from(document.querySelectorAll(selector));
 const methods={
- auto:["Tự động","Chọn cách xử lý","Ước lượng dấu hiệu nhiễu, nhòe và nén để chọn cách xử lý. Soi lại ở 100%, vì gợi ý có thể nhầm."],
+ auto:["Tự động","Chọn cách xử lý","Ước lượng dấu hiệu nhiễu, nhòe, rung tay và nén để chọn cách xử lý. Soi lại ở 100%, vì gợi ý có thể nhầm."],
  learned:["Phục hồi AI","Real-ESRGAN 1×","Thử khi ảnh nhỏ có nhiều lỗi nhẹ như nhiễu, nén hoặc nhòe. Mô hình chỉ tạo hiệu chỉnh ở 1×; hãy soi chữ, tóc và họa tiết ở 100% vì chi tiết có thể sai."],
  portrait:["Chân dung","Giữ kết cấu da","Giảm nhiễu nhẹ và làm rõ nét vừa phải, không tái tạo khuôn mặt. Kiểm tra chi tiết da ở 100%."],
  landscape:["Phong cảnh","Kết cấu & đường nét","Làm rõ đường viền và kết cấu. Hạ độ mạnh nếu thấy viền sáng hoặc bầu trời bị lộ nhiễu."],
@@ -418,7 +421,7 @@ const presets=new Set(["auto","learned","portrait","landscape","phone"]);
 const excludeBenchmark=new Set(["auto","portrait","landscape","phone","photo","detail"]);
 const defaults=["learned","deblur","restore"];
 const useCaseDefault=["auto"];
-const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,active:null};
+const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,motionNote:"",active:null};
 let sample,cleanSample,sampleName,reportUrl;
 const isDemo=()=>!!sample&&[sample,cleanSample].includes(state.source?.file);
 const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur");
@@ -540,7 +543,8 @@ function update(){
  $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":s.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
  all("aside button,aside input,aside select,#open,#choose,#toggleSample").forEach(el=>el.disabled=busy());
  $("toggleSample").hidden=!sample;
- $("analyze").disabled=busy()||!s;
+ $("analyze").disabled=$("findMotion").disabled=busy()||!s;
+ $("motionNote").textContent=state.motionNote;
  $("run").disabled=busy()||!s||(state.multi&&n<2)||tooBig();
  const tooLarge=s&&s.w*s.h>4000000;
  $("bench").disabled=$("run").disabled||!measuring().length||tooLarge;
@@ -575,7 +579,7 @@ async function load(file){
    notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.");
   }
   if(state.source)URL.revokeObjectURL(state.source.url);
-  state.source={file,url,w,h};url=null;state.analysis=null;
+  state.source={file,url,w,h};url=null;state.analysis=null;state.motionNote="";
   $("fileName").textContent=file===sample?"NASA · Mẫu có nhiễu":file===cleanSample?"NASA · Mẫu sạch":file.name;
   $("fileMeta").textContent=dims(w,h)+" px · "+bytes(file.size);
   
@@ -633,7 +637,7 @@ $("directional").onclick=()=>motionMode(true);
 for(const k of ["strength","angle","motion","blur"])$(k).oninput=parameterChange;
 $("reset").onclick=()=>{
  state.scale=1;fillDegradations();
- state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.analysis=null;$("advanced").open=false;
+ state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.analysis=null;state.motionNote="";$("advanced").open=false;
  for(const [key,value] of Object.entries({strength:55,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
  notify();releaseResults();zoom(0);update();
 };
@@ -751,6 +755,18 @@ function stopServer(){
  if(!state.job)return;
  const body=new FormData();body.append("job",state.job.id);navigator.sendBeacon("/api/cancel",body);
 }
+$("findMotion").onclick=async()=>{
+ if(busy()||!state.source)return;
+ state.analyzing=true;state.motionNote="Đang tìm vệt rung…";update();
+ let found=null;
+ try{
+  const {motion:m}=await (await request("analyze",{})).json();
+  found=m;
+  state.motionNote=m?"Tìm thấy vệt rung khoảng "+m.length+" px, góc "+m.angle+"°. "+(m.sure?"Độ tin cậy cao.":"Độ tin cậy thấp: hãy so trước/sau, giảm độ mạnh nếu thấy bóng đôi."):"Không thấy vệt rung thẳng. Hãy chỉnh tay, hoặc dùng Phục hồi AI nếu ảnh mờ đều.";
+ }catch(e){state.motionNote="Chưa phân tích được ảnh: "+e.message}
+ finally{state.analyzing=false}
+ if(found){$("motion").value=found.length;$("angle").value=found.angle;parameterChange()}else update();
+};
 async function run(benchmark){
  if(busy()||!state.source||$(benchmark?"bench":"run").disabled)return;
  notify();
@@ -771,7 +787,8 @@ async function run(benchmark){
      const img=new Image();img.src=url;await img.decode();signal.throwIfAborted();
      if(img.naturalWidth!==w*k||img.naturalHeight!==h*k)throw Error("Kích thước kết quả không đúng. Đã hủy tải kết quả này.");
      const picked=res.headers.get("X-Applied-Method");
-     const detail=id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]:"";
+     const [px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
+     const detail=id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+(px?" (rung "+px+" px, "+deg+"°)":""):"";
      state.outputs.set(id,{url,size:blob.size,w:w*k,h:h*k,detail,ms:Number(res.headers.get("X-Elapsed-Ms"))});
     }catch(e){URL.revokeObjectURL(url);throw e}
     result(id);

@@ -138,7 +138,7 @@ def parameters():
         angle = float(request.form.get('angle','0'))
         if (not all(map(math.isfinite,(strength,blur,motion,angle))) or
             not 0 <= strength <= 1 or not .4 <= blur <= 2.8 or
-            not (motion==0 or 1<=motion<=20) or not -180<=angle<=180):
+            not (motion==0 or 1<=motion<=30) or not -180<=angle<=180):
             raise ValueError
         return strength,{'blur':blur,'motion':motion,'angle':angle}
     except ValueError:
@@ -208,16 +208,16 @@ def restore_endpoint():
         t = perf_counter()
         actual, applied_strength = method, strength
         if method=='auto' and strength:
-            from recommendations import analyze
-            choice=analyze(rgb)
-            actual=choice['method']
-            applied_strength=min(1.,strength*choice['strength']/.55)
+            from recommendations import resolve_auto
+            actual,applied_strength,params=resolve_auto(rgb,strength,params)
         result = restore_image(rgb,actual,applied_strength,params)
         elapsed = (perf_counter()-t)*1000
         if result.shape != rgb.shape:
             raise RuntimeError('Native-only invariant failed.')
         response = png_response(result,alpha,profile,f'sr-lab-{method}-1x.png',elapsed)
     response.headers['X-Applied-Method'] = actual
+    if actual in ('deblur','restore') and params['motion']:
+        response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"
     response.headers['X-Applied-Strength'] = f'{applied_strength:.3f}'
     return response
 

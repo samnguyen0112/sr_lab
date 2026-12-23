@@ -14,7 +14,7 @@ Một ảnh rất nhỏ không đủ thông tin để xác nhận lông mi, ch�
 - **Giữ thuật toán chuyên biệt:** Non-local Means cho nhiễu, phát hiện pha lưới JPEG để làm mềm ranh giới khối vừa phải, Wiener điều chuẩn cho mờ Gaussian/vệt chuyển động nếu đoán được kernel. Phục hồi kết hợp v3 dùng ba bước giảm lỗi với cường độ hạ bớt; không mặc định tốt nhất. [OpenCV Motion Deblur](https://docs.opencv.org/4.x/d1/dfd/tutorial_motion_deblur_filter.html).
 - **Chân dung/Phong cảnh/Ảnh điện thoại:** áp dụng các lớp cơ sở giữ cạnh ở các mức khác nhau. Chân dung giảm tác động ở vùng màu gần da (không phải mask khuôn mặt chính xác), phong cảnh ưu tiên tương phản kết cấu có sẵn, điện thoại nâng tối và kiểm soát nhiễu tần số cao. Không đổi hình học mặt hay sinh thêm mắt/tóc. [He, Sun & Tang: Guided Image Filtering](https://people.csail.mit.edu/kaiming/eccv10/index.html).
 - **Tăng chi tiết 1×:** dùng độ nhất quán hướng của cạnh để hạn chế tăng hạt đơn lẻ, chặn quầng sáng/tối bằng giới hạn lân cận. Không chạy dịch vụ bên ngoài.
-- **Gợi ý tự động:** lấy vài crop native; đo dấu hiệu hạt trên vùng phẳng, độ mờ của cạnh (mục 6), bước nhảy lặp chu kỳ 8, kiểm tra vùng giống khuôn mặt ở trung tâm. Số lượng khuôn mặt chỉ là dấu hiệu hướng dẫn bộ lọc, không nhận diện danh tính. Đây không phải bộ chẩn đoán loại mờ.
+- **Gợi ý tự động:** lấy vài crop native; đo dấu hiệu hạt trên vùng phẳng, độ mờ của cạnh (mục 6), vệt rung thẳng (mục 7), bước nhảy lặp chu kỳ 8, kiểm tra vùng giống khuôn mặt ở trung tâm. Số lượng khuôn mặt chỉ là dấu hiệu hướng dẫn bộ lọc, không nhận diện danh tính. Đây không phải bộ chẩn đoán loại mờ.
 
 ## 3. Cách đo
 
@@ -68,6 +68,31 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 | Mờ Gaussian σ = 1 | −0,06 dB | **+1,44 dB** |
 | Mờ Gaussian σ = 2 | −0,01 dB | **+0,95 dB** |
 | Mất nét, bán kính 3 px | +0,01 dB | **+0,45 dB** |
-| Rung 9 px | 0,00 dB | +0,06 dB |
+| Rung 9 px (trước khi có mục 7) | 0,00 dB | +0,06 dB |
 
-17/20 ảnh mờ được nhận ra (trước đó 0/20). Rung có hướng vẫn gần như không cải thiện: mô hình không khử được rung, cần Khử mờ với đúng hướng và độ dài.
+17/20 ảnh mờ được nhận ra (trước đó 0/20). Riêng rung có hướng gần như không cải thiện, vì mô hình này không khử được rung; mục 7 xử lý phần đó.
+
+## 7. Tự ước lượng vệt rung
+
+**Nguyên lý.** Rung thẳng dài L px theo góc θ là phép tích chập ảnh với một đoạn thẳng. Trong miền tần số, phổ ảnh bị nhân với |sinc|, tạo ra các vạch tối song song: khoảng cách vạch cho biết L, hướng vạch cho biết θ. Đây là ý tưởng kinh điển của [Cannon, 1976](https://doi.org/10.1109/TASSP.1976.1162770).
+
+**Cách làm** (`motion.py`):
+1. Cắt ảnh thành các ô 128×128 chồng nhau, nhân cửa sổ Hann, lấy log phổ công suất rồi trung bình. Nội dung riêng của từng ô triệt tiêu dần, còn vạch do rung giữ nguyên.
+2. Trừ trung bình theo từng vòng tần số để chỉ còn thành phần có hướng. Bỏ hai trục ngang/dọc, nơi có biên ảnh và lưới JPEG.
+3. So tương quan với mẫu của mọi cặp L = 3–30 px, θ = 0–175° (bước 5°), rồi dò mịn từng 1 px và 1°.
+4. Khử mờ bằng bộ lọc Wiener sẵn có với L, θ tìm được.
+
+**Khi nào Tự động khử rung.** Độ khớp phải từ 0,80 và các cạnh cắt ngang hướng rung cũng phải mềm. Nút **Ước lượng từ ảnh** báo cả kết quả từ 0,60 kèm nhãn độ tin cậy thấp.
+
+**Kết quả** ở độ mạnh mặc định, ảnh cắt giữa tối đa 384 px, thêm nhiễu σ = 2 và JPEG Q85. Mỗi ô ghi số ảnh được khử rung, mức tăng PSNR trung bình và thấp nhất của các ảnh đó:
+
+| Loại ảnh | 10 ảnh dùng khi chọn ngưỡng | 12 ảnh mới, góc và quỹ đạo mới |
+|---|---|---|
+| Rung thẳng | 43/50, +2,44 dB (thấp nhất +1,17) | 29/60, +2,46 dB (thấp nhất +0,90) |
+| Rung tay gần thẳng | 33/40, +1,79 dB (thấp nhất +0,16) | 21/48, +1,62 dB (thấp nhất −0,16) |
+| Rung tay cong nhiều | 1/40, −0,65 dB | 10/48, +0,81 dB (thấp nhất −0,82) |
+| Không rung (nét hoặc mờ đều) | 0/40 | 0/48 |
+
+**Đọc kết quả.** Cột phải mới là con số đáng tin, vì ngưỡng được chọn khi đã nhìn cột trái. Tool gần như không khử nhầm, nhưng bỏ sót nhiều. Với rung thẳng, 5 ảnh chụp nhiều chi tiết được nhận ra 25/25; 6 ảnh ít chi tiết, nền phẳng hoặc vốn đã mềm (tế bào, mặt trăng, võng mạc, chữ, bảng màu, đồng hồ) chỉ được 1/30.
+
+**Giới hạn.** Chỉ mô hình hóa một đoạn thẳng, giống nhau trên toàn ảnh. Rung cong, vật chuyển động riêng hoặc máy xoay không khớp giả thiết này. Với `clock_motion.png` của scikit-image, một ảnh đã nhòe sẵn, tool đo được 20 px theo góc 178° nhưng độ khớp 0,798 nên Tự động không khử; khử bằng tay làm rõ viền đồng hồ nhưng để lại vòng bóng.

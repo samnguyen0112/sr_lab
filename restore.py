@@ -103,9 +103,8 @@ def restore_image(rgb: np.ndarray, method: str, strength: float = .55,
     if strength==0:
         return rgb.copy()
     if method=="auto":
-        from recommendations import analyze
-        choice=analyze(rgb)
-        return restore_image(rgb,choice["method"],min(1.,strength*choice["strength"]/.55),params)
+        from recommendations import resolve_auto
+        return restore_image(rgb,*resolve_auto(rgb,strength,params))
     if method=="learned":
         from learned import learned_rgb
         return learned_rgb(rgb,strength)
