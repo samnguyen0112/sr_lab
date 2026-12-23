@@ -1,7 +1,7 @@
 """×1 RGB Gaussian denoising using the official KAIR FFDNet weights.
 
 The model sees packed 2×2 samples, never interpolated pixels. Only the matching
-12-layer CNN runs through OpenCV DNN; packing/sigma/odd-size handling are here.
+12-layer CNN runs through OpenVINO; packing/sigma/odd-size handling are here.
 See models_ml/README.md for provenance and conversion.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from runtime import inference_threads, tiles
+from engine import GPU_PIXELS, Network, blocks
 
 
 _MODEL = Path(__file__).resolve().parent / 'models_ml' / 'ffdnet_rgb_core.onnx'
@@ -22,25 +22,17 @@ _TILE = 320
 _HALO = 24
 
 
-def _load_net():
+def _load_net(gpu: bool = True) -> Network:
     try:
         data = _MODEL.read_bytes()
     except OSError as exc:
         raise RuntimeError('Thiếu mô hình FFDNet. Hãy giải nén lại toàn bộ SR Lab.') from exc
     if hashlib.sha256(data).hexdigest() != _SHA:
         raise RuntimeError('Tệp FFDNet không khớp SHA-256. Hãy giải nén lại bản gốc.')
-    # Pass bytes, not a system-dependent ANSI path on Windows. One network per
-    # request keeps the mutable setInput/forward state isolated between jobs.
-    net = cv.dnn.readNetFromONNX(np.frombuffer(data, dtype=np.uint8))
-    net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
-    net.setPreferableTarget(cv.dnn.DNN_TARGET_CPU)
-    return net
+    return Network(data, gpu)
 
 
 def _tile_rgb(net, rgb: np.ndarray, sigma: float) -> np.ndarray:
-    h, w = rgb.shape[:2]
-    if h % 2 or w % 2:
-        rgb = cv.copyMakeBorder(rgb, 0, h % 2, 0, w % 2, cv.BORDER_REPLICATE)
     ph, pw = rgb.shape[0] // 2, rgb.shape[1] // 2
     packed = np.empty((1, 13, ph, pw), dtype=np.float32)
     # FFDNet PixelUnshuffle order: channel, row offset, column offset.
@@ -48,10 +40,9 @@ def _tile_rgb(net, rgb: np.ndarray, sigma: float) -> np.ndarray:
     packed[0, :12] = planes.reshape(12, ph, pw)
     packed[0, 12] = sigma
     packed *= np.float32(1.0 / 255.0)
-    net.setInput(packed)
-    out = net.forward()
+    out = net(packed)
     unpacked = out.reshape(3, 2, 2, ph, pw).transpose(3, 1, 4, 2, 0)
-    clean = unpacked.reshape(2 * ph, 2 * pw, 3)[:h, :w]
+    clean = unpacked.reshape(2 * ph, 2 * pw, 3)
     return np.rint(np.clip(clean * 255.0, 0, 255)).astype(np.uint8)
 
 
@@ -59,18 +50,15 @@ def _process(rgb: np.ndarray, sigma: float, tile: int) -> np.ndarray:
     if tile < 2 or tile % 2:
         raise ValueError('FFDNet tile size must be even and positive.')
     h, w = rgb.shape[:2]
-    net = _load_net()
+    net = _load_net(h * w > GPU_PIXELS)
+    if h % 2 or w % 2:
+        rgb = cv.copyMakeBorder(rgb, 0, h % 2, 0, w % 2, cv.BORDER_REPLICATE)
     out = np.empty_like(rgb)
-    with inference_threads():
-        for y, x in tiles(h, w, tile):
-            # Even origins preserve the packet phase. Each core pixel has
-            # exactly the same input context as in whole-frame inference.
-            y0, x0 = max(0, y - _HALO), max(0, x - _HALO)
-            y1, x1 = min(h, y + tile), min(w, x + tile)
-            block = rgb[y0:y1 + _HALO, x0:x1 + _HALO]
-            clean = _tile_rgb(net, block, sigma)
-            out[y:y1, x:x1] = clean[y-y0:y1-y0, x-x0:x1-x0]
-    return out
+    # Even sizes keep every block on the packet grid. Each core pixel has
+    # exactly the same input context as in whole-frame inference.
+    for core, block, inside in blocks(*rgb.shape[:2], tile, _HALO):
+        out[core] = _tile_rgb(net, rgb[block], sigma)[inside]
+    return out[:h, :w]
 
 
 def ffdnet_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:

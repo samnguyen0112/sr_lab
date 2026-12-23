@@ -53,10 +53,8 @@ class SuperResTests(unittest.TestCase):
         # Two separately exported graphs of one checkpoint: mean phase = 1× residual.
         x = np.random.default_rng(5).random((1, 3, 23, 31), dtype=np.float32)
         full, native = superres._load(), learned._load()
-        full.setInput(x)
-        phases = full.forward()[0].reshape(3, 16, 23, 31).mean(1)
-        native.setInput(x)
-        np.testing.assert_allclose(phases + x[0], native.forward()[0], atol=2e-5)
+        phases = full(x)[0].reshape(3, 16, 23, 31).mean(1)
+        np.testing.assert_allclose(phases + x[0], native(x)[0], atol=2e-5)
 
     def test_tiles_have_no_seams(self):
         whole = superres._network(self.low, 4, 1., 320)

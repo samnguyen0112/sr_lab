@@ -2,13 +2,13 @@
 
 Hai tab **Ảnh | Video** nằm trên đầu trang; phần tab Video ở [bên dưới](#tab-video-video-super-resolution).
 
-Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×** phục hồi ảnh ở nguyên kích thước: 320 × 240 vẫn là 320 × 240. **Phóng ×2 / ×4** là Super Resolution thật: 320 × 240 thành 1280 × 960, với điểm ảnh mới do Real-ESRGAN dự đoán. Zoom trong phần so sánh chỉ đổi cách xem. Ứng dụng chạy trên máy bạn (ảnh dùng CPU, video dùng GPU nếu có); sau khi cài thư viện, không cần mạng để xử lý, không tải ảnh lên bên thứ ba.
+Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×** phục hồi ảnh ở nguyên kích thước: 320 × 240 vẫn là 320 × 240. **Phóng ×2 / ×4** là Super Resolution thật: 320 × 240 thành 1280 × 960, với điểm ảnh mới do Real-ESRGAN dự đoán. Zoom trong phần so sánh chỉ đổi cách xem. Ứng dụng chạy trên máy bạn (mô hình AI dùng GPU Intel nếu có, không thì dùng CPU); sau khi cài thư viện, không cần mạng để xử lý, không tải ảnh lên bên thứ ba.
 
 ## Cài và chạy
 
 1. Tắt SR Lab cũ bằng Ctrl+C. Giải nén v4 vào **thư mục mới**.
 2. Cài Python 3.12 x64 và Python Launcher nếu chưa có. Trên Windows, chạy **`START-WINDOWS.bat`** rồi mở http://127.0.0.1:7860.
-3. Trên Linux/macOS: `python3.12 -m venv .venv`, `.venv/bin/python -m pip install -r requirements-lock.txt`, `.venv/bin/python app.py`.
+3. Trên Linux/macOS (máy Mac cần chip Apple Silicon): `python3.12 -m venv .venv`, `.venv/bin/python -m pip install -r requirements-lock.txt`, `.venv/bin/python app.py`.
 4. Dùng gợi ý hoặc chọn một phương pháp. Xem Trước/Sau ở 100% trước khi tải PNG. Khi ảnh đã tốt, **0% là điểm đối chứng**: nhận lại pixel nguồn sau giải mã và xoay EXIF, không ép dùng bộ lọc.
 
 ## Chọn đúng chế độ
@@ -33,12 +33,12 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 
 - **Độ mạnh** trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng giữa nét và đúng; 100% nét nhất nhưng PSNR thường thấp hơn bicubic.
 - **AI có thể bịa chi tiết.** Trong thử nghiệm, chữ nhỏ bị mờ được vẽ lại thành chữ khác. Không dùng để đọc chữ, biển số hay nhận mặt.
-- Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. CPU mất khoảng 25 giây cho mỗi megapixel đầu vào trên máy đã thử (Core Ultra 7 155H, 8 luồng).
+- Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×2 và 2,5 giây với ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
 
 **Gợi ý tự động** xét dấu hiệu hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
 
-**Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 18 giây mỗi megapixel, tức vài phút cho ảnh 12 MP; giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
+**Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 1,5 giây mỗi megapixel, tức khoảng 18 giây cho ảnh 12 MP (chỉ dùng CPU: khoảng 5,5 giây mỗi megapixel); giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
 
 ## Tab Video (Video Super Resolution)
 
@@ -53,7 +53,8 @@ Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọ
 - **So sánh** chạy cả ba cách một lượt. Phát chậm 0,25× để thấy nhấp nháy, tạm dừng rồi chọn 100% để soi chi tiết.
 - **Đo PSNR, SSIM & nhấp nháy** lấy tối đa 24 khung, làm xấu rồi phóng lại, xuất được CSV. Nên chọn video nét.
 - **Giới hạn:** tệp tối đa 512 MiB, mỗi lần tối đa 20 giây, video ra tối đa 3840 × 2160 (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps.
-- **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,4 giây mỗi khung 640 × 360 và 1,5 giây mỗi khung 1280 × 720. Đoạn 10 giây, 30 fps mất khoảng 2 phút và 8 phút. Không có GPU phù hợp thì tool tự chuyển sang CPU, phần AI chậm hơn khoảng 11 lần.
+- **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,2 giây mỗi khung 640 × 360 và 0,9 giây mỗi khung 1280 × 720. Đoạn 10 giây, 30 fps mất khoảng 1 phút và 4,5 phút. Không có GPU Intel (kể cả máy dùng NVIDIA hay AMD) thì tool chạy bằng CPU, cả quá trình chậm hơn khoảng 4 lần.
+- **Bộ chạy AI** là OpenVINO: tải thêm khoảng 90 MB, chiếm khoảng 250 MB sau khi cài. Mặc định gói này gửi thống kê sử dụng tới Google Analytics; SR Lab tắt việc đó trước khi nạp gói (`engine.py`) và có test kiểm tra.
 - **Định dạng:** MP4, MOV, MKV, WebM, AVI, TS, FLV. Video HDR của điện thoại được đổi về SDR. Định dạng trình duyệt không phát được thì hiện ảnh tĩnh, vẫn xử lý bình thường.
 - **AI có thể bịa chi tiết**, giống như với ảnh. Không dùng để đọc biển số hay nhận mặt.
 

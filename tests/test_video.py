@@ -1,4 +1,4 @@
-"""Video tab: file reading, GPU model, temporal fusion, API and page wiring."""
+"""Video tab: file reading, frame model, temporal fusion, API and page wiring."""
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,12 +12,13 @@ import unittest
 import cv2 as cv
 import numpy as np
 
+import engine
 import video_api
 import video_io
 import video_sr
 from app import app
 from benchmark import _scores
-from superres import interpolate, model_bytes
+from superres import interpolate, upscale_rgb
 
 ROOT = Path(__file__).resolve().parents[1]
 PHOTO = cv.cvtColor(cv.imdecode(np.fromfile(ROOT/'examples/nasa-astronaut.png', np.uint8), 1), cv.COLOR_BGR2RGB)
@@ -122,57 +123,18 @@ class ReadingTests(unittest.TestCase):
 
 
 class ModelTests(unittest.TestCase):
-    def test_renamed_layers_give_identical_output(self):
-        original = model_bytes()
-        renamed = video_sr.fusable_model(original)
-        self.assertEqual((original.count(b'\x05PRelu'), renamed.count(b'\rChannelsPReLU')), (33, 33))
-        self.assertNotIn(b'\x05PRelu', renamed)
-        blob = cv.dnn.blobFromImage(pan(1)[0], 1/255.)
-        outputs = []
-        for model in (original, renamed):
-            net = cv.dnn.readNetFromONNX(np.frombuffer(model, np.uint8))
-            net.setInput(blob)
-            outputs.append(net.forward().copy())
-        np.testing.assert_array_equal(*outputs)
-
-    def test_wrong_or_failing_gpu_falls_back_to_cpu(self):
-        frame = pan(1)[0]
-        want = video_sr.FrameNet(gpu=False).upscale(frame, 2, 1.)
-        real = video_sr.FrameNet._forward
-
-        def broken(kind):
-            state = {'first': True}
-
-            def forward(net, rgb):
-                if state.pop('first', False):
-                    if kind == 'error':
-                        raise cv.error('no memory')
-                    return real(net, rgb)+.2
-                return real(net, rgb)
-            return staticmethod(forward)
-
-        for kind in ('error', 'garbage'):
-            with self.subTest(kind), patch.object(video_sr, 'gpu_name', return_value='Test GPU'):
-                net = video_sr.FrameNet()
-                net._net = net._load(False)
-                with patch.object(video_sr.FrameNet, '_forward', broken(kind)):
-                    out = net.upscale(frame, 2, 1.)
-                self.assertEqual(net.device, '')
-                np.testing.assert_array_equal(out, want)
-
-    @unittest.skipUnless(video_sr.gpu_name(), 'no OpenCL GPU')
-    def test_gpu_matches_cpu(self):
-        net = video_sr.FrameNet()
-        frame = pan(1, 120, 160)[0]
-        out = net.upscale(frame, 4, 1.)
-        self.assertTrue(net.device)
-        difference = np.abs(out.astype(int)-video_sr.FrameNet(gpu=False).upscale(frame, 4, 1.))
-        self.assertLessEqual(int(difference.max()), 1)
-
     def test_strength_zero_is_bicubic(self):
-        with patch.object(video_sr.FrameNet, '_forward', side_effect=AssertionError):
-            out = video_sr.FrameNet(gpu=False).upscale(pan(1)[0], 2, 0.)
+        net = video_sr.FrameNet(gpu=False)
+        with patch.object(net, '_net', side_effect=AssertionError):
+            out = net.upscale(pan(1)[0], 2, 0.)
         np.testing.assert_array_equal(out, interpolate(pan(1)[0], 2))
+
+    def test_frames_match_the_photo_mode(self):
+        # Photos use 32-bit tiles, videos a 16-bit whole frame where a GPU exists.
+        frame = pan(1, 120, 160)[0]
+        for scale in (2, 4):
+            difference = np.abs(video_sr.FrameNet().upscale(frame, scale, 1.).astype(int)-upscale_rgb(frame, scale))
+            self.assertLess(float(difference[40:-40, 40:-40].mean()), .6)
 
 
 class FusionTests(unittest.TestCase):
@@ -221,7 +183,7 @@ class FusionTests(unittest.TestCase):
 class ApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.cpu = patch.object(video_sr, 'gpu_name', return_value='')
+        cls.cpu = patch.object(engine, 'gpu_name', return_value='')
         cls.cpu.start()
         cls.client = app.test_client()
         cls.temp = TemporaryDirectory()

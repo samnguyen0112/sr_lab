@@ -13,6 +13,7 @@ from threading import BoundedSemaphore
 import cv2 as cv
 import numpy as np
 
+from engine import Network, as_input
 from runtime import inference_threads, tiles
 
 SCALES = (2, 4)
@@ -37,11 +38,8 @@ def model_bytes() -> bytes:
     return b
 
 
-def _load():
-    net = cv.dnn.readNetFromONNX(np.frombuffer(model_bytes(), dtype=np.uint8))
-    net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
-    net.setPreferableTarget(cv.dnn.DNN_TARGET_CPU)
-    return net
+def _load() -> Network:
+    return Network(model_bytes())
 
 
 def interpolate(plane: np.ndarray, scale: int, method: str = 'sr_bicubic') -> np.ndarray:
@@ -58,22 +56,27 @@ def _arrange(phases: np.ndarray, scale: int) -> np.ndarray:
     return p.transpose(3, 1, 4, 2, 0).reshape(h*scale, w*scale, 3)
 
 
+def blend(rgb: np.ndarray, phases: np.ndarray, scale: int, strength: float, soft: np.ndarray) -> np.ndarray:
+    """bicubic + strength × (AI − bicubic) as uint8; `soft` is the bicubic image."""
+    h, w = rgb.shape[:2]
+    base = cv.resize(rgb, (w*scale, h*scale), interpolation=cv.INTER_NEAREST).astype(np.float32)
+    sharp = np.clip(cv.scaleAdd(_arrange(phases, scale).astype(np.float32), 255., base), 0, 255)
+    return cv.convertScaleAbs(cv.addWeighted(sharp, strength, soft.astype(np.float32), 1-strength, 0))
+
+
 def _network(rgb: np.ndarray, scale: int, strength: float, tile: int = TILE) -> np.ndarray:
     h, w = rgb.shape[:2]
     out = interpolate(rgb, scale)
-    pad = cv.copyMakeBorder(rgb, HALO, HALO, HALO, HALO, cv.BORDER_REFLECT_101)
+    # Reflect past the edge up to a whole tile, so the network sees one input size.
+    pad = cv.copyMakeBorder(rgb, HALO, HALO + -h % tile, HALO, HALO + -w % tile, cv.BORDER_REFLECT_101)
     with _GATE, inference_threads():
         net = _load()
         for y, x in tiles(h, w, tile):
             ye, xe = min(h, y+tile), min(w, x+tile)
-            block = pad[y:ye+2*HALO, x:xe+2*HALO]
-            net.setInput(cv.dnn.blobFromImage(block, 1/255., swapRB=False))
-            core = net.forward()[0][:, HALO:HALO+ye-y, HALO:HALO+xe-x]
-            base = rgb[y:ye, x:xe].repeat(scale, 0).repeat(scale, 1).astype(np.float32)
-            sharp = np.clip(base + 255.*_arrange(core, scale), 0, 255)
+            block = pad[y:y+tile+2*HALO, x:x+tile+2*HALO]
+            phases = net(as_input(block))[0][:, HALO:HALO+ye-y, HALO:HALO+xe-x]
             area = np.s_[y*scale:ye*scale, x*scale:xe*scale]
-            soft = out[area].astype(np.float32)
-            out[area] = np.rint(soft + strength*(sharp-soft)).astype(np.uint8)
+            out[area] = blend(rgb[y:ye, x:xe], phases, scale, strength, out[area])
     return out
 
 

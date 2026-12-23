@@ -517,7 +517,7 @@ const methods={
  landscape:["Phong cảnh","Kết cấu & đường nét","Làm rõ đường viền và kết cấu. Hạ độ mạnh nếu thấy viền sáng hoặc bầu trời bị lộ nhiễu."],
  phone:["Ảnh điện thoại","Nhiễu & nén","Giảm nhiễu và vết nén nhẹ. Hữu ích khi ảnh đã qua xử lý hoặc lưu qua ứng dụng chat."],
  denoise:["Khử nhiễu","Non-local Means","Làm dịu hạt và đốm màu bằng các vùng ảnh tương tự. Giảm độ mạnh nếu mất kết cấu nhỏ."],
- ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu. Ảnh lớn có thể chạy lâu trên CPU."],
+ ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu."],
  deblock:["Giảm lỗi JPEG","Vết ô vuông","Xử lý ranh giới khối nén. Khi không phát hiện lưới JPEG rõ ràng, kết quả có thể không đổi."],
  jpeg_ai:["Giảm nén AI","DnCNN-3","Giảm vết ô vuông và viền do nén JPEG bằng mô hình DnCNN-3. Dùng trên ảnh đã nén, không nhằm đổi dung lượng tệp."],
  deblur:["Khử mờ","Mờ mềm / rung","Làm rõ cạnh theo dạng mờ bạn ước lượng. Chỉnh từng bước nhỏ để tránh viền sáng."],
@@ -868,7 +868,8 @@ function track(label){
   const p=await fetch("/api/progress/"+id).then(r=>r.json()).catch(()=>null);
   if(!p?.total||state.job?.id!==id)return;
   const now=performance.now();
-  if(!first||p.done<first.done)first={done:p.done,at:now};
+  // The first tile includes preparing the model, so it does not count.
+  if(!first?.done||p.done<first.done)first={done:p.done,at:now};
   const left=p.done>first.done?(now-first.at)/(p.done-first.done)*(p.total-p.done)/1000:0;
   $("progressText").textContent=label+" · "+Math.round(100*p.done/p.total)+"%"+(left>=60?" · còn khoảng "+Math.round(left/60)+" phút":left>=3?" · còn khoảng "+Math.round(left)+" giây":"");
  },700);

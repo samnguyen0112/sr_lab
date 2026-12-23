@@ -9,12 +9,14 @@ and vsr_bicubic only interpolates; both are there to compare against.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2 as cv
 import numpy as np
 
-from superres import _arrange, interpolate, model_bytes
+from engine import Network, as_input
+from superres import blend, interpolate, model_bytes
 
 VIDEO_METHODS = ('vsr_fusion', 'vsr_frame', 'vsr_bicubic')
 RADIUS = 2        # frames used on each side
@@ -25,125 +27,25 @@ _MIN_SIDE = 32    # optical flow needs a few pyramid levels
 
 # --- Network -----------------------------------------------------------------
 
-def _fields(data: bytes) -> Iterator[tuple[int, bytes | None, bytes]]:
-    """Split a protobuf message into (field number, payload, raw bytes)."""
-    i = 0
-
-    def varint() -> int:
-        nonlocal i
-        value = shift = 0
-        while True:
-            byte = data[i]
-            i += 1
-            value |= (byte & 127) << shift
-            shift += 7
-            if byte < 128:
-                return value
-
-    while i < len(data):
-        begin, key = i, varint()
-        if key & 7 == 2:
-            size = varint()
-            i += size
-            yield key >> 3, data[i-size:i], data[begin:i]
-        else:
-            if key & 7 == 0:
-                varint()
-            else:
-                i += 8 if key & 7 == 1 else 4
-            yield key >> 3, None, data[begin:i]
-
-
-def _field(number: int, payload: bytes) -> bytes:
-    out = bytearray()
-    for value in (number << 3 | 2, len(payload)):
-        while value > 127:
-            out.append(value & 127 | 128)
-            value >>= 7
-        out.append(value)
-    return bytes(out) + payload
-
-
-def fusable_model(onnx: bytes) -> bytes:
-    """Rename the PRelu layers so OpenCV can run them on the GPU.
-
-    OpenCV 4 merges an activation into the convolution before it only if the
-    layer is called ChannelsPReLU, but its ONNX reader names it PReLU. Left as
-    is, all 33 activations run on the CPU and each one copies the whole tensor
-    back and forth. Both names are the same class, so the output is unchanged.
-    """
-    def node(data):
-        return b''.join(_field(4, b'ChannelsPReLU') if number == 4 and payload == b'PRelu' else raw
-                        for number, payload, raw in _fields(data))
-
-    def graph(data):
-        return b''.join(_field(1, node(payload)) if number == 1 else raw for number, payload, raw in _fields(data))
-
-    return b''.join(_field(7, graph(payload)) if number == 7 else raw for number, payload, raw in _fields(onnx))
-
-
-def gpu_name() -> str:
-    """Name of the OpenCL GPU, or '' when frames have to run on the CPU."""
-    if not cv.ocl.haveOpenCL():
-        return ''
-    device = cv.ocl.Device_getDefault()
-    return device.name() if device.type() == cv.ocl.Device_TYPE_GPU else ''
-
-
 class FrameNet:
-    """Real-ESRGAN for equal-sized frames, on the GPU when it proves correct."""
+    """Real-ESRGAN for equal-sized frames."""
 
     def __init__(self, gpu: bool = True):
-        self.device = gpu_name() if gpu else ''
-        self._model = np.frombuffer(fusable_model(model_bytes()), np.uint8)
-        self._net = self._load(bool(self.device))
-        self._checked = not self.device
+        self._net = Network(model_bytes(), gpu, fast=True)
 
-    def _load(self, gpu: bool):
-        net = cv.dnn.readNetFromONNX(self._model)
-        net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
-        net.setPreferableTarget(cv.dnn.DNN_TARGET_OPENCL if gpu else cv.dnn.DNN_TARGET_CPU)
-        return net
-
-    @staticmethod
-    def _forward(net, rgb):
-        net.setInput(cv.dnn.blobFromImage(rgb, 1/255., swapRB=False))
-        return net.forward()[0]
-
-    def _phases(self, rgb: np.ndarray) -> np.ndarray:
-        if self._checked:
-            return self._forward(self._net, rgb)
-        # A faulty driver can return garbage without an error, so the first
-        # frame is compared with the CPU on a patch from its middle.
-        self._checked = True
-        try:
-            out = self._forward(self._net, rgb)
-            h, w = rgb.shape[:2]
-            ph, pw = min(h, 132), min(w, 132)
-            y, x = (h-ph)//2, (w-pw)//2
-            want = self._forward(self._load(False), rgb[y:y+ph, x:x+pw])
-            edge = 0 if (ph, pw) == (h, w) else 34
-            inner = np.s_[:, edge:ph-edge or None, edge:pw-edge or None]
-            if np.abs(out[:, y:y+ph, x:x+pw][inner]-want[inner]).max() < .01:
-                return out
-        except cv.error:
-            pass
-        self.device = ''
-        self._net = self._load(False)
-        return self._forward(self._net, rgb)
+    @property
+    def device(self) -> str:
+        """GPU name, or '' on the CPU."""
+        return self._net.device
 
     def upscale(self, rgb: np.ndarray, scale: int, strength: float) -> np.ndarray:
         """bicubic + strength × (AI − bicubic), as in the photo mode."""
         soft = interpolate(rgb, scale)
         if not strength:
             return soft
-        p = _PAD if min(rgb.shape[:2]) > _PAD else 0
-        phases = self._phases(cv.copyMakeBorder(rgb, p, p, p, p, cv.BORDER_REFLECT_101))
         h, w = rgb.shape[:2]
-        sharp = _arrange(phases[:, p:p+h, p:p+w], scale)
-        base = cv.resize(rgb, (w*scale, h*scale), interpolation=cv.INTER_NEAREST)
-        sharp = np.clip(cv.scaleAdd(sharp.astype(np.float32), 255., base.astype(np.float32)), 0, 255)
-        return cv.convertScaleAbs(cv.addWeighted(sharp, strength, soft.astype(np.float32), 1-strength, 0))
+        phases = self._net(as_input(cv.copyMakeBorder(rgb, _PAD, _PAD, _PAD, _PAD, cv.BORDER_REFLECT_101)))[0]
+        return blend(rgb, phases[:, _PAD:_PAD+h, _PAD:_PAD+w], scale, strength, soft)
 
 
 # --- Temporal fusion ---------------------------------------------------------
@@ -210,12 +112,25 @@ def fuse(pairs: Iterable[tuple[np.ndarray, np.ndarray]], scale: int) -> Iterator
         now += 1
 
 
+def _ahead(make: Callable, items: Iterable) -> Iterator[tuple]:
+    """Yield (item, make(item)). The next make() runs while the caller uses this one."""
+    with ThreadPoolExecutor(1) as pool:
+        last = None
+        for item in items:
+            coming = item, pool.submit(make, item)
+            if last:
+                yield last[0], last[1].result()
+            last = coming
+        if last:
+            yield last[0], last[1].result()
+
+
 def upscale_clip(frames: Iterable[np.ndarray], scale: int, methods: Iterable[str], strength: float,
                  net: FrameNet | None = None) -> Iterator[tuple[str, np.ndarray]]:
     """Yield (method, frame), each method in frame order.
 
     The AI methods share one network pass, so comparing them costs little more
-    than running one.
+    than running one. The GPU works on the next frame while the CPU fuses.
     """
     methods = tuple(dict.fromkeys(methods))
     if not methods or any(m not in VIDEO_METHODS for m in methods):
@@ -223,18 +138,17 @@ def upscale_clip(frames: Iterable[np.ndarray], scale: int, methods: Iterable[str
     ready: deque = deque()
 
     def upscaled():
-        nonlocal net
-        for low in frames:
+        if methods == ('vsr_bicubic',):
+            pairs = ((low, None) for low in frames)
+        else:
+            ai = net or FrameNet()
+            pairs = _ahead(lambda low: ai.upscale(low, scale, strength), frames)
+        for low, high in pairs:
             if 'vsr_bicubic' in methods:
                 ready.append(('vsr_bicubic', interpolate(low, scale)))
-            if methods != ('vsr_bicubic',):
-                net = net or FrameNet()
-                high = net.upscale(low, scale, strength)
-                if 'vsr_frame' in methods:
-                    ready.append(('vsr_frame', high))
-                yield low, high
-            else:
-                yield low, ready[-1][1]
+            if 'vsr_frame' in methods:
+                ready.append(('vsr_frame', high))
+            yield low, high
 
     source = upscaled()
     for item in fuse(source, scale) if 'vsr_fusion' in methods else source:

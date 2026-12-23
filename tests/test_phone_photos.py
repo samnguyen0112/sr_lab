@@ -9,6 +9,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
+import engine
 import learned
 import runtime
 from app import MAX_PIXELS, app
@@ -124,14 +125,14 @@ class JobTests(unittest.TestCase):
 
     def test_stop_while_tiles_are_running(self):
         rgb, started, go = photo(), Event(), Event()
-        real, calls, outcome = learned._float_inference, [], []
+        real, calls, outcome = engine.Network.__call__, [], []
 
-        def slow(net, block):
+        def slow(net, x):
             calls.append(1)
             if len(calls) == 2:
                 started.set()
                 go.wait(20)
-            return real(net, block)
+            return real(net, x)
 
         def worker():
             try:
@@ -141,7 +142,7 @@ class JobTests(unittest.TestCase):
                 outcome.append('cancelled')
 
         threads = cv.getNumThreads()
-        with patch.object(learned, '_float_inference', slow):
+        with patch.object(engine.Network, '__call__', slow):
             t = Thread(target=worker)
             t.start()
             self.assertTrue(started.wait(20))

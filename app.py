@@ -14,6 +14,7 @@ from pillow_heif import register_heif_opener
 from waitress import serve
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from engine import InferenceError
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
 from runtime import WORK, Cancelled, cancel, job, progress, step
@@ -282,8 +283,9 @@ def size_error(error):
 
 
 @app.errorhandler(cv.error)
+@app.errorhandler(InferenceError)
 def cv_error(error):
-    app.logger.warning('OpenCV failed: %s',error)
+    app.logger.warning('Processing failed: %s',error,exc_info=error)
     return jsonify(error='Không xử lý được ảnh bằng cấu hình này. Hãy thử tham số nhẹ hơn.'),422
 
 

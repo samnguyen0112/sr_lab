@@ -82,7 +82,7 @@ def tiles(h: int, w: int, size: int):
 
 @contextmanager
 def inference_threads():
-    """Networks scale to more cores than the light filters, which stay at 2."""
+    """Resizing and motion search gain from more cores than the light filters, which stay at 2."""
     before = cv.getNumThreads()
     cv.setNumThreads(THREADS)
     try:

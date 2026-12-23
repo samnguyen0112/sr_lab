@@ -1,6 +1,6 @@
 # Phục hồi AI ×1 · nhánh Real-ESRGAN cùng lưới
 
-Mô-đun này dùng lõi CNN đã huấn luyện, không phải một kiểu resize. **Chiều cao, chiều rộng và lưới pixel luôn giữ nguyên.** Đây là bản chuyển đầu ra ×1 do SR Lab triển khai, không phải model ×1 do tác giả công bố và không tương đương chế độ Real-ESRGAN ×4. Không dùng nhận diện hay tái tạo riêng khuôn mặt. Chạy hoàn toàn CPU qua OpenCV DNN, không tải file từ mạng khi sử dụng; không gửi ảnh ra ngoài.
+Mô-đun này dùng lõi CNN đã huấn luyện, không phải một kiểu resize. **Chiều cao, chiều rộng và lưới pixel luôn giữ nguyên.** Đây là bản chuyển đầu ra ×1 do SR Lab triển khai, không phải model ×1 do tác giả công bố và không tương đương chế độ Real-ESRGAN ×4. Không dùng nhận diện hay tái tạo riêng khuôn mặt. Chạy trên máy bạn bằng OpenVINO (GPU Intel hoặc CPU), không tải file từ mạng khi sử dụng; không gửi ảnh ra ngoài.
 
 ## Nguồn và giấy phép
 

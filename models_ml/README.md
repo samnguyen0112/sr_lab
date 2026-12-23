@@ -1,6 +1,6 @@
 # FFDNet RGB ×1 · nguồn gốc, cách chạy và tái tạo
 
-Đây là mạng khử nhiễu **cùng kích thước** đã huấn luyện sẵn, không phải mạng phóng ảnh. Mạng không được huấn luyện lại bằng ảnh của người dùng. Tất cả suy luận diễn ra trên CPU với OpenCV DNN; ứng dụng không tải mô hình khi chạy, không cần cài PyTorch, ONNX hoặc ONNX Runtime. Tệp ONNX không chứa ảnh mẫu hay dữ liệu người dùng.
+Đây là mạng khử nhiễu **cùng kích thước** đã huấn luyện sẵn, không phải mạng phóng ảnh. Mạng không được huấn luyện lại bằng ảnh của người dùng. Suy luận diễn ra trên máy bạn bằng OpenVINO (GPU Intel hoặc CPU); ứng dụng không tải mô hình khi chạy, không cần cài PyTorch, ONNX hoặc ONNX Runtime. Tệp ONNX không chứa ảnh mẫu hay dữ liệu người dùng.
 
 ## Nguồn gốc
 

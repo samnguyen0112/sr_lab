@@ -22,11 +22,12 @@ from uuid import uuid4
 import cv2 as cv
 from flask import Blueprint, abort, jsonify, request, send_file
 
+from engine import InferenceError, gpu_name
 from runtime import WORK, Cancelled, inference_threads, job, progress, step
 from superres import SCALES
 from video_bench import benchmark_video, make_sample
 from video_io import Clip, probe, read_frames, still_jpeg, write_video
-from video_sr import VIDEO_METHODS, FrameNet, gpu_name, upscale_clip
+from video_sr import VIDEO_METHODS, FrameNet, upscale_clip
 
 MAX_UPLOAD = 512*1024*1024
 MAX_SECONDS = 20
@@ -35,10 +36,10 @@ _KEEP_CLIPS, _KEEP_JOBS = 3, 12
 _PREFIX = 'sr-lab-video-'
 _ID = re.compile(r'[0-9a-f]{32}')
 _PHOTO = Path(__file__).resolve().parent/'examples'/'nasa-astronaut.png'
-# Seconds per megapixel, measured on Intel Arc / 8 CPU threads. Only for the
+# Seconds per megapixel, measured on a Core Ultra 7 155H with Intel Arc. Only for the
 # estimate shown before a run; corrected by the speed of finished runs.
-_NET = {True: 1.25, False: 12.5}
-_FUSE, _WRITE, _START = .11, .03, 3.
+_NET = {True: .65, False: 3.4}
+_FUSE, _WRITE, _START = .055, .03, 2.5
 
 video = Blueprint('video', __name__, url_prefix='/api/video')
 log = logging.getLogger(__name__)
@@ -155,7 +156,7 @@ def _begin(job_id: str, clip_id: str, opened: Opened, work) -> None:
             task.error, state = 'Đã dừng xử lý.', 'cancelled'
         except ValueError as error:
             task.error, state = str(error), 'error'
-        except (cv.error, MemoryError):
+        except (cv.error, InferenceError, MemoryError):
             log.exception('Video job failed')
             task.error, state = 'Không đủ bộ nhớ hoặc không xử lý được video này. Hãy thử video nhỏ hơn.', 'error'
         except Exception:
@@ -169,12 +170,10 @@ def _begin(job_id: str, clip_id: str, opened: Opened, work) -> None:
 
 def estimate(clip: Clip, frames: int, scale: int, methods, gpu: bool) -> float:
     size = clip.width*clip.height/1e6
-    per_frame = _WRITE*size*scale**2*len(methods)
-    if any(m != 'vsr_bicubic' for m in methods):
-        per_frame += _NET[gpu]*size
-    if 'vsr_fusion' in methods:
-        per_frame += _FUSE*size*scale**2
-    return _START+frames*per_frame
+    ai = _NET[gpu]*size if any(m != 'vsr_bicubic' for m in methods) else 0
+    fusion = _FUSE*size*scale**2 if 'vsr_fusion' in methods else 0
+    # The network and the fusion run side by side: the slower one counts.
+    return _START+frames*(max(ai, fusion)+_WRITE*size*scale**2*len(methods))
 
 
 def _process(clip: Clip, start: float, length: float, scale: int, strength: float, methods, folder: Path) -> dict:
@@ -204,12 +203,8 @@ def _process(clip: Clip, start: float, length: float, scale: int, strength: floa
     if net and count >= 15:
         _speed = min(4., max(.25, seconds/expected))
     return {'width': size[0], 'height': size[1], 'fps': float(clip.fps), 'frames': count,
-            'seconds': round(seconds, 1), 'device': _short(net.device) if net and net.device else 'CPU',
+            'seconds': round(seconds, 1), 'device': net and net.device or 'CPU',
             'items': [{'method': m, 'size': (folder/f'{m}.mp4').stat().st_size} for m in methods]}
-
-
-def _short(name: str) -> str:
-    return re.sub(r'\((R|TM|C)\)', '', name).strip()
 
 
 # --- Endpoints ---------------------------------------------------------------
@@ -217,7 +212,7 @@ def _short(name: str) -> str:
 @video.get('/info')
 def info():
     gpu = gpu_name()
-    return jsonify(device=_short(gpu) or 'CPU', gpu=bool(gpu), speed=_speed, net=_NET[bool(gpu)], fuse=_FUSE,
+    return jsonify(device=gpu or 'CPU', gpu=bool(gpu), speed=_speed, net=_NET[bool(gpu)], fuse=_FUSE,
                    write=_WRITE, start=_START, max_seconds=MAX_SECONDS, max_output=MAX_OUTPUT_PIXELS)
 
 

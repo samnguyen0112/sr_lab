@@ -54,23 +54,17 @@ class FFDNetTests(unittest.TestCase):
         self.assertLessEqual(cv.norm(reference, tiled, cv.NORM_INF), 1)
         self.assertLess(np.abs(reference.astype(np.float32) - tiled).mean(), 0.001)
 
-    def test_bad_model_rejected_before_opencv(self):
+    def test_bad_model_rejected_before_loading(self):
         with (mock.patch.object(Path, 'read_bytes', return_value=b'wrong file'),
-              mock.patch.object(cv.dnn, 'readNetFromONNX', side_effect=AssertionError),
+              mock.patch.object(ffdnet, 'Network', side_effect=AssertionError),
               self.assertRaisesRegex(RuntimeError, 'SHA-256')):
             ffdnet._load_net()
 
     def test_unshuffle_shuffle_is_identity(self):
-        class PassThrough:
-            def setInput(self, packed):
-                self.packed = packed
-
-            def forward(self):
-                return self.packed[:, :12]
-
         sample = self.clean[20:53, 33:66]
-        out = ffdnet._tile_rgb(PassThrough(), sample, 15.)
-        np.testing.assert_array_equal(out, sample)
+        for tile in (512, 16):
+            with mock.patch.object(ffdnet, '_load_net', return_value=lambda packed: packed[:, :12]):
+                np.testing.assert_array_equal(ffdnet._process(sample, 15., tile), sample)
 
 
 if __name__ == '__main__':

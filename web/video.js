@@ -207,7 +207,7 @@ function estimate(){
  const i=v.info;if(!i||!v.clip)return 0;
  const mp=v.clip.width*v.clip.height/1e6,out=mp*v.scale**2,ai=usesAI()&&+$("vStrength").value>0;
  const n=Math.max(1,Math.round(vLength()*v.clip.fps));
- return i.start+n*((ai?i.net*mp:0)+(v.chosen.includes("vsr_fusion")?i.fuse*out:0)+i.write*out*v.chosen.length)*i.speed;
+ return i.start+n*(Math.max(ai?i.net*mp:0,v.chosen.includes("vsr_fusion")?i.fuse*out:0)+i.write*out*v.chosen.length)*i.speed;
 }
 const vTooBig=()=>!!v.clip&&v.clip.width*v.clip.height*v.scale**2>(v.info?.max_output||8294400);
 function vUpdate(){
@@ -314,7 +314,9 @@ async function follow(id,label){
   if(s.state==="done")return s.result;
   if(s.state!=="running")throw Error(s.error);
   if(!s.total||!s.done)continue;
-  const now=performance.now();first=first||{done:s.done,at:now};
+  const now=performance.now();
+  // Preparing the model falls into the first frame, so timing starts after it.
+  if(!first||first.done<2)first={done:s.done,at:now};
   const left=s.done>first.done+2?(now-first.at)/(s.done-first.done)*(s.total-s.done)/1000:0;
   v.percent=Math.round(100*s.done/s.total);vBar(s.done/s.total);$("vTabNote").textContent=" · "+v.percent+"%";
   $("vProgressText").textContent=label+" "+v.percent+"% · khung "+s.done+"/"+s.total+(left>=3?" · còn "+span(left):"");

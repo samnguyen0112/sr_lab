@@ -44,9 +44,9 @@ class NativeLearnedTests(unittest.TestCase):
         b = learned._fused_tiles(rgb,.55,47)
         self.assertLessEqual(cv.norm(a,b,cv.NORM_INF),1)
 
-    def test_checksum_verified_before_dnn(self):
+    def test_checksum_verified_before_loading(self):
         with (patch.object(Path,'read_bytes',return_value=b'invalid'),
-              patch.object(cv.dnn,'readNetFromONNX',side_effect=AssertionError),
+              patch.object(learned,'Network',side_effect=AssertionError),
               self.assertRaisesRegex(RuntimeError,'SHA-256')):
             learned._load()
 

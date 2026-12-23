@@ -111,7 +111,17 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 
 **Chọn thiết kế** trên 3 clip riêng: ghép khung *trước* khi đưa vào mạng, dùng 7 khung, hoặc trộn đệ quy với kết quả trước đó đều kém hơn hoặc không tốt hơn cách trên.
 
-**Chạy trên GPU.** OpenCV không gộp được lớp kích hoạt PReLU của mô hình này trên OpenCL, nên cả 33 lớp phải quay về CPU, mỗi lần kèm một lượt chép dữ liệu. Đổi tên phép toán trong bộ nhớ sang lớp tương đương `ChannelsPReLU` thì OpenCV gộp được: 0,56 xuống 0,26 giây mỗi khung 640×360, so với 2,8 giây trên CPU. Kết quả trên CPU trùng khít từng bit với mô hình gốc; GPU lệch CPU tối đa 3·10⁻⁵. Khung đầu tiên của mỗi lần chạy được đối chiếu với CPU, lệch thì tự chuyển sang CPU.
+**Bộ chạy mô hình** (`engine.py`). Cả bốn mạng của hai tab chạy bằng OpenVINO, trên GPU Intel nếu có, thay cho OpenCV DNN. Đo trên Core Ultra 7 155H và Intel Arc:
+
+| | OpenCV | OpenVINO, GPU | OpenVINO, chỉ CPU |
+|---|---|---|---|
+| Phục hồi AI 1×, giây/MP | 19,5 | 1,5 | 5,4 |
+| Phóng AI ×2, giây/MP vào | 19,5 | 1,9 | 5,8 |
+| Khử nhiễu FFDNet, giây/MP | 2,1 | 0,3 | 1,0 |
+| Giảm nén DnCNN-3, giây/MP | 9,7 | 0,7 | 2,7 |
+| Video ×2 ghép khung 640×360, giây/khung | 0,44 (GPU) | 0,20 | 0,86 |
+
+Ảnh tính ở 32 bit: so với OpenCV chỉ khoảng 0,01% giá trị điểm ảnh khác đi, hầu hết 1 mức xám, nhiều nhất 2. Video tính ở 16 bit, nhanh gấp đôi, lệch trung bình khoảng 0,3 mức xám và PSNR đổi không quá 0,01 dB. Với video, GPU chạy mạng cho khung kế tiếp trong lúc CPU ghép khung hiện tại. Mỗi mô hình được đối chiếu với CPU khi chuẩn bị cho GPU; lệch quá 5% thì tự chuyển sang CPU.
 
 **Cách đo** (`video_bench.py`). Làm mờ clip nét, thu nhỏ, thêm nhiễu σ = 3, nén H.264 CRF 26, phóng lại rồi so với bản nét. Ngoài PSNR và SSIM còn đo **nhấp nháy**: lấy sai số độ sáng của từng khung, bù chuyển động, rồi tính mức thay đổi trung bình giữa hai khung liên tiếp, theo mức xám (thấp hơn là tốt hơn). Cách bù chuyển động này gần với phép đo độ ổn định của [Lai và cộng sự, 2018](https://doi.org/10.1007/978-3-030-01267-0_11), nhưng đo trên sai số nên không thưởng cho video chỉ đơn giản là mờ đều.
 
@@ -128,3 +138,20 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 **Đọc kết quả.** Ở 50%, ghép khung giảm nhấp nháy 19% với ×2 và 24% với ×4 so với phóng từng khung, và tốt hơn trên cả 5 clip. PSNR chỉ tăng 0,1–0,2 dB: lợi ích chính của ghép khung là **độ ổn định theo thời gian**, không phải độ nét từng khung. Ở 100%, AI từng khung có PSNR thấp hơn bicubic ở cả ×2 và ×4 vì mạng vẽ thêm chi tiết không trùng bản gốc, giống mục 5; ghép khung kéo lại được một phần.
 
 **Giới hạn.** Cả 8 clip đều dựng từ ảnh tĩnh, với rung tay và một vật di chuyển được mô phỏng; chưa đo trên video quay thật, nơi chuyển động phức tạp hơn và có nhòe chuyển động. Ghép khung không khử được nhòe chuyển động. Mới thử trên GPU Intel Arc, chưa thử NVIDIA hay AMD.
+
+### Đã thử: RealBasicVSR
+
+[RealBasicVSR (Chan và cộng sự, 2022)](https://arxiv.org/abs/2111.12704) là mạng Video SR học từ đầu đến cuối: làm sạch từng khung, rồi lan truyền đặc trưng xuôi và ngược theo thời gian. Mô hình (6,29 triệu tham số) được chuyển sang OpenVINO và chạy trên GPU Intel Arc; bản chuyển ở FP32 lệch mã gốc tối đa 2·10⁻⁵. Các số đo dưới đây dùng FP16. **Chưa đưa vào công cụ.**
+
+Mỗi ô ghi PSNR / SSIM / nhấp nháy:
+
+| Phép thử | AI ghép khung 50% (đang dùng) | RealBasicVSR 100% | RealBasicVSR 50% | RealBasicVSR 50% + ghép khung |
+|---|---|---|---|---|
+| 5 clip mô phỏng, ×2 | 27,00 / 0,860 / 2,93 | 25,73 / 0,835 / 4,22 | 26,86 / 0,853 / 3,49 | 26,99 / 0,857 / 2,90 |
+| 5 clip mô phỏng, ×4 | 22,81 / 0,708 / 3,53 | 22,22 / 0,683 / 5,95 | 22,77 / 0,695 / 4,44 | 22,81 / 0,700 / 3,43 |
+| 1 clip thật, ×2 | 25,06 / 0,796 / 5,18 | 24,49 / 0,782 / 6,11 | 25,07 / 0,791 / 5,57 | 25,09 / 0,794 / 5,14 |
+| 1 clip thật, ×4 | 21,61 / 0,619 / 5,82 | 21,04 / 0,591 / 7,88 | 21,63 / 0,611 / 6,64 | 21,68 / 0,618 / 5,77 |
+
+**Đọc kết quả.** Theo số đo, mạng này không hơn cách đang dùng; thêm bước ghép khung phía sau thì hai bên ngang nhau. Nhìn bằng mắt trên hai clip thật phóng ×4 từ kích thước gốc, nó nhiều chi tiết hơn: một clip có chữ nhỏ và tán lá rõ hơn, clip kia vừa rõ hơn vừa có gợn sóng bịa trên mảng tường. Tốc độ khoảng 1 giây mỗi khung 640×360, so với 0,6 giây của cách đang dùng ở ×4 khi đó (nay khoảng 0,4 giây).
+
+**Giới hạn của phép thử.** Khung vào khi đo số chỉ từ 96×64 đến 320×176, nhỏ hơn video thường gặp. Hai clip thật là clip demo của chính tác giả RealBasicVSR, nên có thể thiên vị cho mạng này; bản dùng làm chuẩn của clip thật cũng không hoàn toàn nét.

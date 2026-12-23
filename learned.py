@@ -13,7 +13,8 @@ from threading import BoundedSemaphore
 import cv2 as cv
 import numpy as np
 
-from runtime import inference_threads, tiles
+from engine import Network, as_input
+from runtime import tiles
 
 MODEL = Path(__file__).resolve().parent / 'models_v4' / 'realesrgan-x4v3-native.onnx'
 MODEL_SHA256 = 'badf859daf640da8629da02827742a95b05f2002dd0238cba1edf65ca4474ed3'
@@ -22,23 +23,14 @@ HALO = 34  # 34 adjacent 3×3 stride-1 convolutions.
 _GATE = BoundedSemaphore(1)
 
 
-def _load():
+def _load() -> Network:
     try:
         b = MODEL.read_bytes()
     except OSError as exc:
         raise RuntimeError('Thiếu mô hình AI. Hãy giải nén toàn bộ bản SR Lab.') from exc
     if hashlib.sha256(b).hexdigest() != MODEL_SHA256:
         raise RuntimeError('Mô hình AI không khớp SHA-256. Hãy giải nén lại bản gốc.')
-    net = cv.dnn.readNetFromONNX(np.frombuffer(b, dtype=np.uint8))
-    net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
-    net.setPreferableTarget(cv.dnn.DNN_TARGET_CPU)
-    return net
-
-
-def _float_inference(net, block):
-    blob = cv.dnn.blobFromImage(block, 1.0 / 255.0, swapRB=False)
-    net.setInput(blob)
-    return net.forward()[0].transpose(1, 2, 0)
+    return Network(b)
 
 
 def _fused_tiles(rgb: np.ndarray, strength: float, tile: int = TILE) -> np.ndarray:
@@ -46,15 +38,15 @@ def _fused_tiles(rgb: np.ndarray, strength: float, tile: int = TILE) -> np.ndarr
     out = np.empty_like(rgb)
     # Reflection padding avoids black-padding artifacts. At tile boundaries
     # trimming the exact receptive field keeps the same full-frame context.
-    pad = cv.copyMakeBorder(rgb, HALO, HALO, HALO, HALO, cv.BORDER_REFLECT_101)
-    with _GATE, inference_threads():
+    # Reflecting up to a whole tile gives the network one input size.
+    pad = cv.copyMakeBorder(rgb, HALO, HALO + -h % tile, HALO, HALO + -w % tile, cv.BORDER_REFLECT_101)
+    with _GATE:
         net = _load()
         for y, x in tiles(h, w, tile):
             end_y, end_x = min(h,y+tile), min(w,x+tile)
             core_h, core_w = end_y-y, end_x-x
-            y1, x1 = end_y+2*HALO, end_x+2*HALO
-            part = _float_inference(net,pad[y:y1,x:x1])
-            clean = part[HALO:HALO+core_h,HALO:HALO+core_w]
+            part = net(as_input(pad[y:y+tile+2*HALO,x:x+tile+2*HALO]))[0]
+            clean = part[:,HALO:HALO+core_h,HALO:HALO+core_w].transpose(1,2,0)
             base = rgb[y:end_y,x:end_x].astype(np.float32)
             # Constrain invented corrections and chroma shifts. This still
             # permits >25 levels of texture/noise restoration at full gain.
