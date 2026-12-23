@@ -1,0 +1,383 @@
+"use strict";
+// Video tab. Shares $, all, make, dims, bytes and pressed with the page script.
+const vMethods={
+ vsr_fusion:["AI ghép khung","Real-ESRGAN + 5 khung","Phóng bằng AI, rồi căn theo chuyển động và ghép 5 khung liền nhau. Ít nhấp nháy nhất."],
+ vsr_frame:["AI từng khung","Real-ESRGAN","Phóng riêng từng khung như ảnh tĩnh. Nét tương đương nhưng chi tiết dễ rung."],
+ vsr_bicubic:["Bicubic","Nội suy · mốc","Chỉ nội suy, không thêm chi tiết. Rất nhanh, dùng làm mốc so sánh."]
+};
+const vNew=()=>({chosen:["vsr_fusion"],multi:false,scale:2});
+const v={...vNew(),clip:null,sample:false,outputs:null,view:"source",active:null,zoom:0,frame:0,playing:false,
+ sound:true,job:null,opening:false,playable:true,info:null,percent:null};
+const vBack=$("vBack"),vFront=$("vFrontVideo");
+const vBusy=()=>!!v.job||v.opening;
+const videoRunning=()=>!!v.job;
+const comma=(n,d=1)=>n.toLocaleString("vi-VN",{minimumFractionDigits:d,maximumFractionDigits:d});
+const clock=s=>Math.floor(s/60)+":"+(s%60<10?"0":"")+comma(Math.floor(s%60*10+1e-6)/10);
+const span=s=>s>=90?"khoảng "+Math.round(s/60)+" phút":"khoảng "+Math.max(1,Math.round(s))+" giây";
+const vStart=()=>+$("vStart").value,vLength=()=>+$("vLength").value;
+const usesAI=()=>v.chosen.some(id=>id!=="vsr_bicubic");
+function vNotify(msg){$("vNotice").hidden=!msg;$("vNoticeText").textContent=msg||"";if(msg)$("vNotice").scrollIntoView({block:"nearest"})}
+$("vDismiss").onclick=()=>vNotify();
+
+// --- Tabs ---------------------------------------------------------------
+let tab="photo";
+function showTab(name,sample=true){
+ tab=name;const video=name==="video";
+ $("photoTab").hidden=video;$("videoTab").hidden=!video;
+ for(const [id,on] of [["tabPhoto",!video],["tabVideo",video]]){$(id).setAttribute("aria-selected",String(on));$(id).tabIndex=on?0:-1}
+ $("open").hidden=video;$("vOpen").hidden=!video;
+ history.replaceState(null,"",video?"#video":location.pathname);
+ if(video){if(sample&&!v.clip&&!v.opening)openVideo();vUpdate();loadInfo()}else{vPause();update()}
+}
+$("tabPhoto").onclick=()=>showTab("photo");$("tabVideo").onclick=()=>showTab("video");
+$("tabs").onkeydown=e=>{
+ if(!["ArrowLeft","ArrowRight"].includes(e.key))return;
+ showTab(tab==="photo"?"video":"photo");$(tab==="photo"?"tabPhoto":"tabVideo").focus();
+};
+$("help").onclick=()=>$(tab==="video"?"vGuide":"guide").showModal();
+async function loadInfo(){
+ v.info=await fetch("/api/video/info").then(r=>r.ok?r.json():null).catch(()=>null)||v.info;vUpdate();
+}
+
+// --- Viewer -------------------------------------------------------------
+const showing=()=>v.view==="result"&&!!v.outputs;
+const fps=()=>showing()?v.outputs.fps:v.clip.fps;
+const frames=()=>showing()?v.outputs.frames:Math.max(1,Math.round(vLength()*v.clip.fps));
+const offset=()=>showing()?0:vStart();
+const mediaTime=n=>offset()+(n+.5)/fps();   // middle of a frame, so rounding never shows its neighbour
+const shown=()=>showing()?[vBack,vFront]:[vBack];
+function vSplit(){
+ const pct=+$("vSplit").value/10;
+ $("vSplit").setAttribute("aria-valuetext","Bên trái "+Math.round(pct)+"%");
+ if($("vSplitbox").hidden)return;
+ const el=$("vScroll"),rect=el.getBoundingClientRect(),pic=$("vBoard").getBoundingClientRect();
+ const l=Math.max(0,pic.left-rect.left),t=Math.max(0,pic.top-rect.top);
+ const w=Math.max(0,Math.min(el.clientWidth,pic.right-rect.left)-l),h=Math.max(0,Math.min(el.clientHeight,pic.bottom-rect.top)-t);
+ Object.assign($("vSplitbox").style,{left:l+"px",top:t+"px",width:w+"px",height:h+"px"});
+ $("vSplitbox").style.setProperty("--at",pct+"%");
+ $("vBoard").style.setProperty("--at",Math.max(0,rect.left+l-pic.left+w*pct/100)+"px");
+}
+$("vSplit").oninput=vSplit;
+$("vScroll").addEventListener("scroll",vSplit,{passive:true});
+$("vLine").onpointerdown=e=>{if(e.button===0)$("vLine").setPointerCapture(e.pointerId)};
+$("vLine").onpointermove=e=>{
+ if(!$("vLine").hasPointerCapture(e.pointerId))return;
+ const box=$("vSplitbox").getBoundingClientRect();
+ $("vSplit").value=Math.round(1000*(e.clientX-box.left)/Math.max(1,box.width));vSplit();
+};
+let vDrag;
+$("vScroll").onpointerdown=e=>{
+ const el=$("vScroll");
+ if(e.pointerType==="touch"||e.button!==0||!el.classList.contains("pannable"))return;
+ vDrag=[e.clientX+el.scrollLeft,e.clientY+el.scrollTop];el.setPointerCapture(e.pointerId);el.classList.add("panning");
+};
+$("vScroll").onpointermove=e=>{
+ const el=$("vScroll");if(!vDrag||!el.hasPointerCapture(e.pointerId))return;
+ el.scrollLeft=vDrag[0]-e.clientX;el.scrollTop=vDrag[1]-e.clientY;
+};
+$("vScroll").onlostpointercapture=()=>{vDrag=null;$("vScroll").classList.remove("panning")};
+function vFit(){
+ if(!v.clip)return;
+ const el=$("vScroll"),pad=parseFloat(getComputedStyle(el).paddingLeft);if(!el.clientWidth)return;
+ const [w,h]=showing()?[v.outputs.width,v.outputs.height]:[v.clip.width,v.clip.height];
+ const z=v.zoom||Math.min((el.clientWidth-2*pad)/w,(el.clientHeight-2*pad)/h);
+ $("vBoard").style.width=Math.max(1,Math.round(w*z))+"px";$("vBoard").style.height=Math.max(1,Math.round(h*z))+"px";
+ el.classList.toggle("pannable",el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight);vSplit();
+}
+new ResizeObserver(vFit).observe($("vStage"));
+function vZoom(z){
+ v.zoom=z;all("[data-vzoom]").forEach(b=>pressed(b,+b.dataset.vzoom===z));vFit();
+ const el=$("vScroll");el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=(el.scrollHeight-el.clientHeight)/2;vSplit();
+}
+all("[data-vzoom]").forEach(b=>b.onclick=()=>vZoom(+b.dataset.vzoom));
+
+// --- Playback: vBack leads, vFront follows ------------------------------
+let still;
+function seek(n){
+ v.frame=Math.min(frames()-1,Math.max(0,Math.round(n)));vTime();
+ if(!showing()&&!v.playable){
+  clearTimeout(still);still=setTimeout(()=>{if(v.clip)vBack.poster="/api/video/clip/"+v.clip.id+"/frame?t="+mediaTime(v.frame).toFixed(3)},180);
+  return Promise.resolve();
+ }
+ return Promise.all(shown().map(el=>new Promise(done=>{
+  const at=Math.min(mediaTime(v.frame),Math.max(0,(el.duration||1e9)-.001));
+  if(Math.abs(el.currentTime-at)<.0005&&!el.seeking&&el.readyState>=2)return done();
+  el.addEventListener("seeked",done,{once:true});setTimeout(done,1500);el.currentTime=at;
+ })));
+}
+function vTime(){
+ const n=frames();
+ $("vTimeline").max=n-1;$("vTimeline").value=v.frame;
+ const text=clock(v.frame/fps())+" / "+clock(n/fps());
+ $("vClock").textContent=text;$("vTimeline").setAttribute("aria-valuetext",text+", khung "+(v.frame+1));
+}
+let turn=0;
+async function vPlay(){
+ if(!v.clip||!v.playable&&!showing())return;
+ const mine=++turn;v.playing=true;playIcon();
+ await seek(v.frame>=frames()-1?0:v.frame);
+ if(mine!==turn||!v.playing)return;
+ const rate=+$("vSpeed").value;
+ for(const el of shown())el.playbackRate=rate;
+ vBack.muted=!v.sound;vFront.muted=true;
+ try{await Promise.all(shown().map(el=>el.play()))}catch(e){if(mine===turn)vPause();return}
+ const tick=()=>{
+  if(mine!==turn||!v.playing)return;
+  const at=vBack.currentTime-offset(),length=frames()/fps();
+  if(vBack.ended||at>=length-.25/fps()){v.frame=0;for(const el of shown())el.pause();vPlay();return}
+  if(showing()){
+   // Same clock and frame rate, so only start-up lag needs correcting.
+   const lag=vBack.currentTime-vFront.currentTime,frame=1/fps();
+   if(Math.abs(lag)>4*frame)vFront.currentTime=vBack.currentTime;
+   vFront.playbackRate=Math.abs(lag)>.15*frame?rate*(lag>0?1.08:.92):rate;
+  }
+  v.frame=Math.min(frames()-1,Math.max(0,Math.floor(at*fps())));vTime();requestAnimationFrame(tick);
+ };
+ requestAnimationFrame(tick);
+}
+function vPause(){
+ if(!v.playing)return;
+ turn++;v.playing=false;for(const el of [vBack,vFront])el.pause();playIcon();if(v.clip)seek(v.frame);
+}
+function playIcon(){$("vPlayIcon").setAttribute("href",v.playing?"#pause":"#play");$("vPlay").setAttribute("aria-label",v.playing?"Tạm dừng":"Phát");$("vPlay").title=v.playing?"Tạm dừng (phím cách)":"Phát (phím cách)"}
+$("vPlay").onclick=()=>v.playing?vPause():vPlay();
+$("vPrev").onclick=()=>{const n=v.frame-1;vPause();seek(n)};
+$("vNext").onclick=()=>{const n=v.frame+1;vPause();seek(n)};
+$("vTimeline").oninput=()=>{const n=+$("vTimeline").value;vPause();seek(n)};
+$("vSpeed").onchange=()=>{const r=+$("vSpeed").value;for(const el of [vBack,vFront])el.playbackRate=r;if(v.playing){vPause();vPlay()}};
+$("vMute").onclick=()=>{v.sound=!v.sound;vBack.muted=!v.sound;vUpdate()};
+document.addEventListener("keydown",e=>{
+ if(e.key!==" "||tab!=="video"||e.target.closest("button,input,select,a,summary,dialog")||document.querySelector("dialog[open]"))return;
+ e.preventDefault();$("vPlay").click();
+});
+function source(el,url){
+ if(el.dataset.url===url)return Promise.resolve(true);
+ el.dataset.url=url;el.removeAttribute("poster");
+ return new Promise(done=>{
+  const end=ok=>{el.onloadeddata=el.onerror=null;done(ok)};
+  el.onloadeddata=()=>end(true);el.onerror=()=>end(false);el.src=url;el.load();
+ });
+}
+async function showSource(){
+ vPause();v.view="source";
+ $("vFront").hidden=$("vSplitbox").hidden=$("vBadges").hidden=true;
+ $("vIdle").hidden=false;$("vComparebar").hidden=true;
+ all("#vChips button").forEach(b=>pressed(b,false));
+ vFit();
+ // Windows browsers often cannot decode iPhone HEVC; the server sends stills instead.
+ v.playable=await source(vBack,v.clip.url)&&vBack.videoWidth>0;
+ if(!v.playable){vBack.dataset.url="";vBack.removeAttribute("src");vBack.load()}
+ vHint();vUpdate();await seek(v.frame);
+}
+function vHint(){
+ $("vHint").textContent=showing()?"Video gốc được trình duyệt kéo giãn để đặt cùng khung. Tạm dừng, chọn 100% rồi kéo vạch để soi chi tiết; phát chậm 0,25× để thấy nhấp nháy.":
+  !v.playable?"Trình duyệt không phát được định dạng này nên chỉ hiện ảnh tĩnh. Video vẫn xử lý bình thường và kết quả là MP4 xem được.":
+  v.sample?"Clip mẫu được tạo từ ảnh NASA, thêm rung tay, nhiễu và nén H.264. Bấm nút phóng để thử.":
+  "Khung xem chỉ phát đoạn sẽ xử lý. Kéo Bắt đầu và Độ dài để chọn đoạn khác.";
+}
+async function vPair(a,b){
+ vPause();v.view="result";v.active=b==="original"?a:b;
+ $("vBefore").value=a;$("vAfter").value=b;
+ const name=id=>id==="original"?"Video gốc":vMethods[id][0],o=v.outputs;
+ for(const [node,id,other,side] of [[$("vLeftBadge"),a,b,"Trái"],[$("vRightBadge"),b,a,"Phải"]]){
+  node.dataset.kind=id==="original"?"before":other==="original"?"after":"method";
+  node.textContent=id==="original"?"Trước · Video gốc":(other==="original"?"Sau":side)+" · "+name(id);
+ }
+ $("vFront").hidden=$("vSplitbox").hidden=$("vBadges").hidden=$("vComparebar").hidden=$("vResults").hidden=false;$("vIdle").hidden=true;
+ vFit();
+ const file=o.files.get(v.active);
+ $("vDownload").href=file.url;$("vDownload").download=v.clip.name.replace(/\.[^.]+$/,"")+"-"+v.active.replace("vsr_","")+"-"+o.scale+"x.mp4";
+ $("vDownload").setAttribute("aria-label","Tải MP4 · "+name(v.active));
+ $("vResultMeta").textContent=name(v.active)+" · "+dims(o.width,o.height)+" px · "+bytes(file.size);
+ all("#vChips button").forEach(c=>pressed(c,c.dataset.result===v.active));
+ await Promise.all([source(vFront,o.files.get(a).url),source(vBack,o.files.get(b).url)]);
+ vHint();vUpdate();await seek(v.frame);
+}
+const otherSide=id=>id==="original"?[...v.outputs.files.keys()].find(k=>k!=="original"):"original";
+$("vBefore").onchange=()=>{const a=$("vBefore").value,b=$("vAfter").value;vPair(a,a===b?otherSide(a):b)};
+$("vAfter").onchange=()=>{const a=$("vBefore").value,b=$("vAfter").value;vPair(a===b?otherSide(b):a,b)};
+$("vSwap").onclick=()=>vPair($("vAfter").value,$("vBefore").value);
+function dropResults(){
+ if(v.outputs)for(const f of v.outputs.files.values())URL.revokeObjectURL(f.url);
+ v.outputs=null;v.view="source";$("vResults").hidden=true;$("vChips").replaceChildren();
+}
+
+// --- Settings -----------------------------------------------------------
+function estimate(){
+ const i=v.info;if(!i||!v.clip)return 0;
+ const mp=v.clip.width*v.clip.height/1e6,out=mp*v.scale**2,ai=usesAI()&&+$("vStrength").value>0;
+ const n=Math.max(1,Math.round(vLength()*v.clip.fps));
+ return i.start+n*((ai?i.net*mp:0)+(v.chosen.includes("vsr_fusion")?i.fuse*out:0)+i.write*out*v.chosen.length)*i.speed;
+}
+const vTooBig=()=>!!v.clip&&v.clip.width*v.clip.height*v.scale**2>(v.info?.max_output||8294400);
+function vUpdate(){
+ const c=v.clip,n=v.chosen.length,busy=vBusy();
+ $("vDims").value=c?dims(c.width*v.scale,c.height*v.scale)+" px":"";
+ all("[data-vscale]").forEach(b=>pressed(b,+b.dataset.vscale===v.scale));
+ pressed($("vSingle"),!v.multi);pressed($("vMulti"),v.multi);
+ $("vMethods").classList.toggle("multi",v.multi);
+ all("#vMethods .method").forEach(b=>pressed(b,v.chosen.includes(b.dataset.method)));
+ $("vDescription").textContent=v.multi?"Hai cách AI dùng chung một lần chạy mạng, nên so sánh chỉ lâu hơn một chút.":vMethods[v.chosen[0]][2];
+ $("vStrengthWrap").hidden=!usesAI();$("vStrengthValue").value=$("vStrength").value+"%";
+ all("#videoTab aside button,#videoTab aside input,#vOpen,#vChoose,#vSample").forEach(el=>el.disabled=busy);
+ if(c){
+  const s=vStart(),l=vLength(),end=Math.min(c.duration,s+l);
+  $("vStartValue").value=clock(s);$("vLengthValue").value=comma(l)+" giây";
+  $("vPart").textContent=Math.round((end-s)*c.fps)+" khung hình"+(v.info&&!vTooBig()?", chạy trên "+(v.info.gpu?"GPU ":"")+v.info.device+".":".");
+  $("vEstimate").textContent=v.info&&!vTooBig()?"Ước tính "+span(estimate())+".":"";
+ }
+ const image=!!state.job,zero=usesAI()&&+$("vStrength").value===0;
+ $("vAlert").hidden=!(vTooBig()||image||zero);
+ $("vAlert").textContent=vTooBig()?"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px.":image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
+ $("vRunLabel").textContent=v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale+" bằng "+vMethods[v.chosen[0]][0];
+ $("vRun").disabled=busy||!c||vTooBig()||image||v.multi&&n<2;
+ $("vBench").disabled=busy||!c||image;
+ $("vBenchInfo").textContent=v.sample?"Dùng bản sạch của clip mẫu làm chuẩn.":"Lấy tối đa 24 khung từ điểm bắt đầu làm chuẩn, làm xấu rồi phóng lại. Nên chọn video nét.";
+ for(const id of ["vPlay","vPrev","vNext","vTimeline","vSpeed","vMute"])$(id).disabled=!c||id==="vPlay"&&!v.playable&&!showing();
+ $("vMute").hidden=!c?.audio;$("vMuteIcon").setAttribute("href",v.sound?"#sound":"#mute");
+ $("vMute").setAttribute("aria-label",v.sound?"Tắt tiếng":"Bật tiếng");$("vMute").title=v.sound?"Tắt tiếng":"Bật tiếng";
+ $("vSample").hidden=v.sample;
+ $("vTabNote").textContent=v.job?(v.percent==null?" · …":" · "+v.percent+"%"):"";
+}
+for(const [id,[name,family,text]] of Object.entries(vMethods)){
+ const b=make("button");b.className="method";b.dataset.method=id;b.title=text;
+ b.innerHTML='<span class="mark"><svg><use href="#ok"/></svg></span>';b.append(make("span",name),make("b",family));
+ b.onclick=()=>{v.chosen=v.multi?(v.chosen.includes(id)?v.chosen.filter(m=>m!==id):[...v.chosen,id]):[id];vUpdate()};
+ $("vMethods").append(b);
+}
+$("vSingle").onclick=()=>{if(v.multi){v.multi=false;v.chosen=[v.chosen[0]||"vsr_fusion"];vUpdate()}};
+$("vMulti").onclick=()=>{if(!v.multi){v.multi=true;v.chosen=Object.keys(vMethods);vUpdate()}};
+all("[data-vscale]").forEach(b=>b.onclick=()=>{v.scale=+b.dataset.vscale;vUpdate()});
+$("vStrength").oninput=vUpdate;
+const tenths=x=>Math.max(0,Math.floor(x*10+1e-6)/10);
+// Both sliders move freely: the one being dragged shortens or shifts the other.
+function part(e){
+ const c=v.clip;if(!c)return;
+ if(e?.target.id==="vStart"){if(vStart()+vLength()>c.duration)$("vLength").value=tenths(c.duration-vStart())}
+ else if(vStart()+vLength()>c.duration)$("vStart").value=tenths(c.duration-vLength());
+ v.frame=0;
+ if(showing()||$("vFront").hidden===false)showSource();else{vPause();vUpdate();seek(0)}
+}
+$("vStart").oninput=$("vLength").oninput=part;
+function vDefaults(){
+ Object.assign(v,vNew());$("vStrength").value=50;
+ if(v.clip){
+  const most=Math.min(v.info?.max_seconds||20,Math.max(.1,tenths(v.clip.duration))),least=Math.min(1,most);
+  Object.assign($("vLength"),{min:least,max:most,value:Math.min(5,most)});
+  Object.assign($("vStart"),{max:tenths(v.clip.duration-least),value:0});
+ }
+}
+$("vReset").onclick=()=>{vDefaults();vNotify();vZoom(0);part();vUpdate()};
+
+// --- Opening ------------------------------------------------------------
+async function answer(resp){
+ const data=await resp.json().catch(()=>null);
+ if(!resp.ok)throw Error(data?.error||(resp.status===413?"Video quá lớn (tối đa 512 MiB).":"Máy chủ báo lỗi "+resp.status+"."));
+ return data;
+}
+const vError=e=>e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message;
+async function openVideo(file){
+ if(vBusy())return;
+ if(file&&tab!=="video")showTab("video",false);
+ vNotify();vPause();v.opening=true;$("vProgress").hidden=false;$("vCancel").hidden=true;
+ $("vProgressText").textContent=file?"Đang mở video…":"Đang tạo clip mẫu…";vBar(null);vUpdate();
+ try{
+  if(file&&file.size>512*1024*1024)throw Error("Video quá lớn (tối đa 512 MiB). Hãy cắt ngắn trước khi mở.");
+  let clip;
+  if(file){
+   const body=new FormData();body.append("video",file);
+   clip=await answer(await fetch("/api/video/open",{method:"POST",body}));
+  }else clip=await answer(await fetch("/api/video/sample",{method:"POST"}));
+  const data=file||await fetch("/api/video/clip/"+clip.id+"/file").then(r=>r.blob());
+  dropResults();if(v.clip)URL.revokeObjectURL(v.clip.url);
+  v.clip={...clip,url:URL.createObjectURL(data),name:file?file.name:"nasa-clip-mau.mp4"};v.sample=!file;v.frame=0;
+  $("vFileName").textContent=file?file.name:"NASA · Clip mẫu";
+  $("vFileMeta").textContent=[dims(clip.width,clip.height)+" px",comma(clip.fps,clip.fps%1?2:0)+" fps",clock(clip.duration),bytes(data.size),clip.audio?"có tiếng":"không tiếng",clip.hdr&&"HDR "+clip.hdr+" → SDR"].filter(Boolean).join(" · ");
+  const keep={chosen:v.chosen,multi:v.multi,scale:v.scale},strength=$("vStrength").value;
+  vDefaults();Object.assign(v,keep);$("vStrength").value=strength;
+  vZoom(0);await showSource();
+ }catch(e){vNotify(vError(e))}
+ finally{v.opening=false;$("vProgress").hidden=true;$("vCancel").hidden=false;vUpdate()}
+}
+$("vOpen").onclick=$("vChoose").onclick=()=>$("vFile").click();
+$("vFile").onchange=e=>{if(e.target.files[0])openVideo(e.target.files[0]);e.target.value=""};
+$("vSample").onclick=()=>openVideo();
+
+// --- Running ------------------------------------------------------------
+function vBar(share){$("vMeter").hidden=share==null;$("vMeter").firstElementChild.style.width=100*(share||0)+"%"}
+async function follow(id,label){
+ let first=null,lost=0;
+ for(;;){
+  await new Promise(r=>setTimeout(r,400));
+  let s;
+  try{s=await answer(await fetch("/api/video/job/"+id));lost=0}catch(e){if(++lost>4)throw e;continue}
+  if(s.state==="done")return s.result;
+  if(s.state!=="running")throw Error(s.error);
+  if(!s.total||!s.done)continue;
+  const now=performance.now();first=first||{done:s.done,at:now};
+  const left=s.done>first.done+2?(now-first.at)/(s.done-first.done)*(s.total-s.done)/1000:0;
+  v.percent=Math.round(100*s.done/s.total);vBar(s.done/s.total);$("vTabNote").textContent=" · "+v.percent+"%";
+  $("vProgressText").textContent=label+" "+v.percent+"% · khung "+s.done+"/"+s.total+(left>=3?" · còn "+span(left):"");
+ }
+}
+async function vWork(path,values,label,finish){
+ const id=crypto.randomUUID().replaceAll("-","");
+ vNotify();vPause();v.job=id;v.percent=null;$("vProgress").hidden=false;$("vCancel").disabled=false;vBar(null);
+ $("vProgressText").textContent=usesAI()?"Đang nạp mô hình AI…":label+"…";vUpdate();
+ try{
+  const body=new FormData();
+  for(const [k,x] of Object.entries({id:v.clip.id,job:id,scale:v.scale,strength:+$("vStrength").value/100,start:vStart(),...values}))body.append(k,x);
+  await answer(await fetch("/api/video/"+path,{method:"POST",body}));
+  const result=await follow(id,label);
+  v.job=null;await finish(result,id);
+ }catch(e){vNotify(vError(e))}
+ finally{v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate()}
+}
+$("vRun").onclick=()=>{
+ if($("vRun").disabled)return;
+ const scale=v.scale,ordered=Object.keys(vMethods).filter(m=>v.chosen.includes(m));
+ vWork("run",{length:vLength(),methods:ordered.join(",")},"Đang phóng",async(r,id)=>{
+  const files=new Map();
+  for(const name of ["original",...ordered]){
+   const resp=await fetch("/api/video/job/"+id+"/"+name+".mp4");if(!resp.ok)throw Error("Không tải được kết quả "+name+".");
+   const blob=await resp.blob();files.set(name,{url:URL.createObjectURL(blob),size:blob.size});
+  }
+  dropResults();v.outputs={...r,scale,files};v.frame=0;
+  for(const id of ["vBefore","vAfter"])$(id).replaceChildren(...[...files.keys()].map(k=>new Option(k==="original"?"Video gốc":vMethods[k][0],k)));
+  for(const m of ordered){
+   const b=make("button",vMethods[m][0]);b.dataset.result=m;b.append(make("small",bytes(files.get(m).size)));
+   b.onclick=()=>vPair(showing()&&$("vBefore").value!==m?$("vBefore").value:"original",m);$("vChips").append(b);
+  }
+  $("vRunMeta").textContent="Xử lý "+r.frames+" khung trong "+(r.seconds>=90?comma(r.seconds/60)+" phút":comma(r.seconds)+" giây")+" bằng "+(r.device==="CPU"?"CPU":"GPU "+r.device)+".";
+  await vPair("original",ordered[0]);
+  if(tab==="video"&&matchMedia("(max-width:915px)").matches)$("vStage").scrollIntoView({block:"start",behavior:"smooth"});
+ });
+};
+$("vBench").onclick=()=>{if(!$("vBench").disabled)vWork("benchmark",{},"Đang đo",showVideoReport)};
+$("vCancel").onclick=()=>{
+ if(!v.job)return;
+ $("vCancel").disabled=true;$("vProgressText").textContent="Đang dừng…";
+ const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body);
+};
+addEventListener("pagehide",()=>{if(v.job){const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body)}});
+addEventListener("beforeunload",e=>{if(v.job)e.preventDefault()});
+let vCsvUrl;
+function showVideoReport(r){
+ const p=r.protocol;
+ $("vProtocol").textContent="Lấy "+r.frames+" khung "+dims(r.reference.width,r.reference.height)+" px làm chuẩn"+(v.sample?" (bản sạch của clip mẫu)":"")+". Làm mờ σ="+comma(p.blur_sigma)+", thu nhỏ "+r.scale+" lần, thêm nhiễu σ="+comma(p.noise_sigma,0)+", nén H.264 CRF "+p.h264_crf+", rồi phóng lại từ "+dims(r.degraded.width,r.degraded.height)+" px. Độ mạnh AI "+Math.round(100*r.strength)+"%.";
+ const best={psnr:Math.max(...r.items.map(i=>i.psnr??-1)),ssim:Math.max(...r.items.map(i=>i.ssim??-1)),flicker:Math.min(...r.items.map(i=>i.flicker))};
+ const csv=["method,scale,strength,frames,reference_w,reference_h,degraded_w,degraded_h,noise_sigma,h264_crf,psnr_db,ssim,flicker"];
+ $("vRows").replaceChildren(...r.items.map(i=>{
+  const row=make("tr");row.append(make("td",vMethods[i.method][0]));
+  for(const [k,d] of [["psnr",2],["ssim",4],["flicker",2]]){const cell=make("td",i[k]==null?"—":i[k].toFixed(d));if(i[k]===best[k])cell.className="best";row.append(cell)}
+  csv.push([i.method,r.scale,r.strength,r.frames,r.reference.width,r.reference.height,r.degraded.width,r.degraded.height,p.noise_sigma,p.h264_crf,i.psnr,i.ssim,i.flicker].join(","));
+  return row;
+ }));
+ if(vCsvUrl)URL.revokeObjectURL(vCsvUrl);
+ vCsvUrl=URL.createObjectURL(new Blob([csv.join("\r\n")],{type:"text/csv;charset=utf-8"}));$("vCsv").href=vCsvUrl;
+ if(tab!=="video")showTab("video");
+ $("vReport").showModal();
+}
+
+playIcon();vUpdate();
+if(location.hash==="#video")showTab("video");

@@ -1,6 +1,8 @@
-# SR Lab v4 · Phục hồi ảnh 1× và phóng ảnh ×2/×4
+# SR Lab v4 · Phục hồi ảnh 1×, phóng ảnh và video ×2/×4
 
-Có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×** phục hồi ảnh ở nguyên kích thước: 320 × 240 vẫn là 320 × 240. **Phóng ×2 / ×4** là Super Resolution thật: 320 × 240 thành 1280 × 960, với điểm ảnh mới do Real-ESRGAN dự đoán. Zoom trong phần so sánh chỉ đổi cách xem. Ứng dụng chạy CPU trên máy bạn; sau khi cài thư viện, không cần mạng để xử lý, không tải ảnh lên bên thứ ba.
+Hai tab **Ảnh | Video** nằm trên đầu trang; phần tab Video ở [bên dưới](#tab-video-video-super-resolution).
+
+Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×** phục hồi ảnh ở nguyên kích thước: 320 × 240 vẫn là 320 × 240. **Phóng ×2 / ×4** là Super Resolution thật: 320 × 240 thành 1280 × 960, với điểm ảnh mới do Real-ESRGAN dự đoán. Zoom trong phần so sánh chỉ đổi cách xem. Ứng dụng chạy trên máy bạn (ảnh dùng CPU, video dùng GPU nếu có); sau khi cài thư viện, không cần mạng để xử lý, không tải ảnh lên bên thứ ba.
 
 ## Cài và chạy
 
@@ -37,6 +39,25 @@ Có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×**
 **Gợi ý tự động** xét dấu hiệu hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
 
 **Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 18 giây mỗi megapixel, tức vài phút cho ảnh 12 MP; giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
+
+## Tab Video (Video Super Resolution)
+
+Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọn ×2 hoặc ×4 rồi bấm chạy. Kết quả là MP4 (H.264), giữ tiếng, kèm vạch kéo Trước/Sau chạy đồng bộ.
+
+| Cách phóng | Làm gì |
+|---|---|
+| **AI ghép khung** | Phóng từng khung bằng Real-ESRGAN, căn 2 khung trước và 2 khung sau theo chuyển động rồi ghép lại. Ít nhấp nháy nhất. |
+| **AI từng khung** | Chỉ phóng từng khung, tức Image SR lặp lại. Nét tương tự nhưng dễ nhấp nháy. |
+| **Bicubic** | Nội suy, dùng làm mốc so sánh. |
+
+- **So sánh** chạy cả ba cách một lượt. Phát chậm 0,25× để thấy nhấp nháy, tạm dừng rồi chọn 100% để soi chi tiết.
+- **Đo PSNR, SSIM & nhấp nháy** lấy tối đa 24 khung, làm xấu rồi phóng lại, xuất được CSV. Nên chọn video nét.
+- **Giới hạn:** tệp tối đa 512 MiB, mỗi lần tối đa 20 giây, video ra tối đa 3840 × 2160 (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps.
+- **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,4 giây mỗi khung 640 × 360 và 1,5 giây mỗi khung 1280 × 720. Đoạn 10 giây, 30 fps mất khoảng 2 phút và 8 phút. Không có GPU phù hợp thì tool tự chuyển sang CPU, phần AI chậm hơn khoảng 11 lần.
+- **Định dạng:** MP4, MOV, MKV, WebM, AVI, TS, FLV. Video HDR của điện thoại được đổi về SDR. Định dạng trình duyệt không phát được thì hiện ảnh tĩnh, vẫn xử lý bình thường.
+- **AI có thể bịa chi tiết**, giống như với ảnh. Không dùng để đọc biển số hay nhận mặt.
+
+Video được đọc và ghi bằng chương trình ffmpeg đi kèm gói `imageio-ffmpeg`. Bản ffmpeg này theo giấy phép GPLv3 và không nằm trong mã nguồn SR Lab.
 
 ## Đo và so chất lượng
 

@@ -1,11 +1,10 @@
-"""SR Lab v4: photo restoration at 1× and super resolution at ×2/×4. Localhost only."""
+"""SR Lab v4: photo restoration at 1×, photo and video super resolution at ×2/×4. Localhost only."""
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 from time import perf_counter
 import argparse
 import math
-from threading import Lock
 
 import cv2 as cv
 import numpy as np
@@ -17,9 +16,10 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
-from runtime import Cancelled, cancel, job, progress, step
+from runtime import WORK, Cancelled, cancel, job, progress, step
 from superres import SCALES, SR_METHODS, interpolate, upscale_rgb
 from superres_bench import SR_DEGRADATIONS, benchmark_sr
+from video_api import MAX_UPLOAD as MAX_VIDEO_UPLOAD, video
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, template_folder=str(ROOT / 'web'))
@@ -34,7 +34,7 @@ DEGRADATIONS = ('noise','jpeg','blur','motion','mixed')
 BENCH_MAX = 4_000_000
 MAX_OPEN_PIXELS = 110_000_000  # /api/open shrinks these to MAX_PIXELS
 Image.MAX_IMAGE_PIXELS = MAX_OPEN_PIXELS
-_WORK = Lock()
+app.register_blueprint(video)
 
 
 @app.after_request
@@ -48,6 +48,8 @@ def headers(response):
 
 @app.before_request
 def local_post():
+    if request.path == '/api/video/open':
+        request.max_content_length = MAX_VIDEO_UPLOAD
     origin = request.headers.get('Origin')
     if request.method == 'POST' and origin and origin != request.host_url.rstrip('/'):
         return jsonify(error='Yêu cầu phải đến từ trang chạy trên máy này.'), 403
@@ -58,6 +60,11 @@ def index():
     return render_template('index.html')
 
 
+@app.get('/video.js')
+def video_script():
+    return send_file(ROOT/'web'/'video.js',mimetype='text/javascript')
+
+
 @app.get('/api/sample')
 def sample():
     return send_file(ROOT/'examples'/'nasa-astronaut.png',mimetype='image/png')
@@ -66,7 +73,7 @@ def sample():
 @contextmanager
 def work():
     # Registered before waiting for the lock, so a queued job can be stopped too.
-    with job(request.form.get('job','')[:64]), _WORK:
+    with job(request.form.get('job','')[:64]), WORK:
         step()
         yield
 
@@ -148,10 +155,10 @@ def parameters():
 @app.post('/api/open')
 def open_endpoint():
     """Turn HEIC or oversized photos into a PNG the page can show and process."""
-    with _WORK:
-        t = perf_counter()
-        rgb,alpha,profile = read_image(shrink=True)
-        return png_response(rgb,alpha,profile,'photo.png',(perf_counter()-t)*1000)
+    # No WORK lock: opening a photo should not wait for a video to finish.
+    t = perf_counter()
+    rgb,alpha,profile = read_image(shrink=True)
+    return png_response(rgb,alpha,profile,'photo.png',(perf_counter()-t)*1000)
 
 
 @app.get('/api/progress/<job_id>')
@@ -174,7 +181,7 @@ def analyze_endpoint():
     from recommendations import analyze
     parameters()
     rgb,_,_=read_image()
-    with _WORK:
+    with WORK:
         return jsonify(analyze(rgb))
 
 
@@ -270,7 +277,8 @@ def image_error(error):
 
 @app.errorhandler(RequestEntityTooLarge)
 def size_error(error):
-    return jsonify(error='Tệp quá lớn (tối đa 64 MiB mỗi yêu cầu).'),413
+    limit = 'Video quá lớn (tối đa 512 MiB).' if request.path.startswith('/api/video/') else 'Tệp quá lớn (tối đa 64 MiB mỗi yêu cầu).'
+    return jsonify(error=limit),413
 
 
 @app.errorhandler(cv.error)
@@ -284,4 +292,4 @@ if __name__ == '__main__':
     parser.add_argument('--port',type=int,default=7860)
     args = parser.parse_args()
     print(f'SR Lab v4: http://127.0.0.1:{args.port}',flush=True)
-    serve(app,host='127.0.0.1',port=args.port,threads=8,max_request_body_size=MAX_UPLOAD)
+    serve(app,host='127.0.0.1',port=args.port,threads=8,max_request_body_size=MAX_VIDEO_UPLOAD)

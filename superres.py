@@ -26,14 +26,19 @@ _INTERPOLATION = {'sr_bicubic': cv.INTER_CUBIC, 'sr_lanczos': cv.INTER_LANCZOS4}
 _GATE = BoundedSemaphore(1)
 
 
-def _load():
+def model_bytes() -> bytes:
+    """The verified ×4 model file."""
     try:
         b = MODEL.read_bytes()
     except OSError as exc:
         raise RuntimeError('Thiếu mô hình phóng ảnh. Hãy giải nén toàn bộ bản SR Lab.') from exc
     if hashlib.sha256(b).hexdigest() != MODEL_SHA256:
         raise RuntimeError('Mô hình phóng ảnh không khớp SHA-256. Hãy giải nén lại bản gốc.')
-    net = cv.dnn.readNetFromONNX(np.frombuffer(b, dtype=np.uint8))
+    return b
+
+
+def _load():
+    net = cv.dnn.readNetFromONNX(np.frombuffer(model_bytes(), dtype=np.uint8))
     net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
     net.setPreferableTarget(cv.dnn.DNN_TARGET_CPU)
     return net

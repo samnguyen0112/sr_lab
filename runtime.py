@@ -18,6 +18,7 @@ _MAX_JOBS = 64
 _lock = Lock()
 _jobs: OrderedDict[str, 'Job'] = OrderedDict()
 _active = local()
+WORK = Lock()  # held by whichever request or video job is computing
 
 
 class Cancelled(Exception):

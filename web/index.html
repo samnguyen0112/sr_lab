@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<title>SR Lab 4 · Phục hồi ảnh và phóng ×2/×4</title>
+<title>SR Lab 4 · Phục hồi và phóng to ảnh, video</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--ink:#192723;--muted:#596863;--line:#dde3df;--green:#046453;--paper:#f1f3f0;--wash:#eaf5ee;--white:#fff;--accent:#c5ef93;--radius:18px;--shadow:0 1px 3px #15251d08;--font:"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif}
@@ -35,12 +35,12 @@ header .wrap{justify-content:space-between;min-height:74px;gap:14px}
 .logo svg{width:29px;height:29px}
 .brand strong{font-size:23px;letter-spacing:-1.1px;line-height:1}
 .brand strong span{color:var(--green)}
-.brand h1{font-weight:500;font-size:14px;color:var(--muted);padding-left:20px;border-left:1px solid var(--line);margin:0 0 0 10px}
+.brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 nav{gap:14px}
 .local{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
 .local i{width:8px;height:8px;background:#17845f;border-radius:50%;box-shadow:0 0 0 4px #e7f6ec}
 #help{border:1px solid var(--line)}
-main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:22px;padding:26px 0 20px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:22px;padding:26px 0 20px;align-items:start}
 .left{display:flex;flex-direction:column;gap:14px;min-width:0}
 .card{box-shadow:var(--shadow);border-radius:var(--radius);border:1px solid var(--line);background:var(--white)}
 .viewer{overflow:hidden}
@@ -48,57 +48,57 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:22px;padding:26p
 .filebar{padding:14px 18px;min-height:66px;gap:10px}
 .file{min-width:0;gap:10px}
 .file>.info{min-width:0;display:grid;gap:1px}
-#fileName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:650}
-#fileMeta{color:var(--muted);font-size:12px}
+:is(#fileName,#vFileName){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:650}
+:is(#fileMeta,#vFileMeta){color:var(--muted);font-size:12px}
 .file>svg{background:#edf2ef;color:#52655b;box-sizing:content-box;padding:10px;border-radius:10px}
 #sampleBtn{font-size:12px;padding:7px 9px;flex:none;color:var(--muted)}
 .zoom{display:flex;flex:none;align-items:center;gap:2px;border-radius:9px;border:1px solid var(--line);padding:3px}
 .zoom button{padding:6px 10px;line-height:1.1;font-size:12px;border-radius:6px;color:var(--muted)}
 .zoom button[aria-pressed=true]{background:#e8eeea;color:var(--ink)}
-#stage{isolation:isolate;position:relative;height:clamp(370px,calc(100dvh - 335px),760px);background-color:#202925;background-image:radial-gradient(#ffffff17 0.85px,transparent 1px);background-size:15px 15px;overflow:hidden}
-#scroll{position:absolute;inset:0;display:flex;overflow:auto;overscroll-behavior:contain;padding:24px;scrollbar-color:#72817c #25312c;scrollbar-width:thin}
-#board{position:relative;margin:auto;flex:none;box-shadow:0 5px 28px #04181042;user-select:none;-webkit-user-select:none;--at:50%}
+:is(#stage,#vStage){isolation:isolate;position:relative;height:clamp(370px,calc(100dvh - 335px),760px);background-color:#202925;background-image:radial-gradient(#ffffff17 0.85px,transparent 1px);background-size:15px 15px;overflow:hidden}
+:is(#scroll,#vScroll){position:absolute;inset:0;display:flex;overflow:auto;overscroll-behavior:contain;padding:24px;scrollbar-color:#72817c #25312c;scrollbar-width:thin}
+:is(#board,#vBoard){position:relative;margin:auto;flex:none;box-shadow:0 5px 28px #04181042;user-select:none;-webkit-user-select:none;--at:50%}
 .layer{position:absolute;inset:0;background-color:#f8f8f8;background-image:conic-gradient(#ddd 0 25%,transparent 0 50%,#ddd 0 75%,transparent 0);background-size:20px 20px;overflow:hidden}
-.layer img{display:block;width:100%;height:100%;pointer-events:none}
-#front{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
-#split{appearance:none;-webkit-appearance:none;opacity:0;cursor:ew-resize;position:absolute;left:0;top:0;width:100%;height:100%;padding:0;margin:0;z-index:3;background:transparent;touch-action:pan-y}
-#split::-webkit-slider-thumb{appearance:none;width:1px;height:1px}
-#split::-moz-range-thumb{width:1px;height:1px}
-#line{pointer-events:none;position:absolute;top:0;bottom:0;left:var(--at);transform:translateX(-50%);width:2px;background:white;box-shadow:0 0 4px #0006;z-index:2}
-#line span{display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:36px;height:36px;background:#fff;border-radius:50%;box-shadow:0 1px 5px #0004}
-#line svg{width:23px;height:23px}
-#split:focus-visible~#line span{outline:3px solid var(--green);outline-offset:2px}
-#veil{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:#13251ee8;color:white;border:3px dashed var(--accent);font-size:18px;font-weight:650;pointer-events:none}
-#progress{position:absolute;z-index:7;max-width:calc(100% - 24px);left:50%;bottom:18px;transform:translateX(-50%);background:#101c19f5;color:white;border:1px solid #ffffff30;box-shadow:0 3px 10px #0003;border-radius:12px;display:flex;gap:12px;align-items:center;padding:8px 10px 8px 15px;font-size:13px;white-space:nowrap}
-#progress i{width:15px;height:15px;border:2px solid #ffffff40;border-top-color:var(--accent);border-radius:50%;animation:spin .9s linear infinite}
+.layer :is(img,video){display:block;width:100%;height:100%;pointer-events:none}
+:is(#front,#vFront){clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+:is(#split,#vSplit){appearance:none;-webkit-appearance:none;opacity:0;cursor:ew-resize;position:absolute;left:0;top:0;width:100%;height:100%;padding:0;margin:0;z-index:3;background:transparent;touch-action:pan-y}
+:is(#split,#vSplit)::-webkit-slider-thumb{appearance:none;width:1px;height:1px}
+:is(#split,#vSplit)::-moz-range-thumb{width:1px;height:1px}
+:is(#line,#vLine){pointer-events:none;position:absolute;top:0;bottom:0;left:var(--at);transform:translateX(-50%);width:2px;background:white;box-shadow:0 0 4px #0006;z-index:2}
+:is(#line,#vLine) span{display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:36px;height:36px;background:#fff;border-radius:50%;box-shadow:0 1px 5px #0004}
+:is(#line,#vLine) svg{width:23px;height:23px}
+:is(#split,#vSplit):focus-visible~:is(#line,#vLine) span{outline:3px solid var(--green);outline-offset:2px}
+:is(#veil,#vVeil){position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:#13251ee8;color:white;border:3px dashed var(--accent);font-size:18px;font-weight:650;pointer-events:none}
+:is(#progress,#vProgress){position:absolute;z-index:7;max-width:calc(100% - 24px);left:50%;bottom:18px;transform:translateX(-50%);background:#101c19f5;color:white;border:1px solid #ffffff30;box-shadow:0 3px 10px #0003;border-radius:12px;display:flex;gap:12px;align-items:center;padding:8px 10px 8px 15px;font-size:13px;white-space:nowrap}
+:is(#progress,#vProgress) i{width:15px;height:15px;border:2px solid #ffffff40;border-top-color:var(--accent);border-radius:50%;animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-#cancel{color:white;padding:6px 10px;background:#ffffff20;font-size:12px}
-#cancel:hover{background:#ffffff40}
-#idle,#comparebar{min-height:70px;padding:13px 18px;color:var(--muted);font-size:13px}
-#idle>span{display:flex;align-items:center;gap:8px}
-#idle button{font-size:13px;flex:none;color:var(--green);padding:9px}
-#idle strong{font-size:13px;color:var(--ink)}
-#comparebar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-#pair{gap:7px}
+:is(#cancel,#vCancel){color:white;padding:6px 10px;background:#ffffff20;font-size:12px}
+:is(#cancel,#vCancel):hover{background:#ffffff40}
+:is(#idle,#vIdle),:is(#comparebar,#vComparebar){min-height:70px;padding:13px 18px;color:var(--muted);font-size:13px}
+:is(#idle,#vIdle)>span{display:flex;align-items:center;gap:8px}
+:is(#idle,#vIdle) button{font-size:13px;flex:none;color:var(--green);padding:9px}
+:is(#idle,#vIdle) strong{font-size:13px;color:var(--ink)}
+:is(#comparebar,#vComparebar){display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+:is(#pair,#vPair){gap:7px}
 select{border:1px solid #d0dad4;background:white;color:var(--ink);padding:8px 9px;border-radius:9px;font-size:13px;font-weight:550}
-#swap{padding:6px;color:var(--muted)}
-#download{font-size:13px;background:var(--green);color:white;border:none;padding:11px 15px}
-#download:hover{background:#075141}
-#results{padding:16px 18px}
-#results h2{font-size:14px;letter-spacing:0}
-#chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
-#chips button{padding:9px 12px;border:1px solid var(--line);font-size:13px}
-#chips button[aria-pressed=true]{background:var(--wash);color:var(--green);border-color:#27816d}
-#chips small{font-weight:450;color:var(--muted);font-size:12px}
-#resultMeta{font-size:12px;color:var(--muted);text-align:right}
-#hint{font-size:12px;line-height:1.6;color:var(--muted);margin:0 4px}
+:is(#swap,#vSwap){padding:6px;color:var(--muted)}
+:is(#download,#vDownload){font-size:13px;background:var(--green);color:white;border:none;padding:11px 15px}
+:is(#download,#vDownload):hover{background:#075141}
+:is(#results,#vResults){padding:16px 18px}
+:is(#results,#vResults) h2{font-size:14px;letter-spacing:0}
+:is(#chips,#vChips){display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+:is(#chips,#vChips) button{padding:9px 12px;border:1px solid var(--line);font-size:13px}
+:is(#chips,#vChips) button[aria-pressed=true]{background:var(--wash);color:var(--green);border-color:#27816d}
+:is(#chips,#vChips) small{font-weight:450;color:var(--muted);font-size:12px}
+:is(#resultMeta,#vResultMeta){font-size:12px;color:var(--muted);text-align:right}
+:is(#hint,#vHint){font-size:12px;line-height:1.6;color:var(--muted);margin:0 4px}
 aside{padding:21px}
 h2{font-size:18px;line-height:1.3;letter-spacing:-.42px;margin:0;font-weight:660}
-#reset{font-size:12px;color:var(--muted);padding:6px;gap:6px}
-#reset svg{width:15px;height:15px}
+:is(#reset,#vReset){font-size:12px;color:var(--muted);padding:6px;gap:6px}
+:is(#reset,#vReset) svg{width:15px;height:15px}
 .group{margin-top:19px}
 .label{font-weight:600;font-size:13px;margin:0}
-#dims{font-size:12px;color:var(--green);font-weight:650}
+:is(#dims,#vDims){font-size:12px;color:var(--green);font-weight:650}
 .seg{background:#eff2ef;display:flex;padding:4px;border-radius:11px;gap:3px;margin-top:8px}
 .seg button{height:32px;flex:1;font-size:13px;color:var(--muted);border-radius:8px}
 .seg button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #0002;color:var(--green)}
@@ -112,17 +112,17 @@ h2{font-size:18px;line-height:1.3;letter-spacing:-.42px;margin:0;font-weight:660
 .method[aria-pressed=true]{border-color:#3c8a73;color:var(--green);background:var(--wash)}
 .method[aria-pressed=true] .mark{background:var(--green);border-color:var(--green);color:white}
 .method[aria-pressed=true] .mark svg{visibility:visible}
-#description{font-size:12px;color:var(--muted);min-height:35px;line-height:1.5;margin:10px 1px 0}
-#strengthWrap{padding:12px 0 0;margin-top:12px;border-top:1px solid var(--line)}
-#strengthValue{color:var(--green);font-weight:650;font-size:13px}
-#strength{width:100%;margin:8px 0 0;cursor:pointer;height:16px}
-#run,#bench{width:100%;font-size:14px}
-#run{background:var(--green);color:white;height:47px;margin-top:17px}
-#run:not(:disabled):hover{background:#034f42}
-#bench{margin-top:9px}
-#notice{color:#923b19;background:#ffefe3;line-height:1.6;border:1px solid #ffd5b9;border-radius:12px;padding:12px 16px;font-size:13px;overflow-wrap:anywhere}
-#notice button{padding:4px}
-#notice button:hover{background:#e8c4ae66}
+:is(#description,#vDescription){font-size:12px;color:var(--muted);min-height:35px;line-height:1.5;margin:10px 1px 0}
+:is(#strengthWrap,#vStrengthWrap){padding:12px 0 0;margin-top:12px;border-top:1px solid var(--line)}
+:is(#strengthValue,#vStrengthValue){color:var(--green);font-weight:650;font-size:13px}
+:is(#strength,#vStrength){width:100%;margin:8px 0 0;cursor:pointer;height:16px}
+:is(#run,#vRun),:is(#bench,#vBench){width:100%;font-size:14px}
+:is(#run,#vRun){background:var(--green);color:white;height:47px;margin-top:17px}
+:is(#run,#vRun):not(:disabled):hover{background:#034f42}
+:is(#bench,#vBench){margin-top:9px}
+:is(#notice,#vNotice){color:#923b19;background:#ffefe3;line-height:1.6;border:1px solid #ffd5b9;border-radius:12px;padding:12px 16px;font-size:13px;overflow-wrap:anywhere}
+:is(#notice,#vNotice) button{padding:4px}
+:is(#notice,#vNotice) button:hover{background:#e8c4ae66}
 dialog{background:#fff;border:none;border-radius:20px;box-shadow:0 24px 100px #0003;max-width:min(calc(100% - 28px),630px);width:100%;max-height:88dvh;padding:24px;color:var(--ink)}
 dialog::backdrop{background:#0f221db0}
 dialog p,dialog li{line-height:1.65;color:var(--muted);font-size:14px}
@@ -130,65 +130,65 @@ dialog p b,dialog li b{color:var(--ink)}
 dialog ol{padding-left:22px}
 dialog li{padding-left:6px;margin-bottom:10px}
 dialog a{color:var(--green)}
-#tableWrap{overflow-x:auto}
+:is(#tableWrap,#vTableWrap){overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 td,th{padding:12px 9px;text-align:right;border-bottom:1px solid var(--line)}
 td:first-child,th:first-child{text-align:left}
 th{background:#f2f5f2;font-size:12px;font-weight:600;color:var(--muted)}
 .best{color:var(--green);font-weight:700}
 #report .muted{font-size:12px}
-#csv{font-size:13px}
-@media(min-width:1600px){main{grid-template-columns:minmax(0,1fr) 380px}aside{padding:24px}.method{padding:12px}}
-@media(max-width:1130px){main{gap:16px;grid-template-columns:minmax(0,1fr) 317px}.wrap{width:95%}aside{padding:17px}.filebar{padding:10px 14px}.zoom button{padding:6px 8px}#sampleBtn{padding:5px}#scroll{padding:16px}#stage{height:clamp(354px,calc(100dvh - 360px),650px)}#idle,#comparebar{padding:11px 14px}}
-@media(max-width:915px){.brand h1,.local{display:none}main{grid-template-columns:minmax(0,1fr);padding-top:14px;gap:14px}.left{gap:10px}#stage{height:clamp(240px,55vw,430px)}aside{padding:20px}#methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#description{min-height:unset}.method{padding:12px}.group{margin-top:16px}#hint{display:none}#run{height:48px}.wrap{width:min(94%,760px)}header .wrap{min-height:65px}}
-@media(max-width:610px){.wrap{width:calc(100% - 24px)}.brand strong{font-size:20px}.logo{width:33px;height:33px;border-radius:9px}.logo svg{width:25px;height:25px}.brand{gap:7px}header .wrap{min-height:61px}nav{gap:9px}#open{padding:9px 13px;font-size:13px}#help{padding:8px}.filebar{min-height:58px;padding:9px 11px}.file{gap:7px}.file>svg{display:none}#fileName{font-size:13px}#fileMeta{font-size:11px}#scroll{padding:12px}#idle{min-height:55px;font-size:12px;padding:8px 11px}#idle svg{display:none}#idle button{padding:7px 0;font-size:12px}#idle .extra{display:none}.zoom button{font-size:11px;padding:7px}.zoom button:last-child{display:none}#results{padding:14px}#comparebar{justify-content:space-between;gap:8px;padding:10px;min-height:unset}#download{padding:10px 11px;font-size:12px}#download span{display:none}#pair{gap:3px}select{padding:8px 5px;font-size:12px}#swap{padding:4px}aside{padding:16px}#methods{gap:7px}.method{padding:10px 9px;display:grid;grid-template-columns:16px 1fr;grid-template-rows:auto auto;align-items:center;gap:1px 8px;font-size:13px}.method b{margin-left:0;grid-column:2;font-size:11px;font-weight:450}.mark{grid-row:span 2}#progress{font-size:12px;gap:8px;padding:7px 8px 7px 12px}#chips{gap:6px}#chips button{padding:7px 9px;font-size:12px}dialog{padding:18px}.mobileHide{display:none}h2{font-size:17px}}
-@media(max-width:380px){ #methods{grid-template-columns:1fr}.method{display:flex}.method b{margin-left:auto}#pair{flex:1;justify-content:space-between}#pair select{max-width:98px}#download{justify-content:center;flex:auto}.zoom button{padding:6px 4px}.filebar{flex-wrap:wrap}.file{max-width:64%}}
+:is(#csv,#vCsv){font-size:13px}
+@media(min-width:1600px){.layout{grid-template-columns:minmax(0,1fr) 380px}aside{padding:24px}.method{padding:12px}}
+@media(max-width:1130px){.layout{gap:16px;grid-template-columns:minmax(0,1fr) 317px}.wrap{width:95%}aside{padding:17px}.filebar{padding:10px 14px}.zoom button{padding:6px 8px}#sampleBtn{padding:5px}:is(#scroll,#vScroll){padding:16px}:is(#stage,#vStage){height:clamp(354px,calc(100dvh - 360px),650px)}:is(#idle,#vIdle),:is(#comparebar,#vComparebar){padding:11px 14px}}
+@media(max-width:915px){.local{display:none}.layout{grid-template-columns:minmax(0,1fr);padding-top:14px;gap:14px}.left{gap:10px}:is(#stage,#vStage){height:clamp(240px,55vw,430px)}aside{padding:20px}#methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}:is(#description,#vDescription){min-height:unset}.method{padding:12px}.group{margin-top:16px}:is(#hint,#vHint){display:none}:is(#run,#vRun){height:48px}.wrap{width:min(94%,760px)}header .wrap{min-height:65px}}
+@media(max-width:610px){.wrap{width:calc(100% - 24px)}.brand strong{font-size:20px}.logo{width:33px;height:33px;border-radius:9px}.logo svg{width:25px;height:25px}.brand{gap:7px}header .wrap{min-height:61px}nav{gap:9px}#open{padding:9px 13px;font-size:13px}#help{padding:8px}.filebar{min-height:58px;padding:9px 11px}.file{gap:7px}.file>svg{display:none}:is(#fileName,#vFileName){font-size:13px}:is(#fileMeta,#vFileMeta){font-size:11px}:is(#scroll,#vScroll){padding:12px}:is(#idle,#vIdle){min-height:55px;font-size:12px;padding:8px 11px}:is(#idle,#vIdle) svg{display:none}:is(#idle,#vIdle) button{padding:7px 0;font-size:12px}:is(#idle,#vIdle) .extra{display:none}.zoom button{font-size:11px;padding:7px}.zoom button:last-child{display:none}:is(#results,#vResults){padding:14px}:is(#comparebar,#vComparebar){justify-content:space-between;gap:8px;padding:10px;min-height:unset}:is(#download,#vDownload){padding:10px 11px;font-size:12px}:is(#download,#vDownload) span{display:none}:is(#pair,#vPair){gap:3px}select{padding:8px 5px;font-size:12px}:is(#swap,#vSwap){padding:4px}aside{padding:16px}#methods{gap:7px}.method{padding:10px 9px;display:grid;grid-template-columns:16px 1fr;grid-template-rows:auto auto;align-items:center;gap:1px 8px;font-size:13px}.method b{margin-left:0;grid-column:2;font-size:11px;font-weight:450}.mark{grid-row:span 2}:is(#progress,#vProgress){font-size:12px;gap:8px;padding:7px 8px 7px 12px}:is(#chips,#vChips){gap:6px}:is(#chips,#vChips) button{padding:7px 9px;font-size:12px}dialog{padding:18px}.mobileHide{display:none}h2{font-size:17px}}
+@media(max-width:380px){ #methods{grid-template-columns:1fr}.method{display:flex}.method b{margin-left:auto}:is(#pair,#vPair){flex:1;justify-content:space-between}:is(#pair,#vPair) select{max-width:98px}:is(#download,#vDownload){justify-content:center;flex:auto}.zoom button{padding:6px 4px}.filebar{flex-wrap:wrap}.file{max-width:64%}}
 /* Anchored comparison viewport */
-#benchInfo,#scaleNote{font-size:12px;color:var(--muted);line-height:1.45;margin:7px 0 0}
-#benchInfo{margin:8px 0 0}
-#benchInfo:empty,#scaleNote:empty{display:none}
+:is(#benchInfo,#vBenchInfo),#scaleNote{font-size:12px;color:var(--muted);line-height:1.45;margin:7px 0 0}
+:is(#benchInfo,#vBenchInfo){margin:8px 0 0}
+:is(#benchInfo,#vBenchInfo):empty,#scaleNote:empty{display:none}
 
 
-#badges{position:absolute;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;left:14px;right:14px;top:14px;z-index:5}
-#badges span{font-size:12px;line-height:1.25;padding:7px 11px;letter-spacing:.01em;box-shadow:0 1px 4px #061c1630;border-radius:8px;background:#172b26ed;border:1px solid #dbf6e92e;color:#fff;font-weight:600}
-#badges span[data-kind=after]{background:#d1f2b2;color:#18382e}
-#splitbox{position:absolute;z-index:2;pointer-events:none;--at:50%}
-#splitbox #split{pointer-events:auto;top:calc(50% - 20px);height:40px}
-#splitbox #line{pointer-events:auto;cursor:ew-resize;touch-action:none}
-#splitbox #line::before{position:absolute;inset:0 -9px;content:""}
-#scroll.pannable{cursor:grab}
-#scroll.panning{cursor:grabbing}
-#hint{line-height:1.5}
-#hint b{color:var(--green)}
-#stage{height:clamp(390px,calc(100dvh - 300px),790px)}
+:is(#badges,#vBadges){position:absolute;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;left:14px;right:14px;top:14px;z-index:5}
+:is(#badges,#vBadges) span{font-size:12px;line-height:1.25;padding:7px 11px;letter-spacing:.01em;box-shadow:0 1px 4px #061c1630;border-radius:8px;background:#172b26ed;border:1px solid #dbf6e92e;color:#fff;font-weight:600}
+:is(#badges,#vBadges) span[data-kind=after]{background:#d1f2b2;color:#18382e}
+:is(#splitbox,#vSplitbox){position:absolute;z-index:2;pointer-events:none;--at:50%}
+:is(#splitbox,#vSplitbox) :is(#split,#vSplit){pointer-events:auto;top:calc(50% - 20px);height:40px}
+:is(#splitbox,#vSplitbox) :is(#line,#vLine){pointer-events:auto;cursor:ew-resize;touch-action:none}
+:is(#splitbox,#vSplitbox) :is(#line,#vLine)::before{position:absolute;inset:0 -9px;content:""}
+:is(#scroll,#vScroll).pannable{cursor:grab}
+:is(#scroll,#vScroll).panning{cursor:grabbing}
+:is(#hint,#vHint){line-height:1.5}
+:is(#hint,#vHint) b{color:var(--green)}
+:is(#stage,#vStage){height:clamp(390px,calc(100dvh - 300px),790px)}
 #methods{gap:4px;margin-top:9px}
 .method{padding:8px 10px}
-#run{margin-top:13px}
-#description{margin-top:8px}
+:is(#run,#vRun){margin-top:13px}
+:is(#description,#vDescription){margin-top:8px}
 .group{margin-top:14px}
-#strengthWrap{margin-top:9px;padding-top:9px}
+:is(#strengthWrap,#vStrengthWrap){margin-top:9px;padding-top:9px}
 @media(min-width:916px){aside{padding:18px}.left{position:sticky;top:12px}}
 @media(min-width:916px) and (max-height:850px){
 header .wrap{min-height:61px}
-main{padding-top:16px}
+.layout{padding-top:16px}
 .group{margin-top:11px}
-#stage{height:clamp(330px,calc(100dvh - 291px),540px)}
+:is(#stage,#vStage){height:clamp(330px,calc(100dvh - 291px),540px)}
 .method{padding:7px 10px}
 aside{padding:15px 17px}
-#run{margin-top:10px;height:42px}
-#bench{padding:9px}
+:is(#run,#vRun){margin-top:10px;height:42px}
+:is(#bench,#vBench){padding:9px}
 .seg{margin-top:6px}
 .seg button{height:29px}
-#idle,#comparebar{min-height:58px;padding:9px 16px}
+:is(#idle,#vIdle),:is(#comparebar,#vComparebar){min-height:58px;padding:9px 16px}
 }
-@media(max-width:915px){ #stage{height:clamp(250px,56vw,430px)}#hint{display:block}#methods{gap:7px}.method{padding:11px}}
+@media(max-width:915px){ :is(#stage,#vStage){height:clamp(250px,56vw,430px)}:is(#hint,#vHint){display:block}#methods{gap:7px}.method{padding:11px}}
 @media(max-width:610px){
-#badges{top:10px;left:10px;right:10px}
-#badges span{font-size:11px;padding:6px 8px}
-#pair select{max-width:108px}
+:is(#badges,#vBadges){top:10px;left:10px;right:10px}
+:is(#badges,#vBadges) span{font-size:11px;padding:6px 8px}
+:is(#pair,#vPair) select{max-width:108px}
 .zoom button:last-child{display:inline-flex}
 #sampleBtn{display:none}
-#hint{font-size:12px}
+:is(#hint,#vHint){font-size:12px}
 
 
 .zoom button{padding:6px}
@@ -209,51 +209,51 @@ aside{padding:15px 17px}
 #motionNote{margin:0 0 8px;font-size:12px;line-height:1.45}
 #motionNote:empty{display:none}
 #blurHelp{margin:5px 0 0;font-size:12px;color:var(--muted)}
-#measure{padding-top:12px;margin-top:14px;border-top:1px solid var(--line)}
-#measure select{max-width:58%;font-size:12px;padding:7px}
-#measure label{font-size:12px;font-weight:600;flex-shrink:0}
-#measure .between{gap:5px}
-#bench{font-size:13px}
-#benchInfo{font-size:12px}
-#stats{font-size:13px;line-height:1.6}
-#nativeHint{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:12px}
-#nativeHint svg{width:16px;height:16px}
-#sampleTools{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 3px;flex-wrap:wrap}
-#sampleTools button{padding:6px 9px;border:1px solid #c7d6ce;color:var(--green);font-size:12px;background:#fff}
-#sampleTools button:hover{background:#e7f3ec}
+:is(#measure,#vMeasure){padding-top:12px;margin-top:14px;border-top:1px solid var(--line)}
+:is(#measure,#vMeasure) select{max-width:58%;font-size:12px;padding:7px}
+:is(#measure,#vMeasure) label{font-size:12px;font-weight:600;flex-shrink:0}
+:is(#measure,#vMeasure) .between{gap:5px}
+:is(#bench,#vBench){font-size:13px}
+:is(#benchInfo,#vBenchInfo){font-size:12px}
+:is(#stats,#vStats){font-size:13px;line-height:1.6}
+:is(#nativeHint,#vNativeHint){display:flex;gap:7px;align-items:center;color:var(--muted);font-size:12px}
+:is(#nativeHint,#vNativeHint) svg{width:16px;height:16px}
+:is(#sampleTools,#vSampleTools){display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 3px;flex-wrap:wrap}
+:is(#sampleTools,#vSampleTools) button{padding:6px 9px;border:1px solid #c7d6ce;color:var(--green);font-size:12px;background:#fff}
+:is(#sampleTools,#vSampleTools) button:hover{background:#e7f3ec}
 #methods .method b{font-size:11px}
 #methods .method{padding:9px 10px}
-#zoomNote{font-size:11px;color:var(--muted);font-weight:550;margin-right:4px;padding-left:6px}
-#benchInfo strong{color:var(--ink)}
-#badges span{max-width:49%}
-#run{font-size:14px}
-#frameAlert{margin-top:9px;color:#735216;background:#fff7d7;border-radius:8px;font-size:12px;padding:9px 10px}
-#description{min-height:34px}
+:is(#zoomNote,#vZoomNote){font-size:11px;color:var(--muted);font-weight:550;margin-right:4px;padding-left:6px}
+:is(#benchInfo,#vBenchInfo) strong{color:var(--ink)}
+:is(#badges,#vBadges) span{max-width:49%}
+:is(#run,#vRun){font-size:14px}
+:is(#frameAlert,#vAlert){margin-top:9px;color:#735216;background:#fff7d7;border-radius:8px;font-size:12px;padding:9px 10px}
+:is(#description,#vDescription){min-height:34px}
 #sampleBtn{display:none}
-#hint{margin-top:-5px}
-@media(min-width:916px){main{grid-template-columns:minmax(0,1fr) 356px}.left{position:sticky;top:10px}}
+:is(#hint,#vHint){margin-top:-5px}
+@media(min-width:916px){.layout{grid-template-columns:minmax(0,1fr) 356px}.left{position:sticky;top:10px}}
 @media(min-width:916px) and (max-height:850px){
  #methods .method{padding:7px 9px}
- #measure{margin-top:11px;padding-top:10px}
- #stage{height:clamp(330px,calc(100dvh - 305px),565px)}
+ :is(#measure,#vMeasure){margin-top:11px;padding-top:10px}
+ :is(#stage,#vStage){height:clamp(330px,calc(100dvh - 305px),565px)}
 }
-@media(max-width:1060px){ #zoomNote{display:none}}
+@media(max-width:1060px){ :is(#zoomNote,#vZoomNote){display:none}}
 @media(max-width:610px){
  #version{font-size:11px;padding:1px 5px}
  #methods .method{padding:9px 7px;gap:3px 6px;font-size:12px}
  #methods .method b{font-size:10.5px}
- #pair select{max-width:113px}
- #nativeHint{font-size:11px}
- #badges span{font-size:10.5px;padding:5px 7px}
- #fileMeta{white-space:nowrap}
- #sampleTools{padding-inline:0}
- #sampleTools button{padding:5px 8px}
+ :is(#pair,#vPair) select{max-width:113px}
+ :is(#nativeHint,#vNativeHint){font-size:11px}
+ :is(#badges,#vBadges) span{font-size:10.5px;padding:5px 7px}
+ :is(#fileMeta,#vFileMeta){white-space:nowrap}
+ :is(#sampleTools,#vSampleTools){padding-inline:0}
+ :is(#sampleTools,#vSampleTools) button{padding:5px 8px}
 }
 @media(max-width:390px){
- #pair{width:100%;justify-content:space-between}
- #pair select{max-width:calc(50% - 17px);width:calc(50% - 17px)}
- #download{width:100%}
- #download span{display:inline}
+ :is(#pair,#vPair){width:100%;justify-content:space-between}
+ :is(#pair,#vPair) select{max-width:calc(50% - 17px);width:calc(50% - 17px)}
+ :is(#download,#vDownload){width:100%}
+ :is(#download,#vDownload) span{display:inline}
 }
 /* V4: use-case presets and a collapsible technical section */
 #methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
@@ -271,17 +271,17 @@ aside{padding:15px 17px}
 #advancedMethods.multi .mark{border-radius:5px}
 #srMethods.multi .mark{border-radius:5px}
 #advancedMethods,#srMethods{display:grid;gap:5px;margin-top:10px}
-#description{min-height:0;margin-top:8px}
+:is(#description,#vDescription){min-height:0;margin-top:8px}
 #recommend{border:1px solid #c8ded4;border-radius:10px;margin-top:9px;padding:8px 10px;background:#f7faf8}
 #recommend .between{font-size:12px;font-weight:650}
 #recommend button{color:var(--green);font-size:12px;padding:4px 8px;background:#e9f4ec}
 #recommend button:hover{background:#dfeee4}
 #recommend p{color:var(--muted);font-size:12px;line-height:1.4;margin:5px 0 0}
 #recommend p:empty{display:none}
-#frameAlert{line-height:1.4}
-#measure{margin-top:11px;padding-top:10px}
-#benchInfo{line-height:1.45}
-#run{margin-top:11px}
+:is(#frameAlert,#vAlert){line-height:1.4}
+:is(#measure,#vMeasure){margin-top:11px;padding-top:10px}
+:is(#benchInfo,#vBenchInfo){line-height:1.45}
+:is(#run,#vRun){margin-top:11px}
 @media(max-width:610px){
  #methods .method{padding:7px 8px;min-height:52px}
  #methods .method b{font-size:10px}
@@ -291,6 +291,41 @@ aside{padding:15px 17px}
  #advanced .method b{margin-left:auto}
  #advanced .method .mark{width:14px;height:14px}
 }
+/* Photo and Video tabs */
+#tabs{display:flex;gap:3px;padding:4px;border-radius:12px;background:#eff2ef;margin-left:16px}
+#tabs button{padding:8px 16px;font-size:14px;color:var(--muted);border-radius:9px}
+#tabs button[aria-selected=true]{background:#fff;color:var(--green);box-shadow:0 1px 4px #0002}
+#vTabNote{font-variant-numeric:tabular-nums}
+#vMethods{display:grid;gap:5px;margin-top:10px}
+#vMethods .method{padding:8px 10px}
+#vMethods.multi .mark{border-radius:5px}
+.layer video{object-fit:fill;background:#111}
+.transport{display:flex;align-items:center;gap:4px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.transport button{padding:8px;color:var(--ink)}
+.transport #vPlay{background:var(--ink);color:#fff;border-radius:50%;padding:10px;margin-right:4px}
+.transport #vPlay:not(:disabled):hover{background:#32413d}
+#vTimeline{flex:1;min-width:60px;margin:0 8px;cursor:pointer}
+#vClock{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#vSpeed{padding:6px 4px;font-size:12px;margin-left:8px}
+#vProgress{flex-wrap:wrap}
+#vMeter{flex:1 0 100%;order:9;height:4px;border-radius:2px;background:#ffffff2b;overflow:hidden}
+#vMeter b{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+#vRunMeta{margin:10px 0 0;font-size:12px;color:var(--muted)}
+#vRange{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+.vRow{display:grid;grid-template-columns:52px minmax(0,1fr) 62px;gap:10px;align-items:center;font-size:13px;margin-top:7px}
+.vRow input{width:100%;height:16px;margin:0;cursor:pointer}
+.vRow output{text-align:right}
+#vRange output{color:var(--green);font-weight:600}
+#vRange p:not(.label){margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
+#vEstimate{color:var(--ink);font-weight:600}
+@media(max-width:915px){ #tabs{margin-left:10px}}
+@media(max-width:610px){
+ #tabs{margin-left:4px;padding:3px}#tabs button{padding:7px 10px;font-size:13px}
+ #open span,#vOpen span,#version{display:none}#open,#vOpen{padding:9px}
+ .transport{flex-wrap:wrap;padding:8px 10px}#vTimeline{order:-1;flex:1 0 100%;margin:0 0 4px}#vClock{margin-left:auto}
+}
+@media(max-width:430px){ .brand strong{display:none}}
+@media(max-width:370px){ #tabs svg{display:none}}
 </style>
 </head>
 <body>
@@ -303,14 +338,23 @@ aside{padding:15px 17px}
 <symbol id="chart" viewBox="0 0 24 24"><path d="M4 4v16h16M9 14v-3m5 3V5m5 9V8"/></symbol>
 <symbol id="arrows" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
 <symbol id="enlarge" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M9 6v12M15 6v12"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM6 6v12"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4m0-4-4 4"/></symbol>
 </svg>
 <header><div class="wrap">
-<div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" stroke-width="2.4"><path d="M5 16V5h11m11 11v11H16M6 26l20-20M17 6h9v9M6 17v9h9"/></svg></div><strong>SR <span>Lab</span></strong><span id="version">4</span><h1>Phục hồi ảnh và phóng ×2/×4</h1></div>
+<div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" stroke-width="2.4"><path d="M5 16V5h11m11 11v11H16M6 26l20-20M17 6h9v9M6 17v9h9"/></svg></div><strong>SR <span>Lab</span></strong><span id="version">4</span><h1>SR Lab: phục hồi và phóng to ảnh, video</h1>
+<div id="tabs" role="tablist" aria-label="Loại tệp"><button id="tabPhoto" role="tab" aria-selected="true" aria-controls="photoTab"><svg><use href="#picture"/></svg>Ảnh</button><button id="tabVideo" role="tab" aria-selected="false" aria-controls="videoTab" tabindex="-1"><svg><use href="#film"/></svg><span>Video<span id="vTabNote"></span></span></button></div></div>
 <nav><span class="local"><i></i>Xử lý trên máy</span>
 <button id="help" class="icon" title="Hướng dẫn" aria-label="Hướng dẫn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1.1-2 2.5M12 17h.01"/></svg></button>
-<button class="btn dark" id="open"><svg><use href="#upload"/></svg>Chọn ảnh</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" hidden></nav>
+<button class="btn dark" id="open" aria-label="Chọn ảnh"><svg><use href="#upload"/></svg><span>Chọn ảnh</span></button><button class="btn dark" id="vOpen" hidden aria-label="Chọn video"><svg><use href="#upload"/></svg><span>Chọn video</span></button><input id="vFile" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.3gp,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg" hidden><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" hidden></nav>
 </div></header>
-<main class="wrap">
+<main>
+<div id="photoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabPhoto">
 <section class="left" aria-label="Không gian xem ảnh">
 <div id="notice" class="between" hidden role="alert"><span id="noticeText"></span><button id="dismiss" aria-label="Đóng thông báo"><svg><use href="#close"/></svg></button></div>
 <div class="viewer card">
@@ -370,6 +414,61 @@ aside{padding:15px 17px}
 <select id="degradation"></select></div>
 <button id="bench" class="btn" disabled aria-describedby="benchInfo"><svg><use href="#chart"/></svg>Đo PSNR &amp; SSIM</button><p id="benchInfo"></p></div>
 </aside>
+</div>
+<div id="videoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabVideo" hidden>
+<section class="left" aria-label="Không gian xem video">
+<div id="vNotice" class="between" hidden role="alert"><span id="vNoticeText"></span><button id="vDismiss" aria-label="Đóng thông báo"><svg><use href="#close"/></svg></button></div>
+<div class="viewer card">
+<div class="between filebar">
+<div class="file"><svg><use href="#film"/></svg><div class="info"><span id="vFileName">Clip mẫu</span><span id="vFileMeta"></span></div></div>
+<div class="zoom" role="group" aria-label="Chỉ thay đổi cách xem, không đổi kích thước tệp"><span id="vZoomNote">Xem</span><button data-vzoom="0" aria-pressed="true">Vừa khung</button><button data-vzoom="1" aria-pressed="false">100%</button><button data-vzoom="2" aria-pressed="false">200%</button></div>
+</div>
+<div id="vStage">
+<div id="vScroll"><div id="vBoard"><div class="layer"><video id="vBack" playsinline preload="auto"></video></div><div class="layer" id="vFront" hidden><video id="vFrontVideo" playsinline preload="auto" muted></video></div></div></div>
+<div id="vSplitbox" hidden>
+<input id="vSplit" aria-label="Vị trí vạch so sánh" type="range" min="0" max="1000" value="500">
+<div id="vLine"><span><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></svg></span></div></div>
+<div id="vBadges" hidden><span id="vLeftBadge"></span><span id="vRightBadge"></span></div>
+<div id="vVeil" hidden>Thả video để mở</div>
+<div id="vProgress" role="status" hidden><i></i><span id="vProgressText"></span><button id="vCancel">Dừng</button><div id="vMeter" hidden><b></b></div></div>
+</div>
+<div class="transport" role="group" aria-label="Điều khiển phát">
+<button id="vPlay" disabled><svg><use id="vPlayIcon" href="#play"/></svg></button>
+<button id="vPrev" title="Lùi một khung hình" aria-label="Lùi một khung hình" disabled><svg><use href="#prev"/></svg></button>
+<button id="vNext" title="Tới một khung hình" aria-label="Tới một khung hình" disabled><svg><use href="#next"/></svg></button>
+<input id="vTimeline" type="range" min="0" max="1" step="1" value="0" aria-label="Vị trí phát" disabled>
+<span id="vClock">0:00,0 / 0:00,0</span>
+<select id="vSpeed" aria-label="Tốc độ phát" title="Tốc độ phát" disabled><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option></select>
+<button id="vMute" hidden><svg><use id="vMuteIcon" href="#sound"/></svg></button>
+</div>
+<div class="between" id="vIdle"><span><svg><use href="#upload"/></svg><span>Kéo thả video vào đây<span class="extra">, tối đa 512 MiB</span>.</span></span><button id="vChoose">Mở video khác</button></div>
+<div id="vComparebar" hidden>
+<div id="vPair" class="row"><select id="vBefore" aria-label="Video bên trái"></select><button id="vSwap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#arrows"/></svg></button><select id="vAfter" aria-label="Video bên phải"></select></div>
+<a class="btn" id="vDownload" download><svg><use href="#save"/></svg><span>Tải </span>MP4</a>
+</div>
+</div>
+<div class="card" id="vResults" hidden><div class="between"><h2>Kết quả</h2><span id="vResultMeta" class="tabular"></span></div><div id="vChips"></div><p id="vRunMeta"></p></div>
+<div id="vSampleTools"><div id="vNativeHint"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m8 12 3 3 5-6"/></svg>Video được xử lý trên máy, không gửi lên mạng.</div><button id="vSample" hidden>Thử clip mẫu</button></div>
+<p id="vHint"></p>
+</section>
+<aside class="card">
+<div class="between"><h2>Thiết lập</h2><button id="vReset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
+<div class="native"><div class="between"><span>Kích thước video ra</span><output id="vDims"></output></div>
+<div class="seg" role="group" aria-label="Hệ số phóng video"><button data-vscale="2" aria-pressed="true">Phóng ×2</button><button data-vscale="4" aria-pressed="false">Phóng ×4</button></div></div>
+<div class="group"><p class="label">Cách phóng</p>
+<div class="seg" role="group" aria-label="Chế độ xử lý video"><button id="vSingle" aria-pressed="true">Đơn lẻ</button><button id="vMulti" aria-pressed="false">So sánh</button></div>
+<div id="vMethods" role="group" aria-label="Cách phóng video"></div>
+<p id="vDescription"></p></div>
+<div id="vStrengthWrap"><div class="between"><label for="vStrength" class="label">Độ mạnh AI</label><output id="vStrengthValue" for="vStrength">50%</output></div><input id="vStrength" type="range" min="0" max="100" step="1" value="50"></div>
+<div id="vRange"><p class="label">Đoạn cần xử lý</p>
+<div class="vRow"><label for="vStart">Bắt đầu</label><input id="vStart" type="range" min="0" max="0" step="0.1" value="0"><output id="vStartValue" for="vStart"></output></div>
+<div class="vRow"><label for="vLength">Độ dài</label><input id="vLength" type="range" min="1" max="20" step="0.1" value="5"><output id="vLengthValue" for="vLength"></output></div>
+<p><span id="vPart"></span> <b id="vEstimate" role="status"></b></p></div>
+<div id="vAlert" role="status" hidden></div>
+<button id="vRun" class="btn" disabled><svg viewBox="0 0 24 24"><path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6zM19 2v4m-2-2h4"/></svg><span id="vRunLabel">Phóng ×2</span></button>
+<div id="vMeasure"><button id="vBench" class="btn" disabled aria-describedby="vBenchInfo"><svg><use href="#chart"/></svg>Đo PSNR, SSIM &amp; nhấp nháy</button><p id="vBenchInfo"></p></div>
+</aside>
+</div>
 </main>
 <dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
 <ol>
@@ -384,6 +483,23 @@ aside{padding:15px 17px}
 </ol>
 <p><b>Đo PSNR và SSIM</b> trên ảnh sạch có tối đa 4 MP, không trong suốt. Ứng dụng tạo bản mô phỏng nhiễu, nén hoặc mờ, giữ nguyên kích thước rồi đối chiếu với ảnh sạch. Ảnh mẫu có sẵn bản tham chiếu sạch. Tự động, Tăng chi tiết 1× và các cách chỉnh theo loại ảnh không tham gia kiểm định.</p>
 <p><b>Giới hạn:</b> ảnh tĩnh PNG, JPEG, HEIC, BMP hoặc WebP, dưới 64 MiB. Ảnh trên 16 MP (tối đa 110 MP) được tự thu nhỏ về 16 MP khi mở. Ảnh sau khi phóng tối đa 40 MP: đầu vào tới 10 MP với ×2, 2,5 MP với ×4. Chi tiết hoàn toàn thiếu trong tệp nguồn không thể được xác minh hay khôi phục đúng nguyên trạng.</p>
+</dialog>
+<dialog id="vGuide"><div class="between"><h2>Dùng tab Video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
+<ol>
+<li><b>Chọn video</b> hoặc kéo thả tệp MP4, MOV, MKV, WebM, AVI. Video quay dọc, HDR của iPhone và tốc độ khung thay đổi được tự chuẩn hóa. Tệp nằm trong thư mục tạm trên máy và được xóa khi tắt ứng dụng.</li>
+<li><b>Chọn đoạn cần xử lý</b> bằng Bắt đầu và Độ dài, tối đa 20 giây mỗi lần. Khung xem chỉ phát đúng đoạn đó. Xem dòng ước tính trước khi chạy.</li>
+<li><b>AI ghép khung</b> là Video Super Resolution: phóng từng khung bằng Real-ESRGAN, ước lượng chuyển động (optical flow) để căn 2 khung trước và 2 khung sau, rồi ghép các điểm khớp nhau. Điểm không khớp như vật che khuất hoặc chỗ chuyển cảnh bị bỏ qua.</li>
+<li><b>AI từng khung</b> bỏ bước ghép, còn <b>Bicubic</b> chỉ nội suy. Chọn <b>So sánh</b> để có cả ba.</li>
+<li><b>Độ mạnh AI</b> trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng; 100% nét nhất nhưng dễ bịa chi tiết và nhấp nháy hơn. Không dùng để đọc chữ nhỏ, biển số hay nhận mặt.</li>
+<li><b>So sánh kết quả:</b> kéo vạch chia khi đang phát hoặc tạm dừng, tua từng khung, hoặc phát chậm 0,25× để thấy nhấp nháy. Phím cách để phát hoặc dừng.</li>
+</ol>
+<p><b>Đo PSNR, SSIM và nhấp nháy:</b> lấy tối đa 24 khung làm chuẩn, tạo bản mờ, nhỏ, nhiễu và nén, phóng lại rồi so với chuẩn. <b>Nhấp nháy</b> là mức thay đổi của sai số giữa hai khung liền nhau sau khi bù chuyển động; càng thấp càng ổn định.</p>
+<p><b>Giới hạn:</b> tệp dưới 512 MiB, kết quả tối đa 4K (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps. Kết quả là MP4 H.264, giữ âm thanh của đoạn đã chọn.</p>
+</dialog>
+<dialog id="vReport"><div class="between"><h2>Kết quả đo video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
+<p id="vProtocol"></p><div id="vTableWrap"><table><thead><tr><th>Phương pháp</th><th>PSNR (dB) ↑</th><th>SSIM ↑</th><th>Nhấp nháy ↓</th></tr></thead><tbody id="vRows"></tbody></table></div>
+<p class="muted">PSNR và SSIM càng cao càng gần bản chuẩn. Nhấp nháy tính bằng mức xám, càng thấp càng ổn định theo thời gian. Đo trước khi nén kết quả thành MP4.</p>
+<a id="vCsv" class="btn" download="sr-lab-video.csv"><svg><use href="#save"/></svg>Tải CSV</a>
 </dialog>
 <dialog id="report"><div class="between"><h2>Kết quả kiểm định</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
 <p id="protocol"></p><p id="stats"></p><div id="tableWrap"><table><thead><tr><th>Phương pháp</th><th>PSNR (dB)</th><th>SSIM</th><th>ms</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -437,7 +553,6 @@ const pressed=(node,value)=>node.setAttribute("aria-pressed",String(value));
 const busy=()=>!!state.job||state.reading||state.analyzing;
 function notify(msg){$("notice").hidden=!msg;$("noticeText").textContent=msg||"";if(msg)$("notice").scrollIntoView({block:"nearest"})}
 $("dismiss").onclick=()=>notify();
-$("help").onclick=()=>$("guide").showModal();
 all("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 async function sampleFile(){
  // Generate the teaching input only. User files go straight to the native API.
@@ -527,7 +642,7 @@ function update(){
  $("strengthWrap").hidden=upscaling()&&!state.chosen.includes("sr_ai");
  pressed($("single"),!state.multi);pressed($("multi"),state.multi);
  for(const area of ["methods","advancedMethods","srMethods"])$(area).classList.toggle("multi",state.multi);
- all(".method").forEach(b=>pressed(b,state.chosen.includes(b.dataset.method)));
+ all("#photoTab .method").forEach(b=>pressed(b,state.chosen.includes(b.dataset.method)));
  $("advancedStatus").textContent=state.chosen.some(k=>!presets.has(k))?"· đã chọn":"";
  $("recommend").hidden=state.multi||!state.chosen.includes("auto");
  $("analysis").textContent=state.analyzing?"Đang đọc đặc trưng ảnh…":state.analysis||"Phân tích cục bộ, chưa thay đổi ảnh.";
@@ -541,18 +656,19 @@ function update(){
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
  $("runLabel").textContent=state.multi?"So sánh "+n+" phương pháp":({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
  $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":s.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
- all("aside button,aside input,aside select,#open,#choose,#toggleSample").forEach(el=>el.disabled=busy());
+ all("#photoTab aside button,#photoTab aside input,#photoTab aside select,#open,#choose,#toggleSample").forEach(el=>el.disabled=busy());
  $("toggleSample").hidden=!sample;
- $("analyze").disabled=$("findMotion").disabled=busy()||!s;
+ const held=videoRunning();
+ $("analyze").disabled=$("findMotion").disabled=busy()||held||!s;
  $("motionNote").textContent=state.motionNote;
- $("run").disabled=busy()||!s||(state.multi&&n<2)||tooBig();
+ $("run").disabled=busy()||held||!s||(state.multi&&n<2)||tooBig();
  const tooLarge=s&&s.w*s.h>4000000;
  $("bench").disabled=$("run").disabled||!measuring().length||tooLarge;
  $("degradation").disabled=$("bench").disabled;
  $("benchInfo").textContent=tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. Ảnh hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(isDemo()?"mẫu sạch":"ảnh này")+" "+state.scale+" lần, phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc.":(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
- $("frameAlert").hidden=!zero&&!tooBig();
- $("frameAlert").textContent=tooBig()?"Ảnh quá lớn để phóng ×"+state.scale+". Giới hạn đầu vào là "+(MAX_OUTPUT/state.scale**2/1e6).toLocaleString("vi-VN")+" MP.":upscaling()?"Ở 0%, Phóng bằng AI cho kết quả như bicubic.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
+ $("frameAlert").hidden=!zero&&!tooBig()&&!held;
+ $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":tooBig()?"Ảnh quá lớn để phóng ×"+state.scale+". Giới hạn đầu vào là "+(MAX_OUTPUT/state.scale**2/1e6).toLocaleString("vi-VN")+" MP.":upscaling()?"Ở 0%, Phóng bằng AI cho kết quả như bicubic.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
 }
 async function load(file){
  if(!file||busy())return;
@@ -588,14 +704,20 @@ async function load(file){
  finally{state.reading=false;update()}
 }
 $("open").onclick=$("choose").onclick=()=>$("file").click();
-$("file").onchange=e=>{load(e.target.files[0]);e.target.value=""};
+$("file").onchange=e=>{openFile(e.target.files[0]);e.target.value=""};
 $("toggleSample").onclick=()=>load(state.source?.file===sample?cleanSample:sample);
-document.addEventListener("paste",e=>{const file=e.clipboardData.files[0];if(file)load(file)});
+document.addEventListener("paste",e=>{const file=e.clipboardData.files[0];if(file)openFile(file)});
+const isVideo=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|mkv|webm|avi|3gp|mts|m2ts|ts|flv|wmv|mpe?g)$/i.test(f.name);
+function openFile(file){
+ if(!file)return;
+ if(isVideo(file))openVideo(file);else{if(tab!=="photo")showTab("photo");load(file)}
+}
+const veil=on=>{$("veil").hidden=$("vVeil").hidden=!on};
 let depth=0;
-document.addEventListener("dragenter",e=>{e.preventDefault();if(!busy()&&e.dataTransfer.types.includes("Files")){depth++;$("veil").hidden=false}});
+document.addEventListener("dragenter",e=>{e.preventDefault();if(!(tab==="video"?vBusy():busy())&&e.dataTransfer.types.includes("Files")){depth++;veil(true)}});
 document.addEventListener("dragover",e=>e.preventDefault());
-document.addEventListener("dragleave",()=>{depth=Math.max(0,depth-1);if(!depth)$("veil").hidden=true});
-document.addEventListener("drop",e=>{e.preventDefault();depth=0;$("veil").hidden=true;load(e.dataTransfer.files[0])});
+document.addEventListener("dragleave",()=>{depth=Math.max(0,depth-1);if(!depth)veil(false)});
+document.addEventListener("drop",e=>{e.preventDefault();depth=0;veil(false);openFile(e.dataTransfer.files[0])});
 for(const [id,[name,family]] of Object.entries(methods)){
  const b=make("button");b.className="method";b.dataset.method=id;b.title=methods[id][2];
  b.innerHTML='<span class="mark"><svg><use href="#ok"/></svg></span>';
@@ -796,20 +918,16 @@ async function run(benchmark){
    if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});
   }
  }catch(e){notify(signal.aborted?"Đã dừng xử lý.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
- finally{track();state.job=null;$("progress").hidden=true;update()}
+ finally{track();state.job=null;$("progress").hidden=true;update();vUpdate()}
 }
 $("run").onclick=()=>run(false);$("bench").onclick=()=>run(true);$("cancel").onclick=()=>{stopServer();state.job?.abort()};
 addEventListener("pagehide",stopServer);
-update();
+addEventListener("DOMContentLoaded",()=>{update();
 sampleFile().then(file=>{sample=file;if(!state.source&&!state.reading)load(file);else update()}).catch(()=>{
  $("toggleSample").hidden=true;
  if(!state.source)$("hint").textContent="Chọn ảnh để bắt đầu. Ảnh mẫu NASA chưa được nạp.";
-});
+})});
 </script>
+<script src="/video.js"></script>
 </body>
 </html>
-
-
-
-
-

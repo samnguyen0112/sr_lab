@@ -96,3 +96,35 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 **Đọc kết quả.** Cột phải mới là con số đáng tin, vì ngưỡng được chọn khi đã nhìn cột trái. Tool gần như không khử nhầm, nhưng bỏ sót nhiều. Với rung thẳng, 5 ảnh chụp nhiều chi tiết được nhận ra 25/25; 6 ảnh ít chi tiết, nền phẳng hoặc vốn đã mềm (tế bào, mặt trăng, võng mạc, chữ, bảng màu, đồng hồ) chỉ được 1/30.
 
 **Giới hạn.** Chỉ mô hình hóa một đoạn thẳng, giống nhau trên toàn ảnh. Rung cong, vật chuyển động riêng hoặc máy xoay không khớp giả thiết này. Với `clock_motion.png` của scikit-image, một ảnh đã nhòe sẵn, tool đo được 20 px theo góc 178° nhưng độ khớp 0,798 nên Tự động không khử; khử bằng tay làm rõ viền đồng hồ nhưng để lại vòng bóng.
+
+## 8. Video Super Resolution
+
+**Khác gì phóng từng ảnh.** Phóng riêng từng khung thì mạng đoán chi tiết hơi khác nhau ở mỗi khung, nên video nhấp nháy. Video SR dùng thêm các khung lân cận: cùng một vật xuất hiện nhiều lần, chỉ lệch đi do chuyển động và nhiễu. Đây là ý tưởng của SR đa khung cổ điển ([Farsiu và cộng sự, 2004](https://doi.org/10.1109/TIP.2004.834669)).
+
+**Cách làm** (`video_sr.py`), với mỗi khung *t*:
+1. Phóng khung bằng Real-ESRGAN general-x4v3 rồi trộn với bicubic theo Độ mạnh. Đây là mạng của tab Ảnh.
+2. Tính luồng quang học (optical flow) từ khung *t* tới các khung *t*±1, *t*±2 trên ảnh gốc nhỏ, bằng DIS ([Kroeger và cộng sự, 2016](https://doi.org/10.1007/978-3-319-46493-0_29)).
+3. Kéo bốn khung lân cận đã phóng về đúng vị trí của khung *t*.
+4. Lấy trung bình có trọng số w = exp(−(d/12)²), với d là độ lệch giữa khung đã căn và khung *t*. Chỗ bị che, căn sai hoặc chuyển cảnh có d lớn nên gần như không góp vào, tránh bóng ma.
+
+Đây là **mạng SR ảnh kết hợp ghép khung cổ điển**, không phải mạng Video SR học từ đầu đến cuối như [BasicVSR (Chan và cộng sự, 2021)](https://doi.org/10.1109/CVPR46437.2021.00491). Chọn cách này vì nó chạy được trên GPU tích hợp và từng bước đều giải thích được.
+
+**Chọn thiết kế** trên 3 clip riêng: ghép khung *trước* khi đưa vào mạng, dùng 7 khung, hoặc trộn đệ quy với kết quả trước đó đều kém hơn hoặc không tốt hơn cách trên.
+
+**Chạy trên GPU.** OpenCV không gộp được lớp kích hoạt PReLU của mô hình này trên OpenCL, nên cả 33 lớp phải quay về CPU, mỗi lần kèm một lượt chép dữ liệu. Đổi tên phép toán trong bộ nhớ sang lớp tương đương `ChannelsPReLU` thì OpenCV gộp được: 0,56 xuống 0,26 giây mỗi khung 640×360, so với 2,8 giây trên CPU. Kết quả trên CPU trùng khít từng bit với mô hình gốc; GPU lệch CPU tối đa 3·10⁻⁵. Khung đầu tiên của mỗi lần chạy được đối chiếu với CPU, lệch thì tự chuyển sang CPU.
+
+**Cách đo** (`video_bench.py`). Làm mờ clip nét, thu nhỏ, thêm nhiễu σ = 3, nén H.264 CRF 26, phóng lại rồi so với bản nét. Ngoài PSNR và SSIM còn đo **nhấp nháy**: lấy sai số độ sáng của từng khung, bù chuyển động, rồi tính mức thay đổi trung bình giữa hai khung liên tiếp, theo mức xám (thấp hơn là tốt hơn). Cách bù chuyển động này gần với phép đo độ ổn định của [Lai và cộng sự, 2018](https://doi.org/10.1007/978-3-030-01267-0_11), nhưng đo trên sai số nên không thưởng cho video chỉ đơn giản là mờ đều.
+
+**Kết quả** trên 5 clip không dùng khi chọn thiết kế, mỗi clip 16 khung:
+
+| | ×2 PSNR | ×2 SSIM | ×2 nhấp nháy | ×4 PSNR | ×4 SSIM | ×4 nhấp nháy |
+|---|---|---|---|---|---|---|
+| Bicubic | 25,64 | 0,8258 | 3,48 | 22,03 | 0,6549 | 3,97 |
+| AI từng khung 50% | 26,82 | 0,8558 | 3,61 | 22,71 | 0,7041 | 4,67 |
+| **AI ghép khung 50%** | **27,00** | **0,8599** | **2,93** | **22,81** | **0,7079** | **3,53** |
+| AI từng khung 100% | 25,27 | 0,8425 | 4,22 | 21,75 | 0,6951 | 6,02 |
+| AI ghép khung 100% | 25,61 | 0,8492 | 3,27 | 22,11 | 0,7050 | 4,15 |
+
+**Đọc kết quả.** Ở 50%, ghép khung giảm nhấp nháy 19% với ×2 và 24% với ×4 so với phóng từng khung, và tốt hơn trên cả 5 clip. PSNR chỉ tăng 0,1–0,2 dB: lợi ích chính của ghép khung là **độ ổn định theo thời gian**, không phải độ nét từng khung. Ở 100%, AI từng khung có PSNR thấp hơn bicubic ở cả ×2 và ×4 vì mạng vẽ thêm chi tiết không trùng bản gốc, giống mục 5; ghép khung kéo lại được một phần.
+
+**Giới hạn.** Cả 8 clip đều dựng từ ảnh tĩnh, với rung tay và một vật di chuyển được mô phỏng; chưa đo trên video quay thật, nơi chuyển động phức tạp hơn và có nhòe chuyển động. Ghép khung không khử được nhòe chuyển động. Mới thử trên GPU Intel Arc, chưa thử NVIDIA hay AMD.
