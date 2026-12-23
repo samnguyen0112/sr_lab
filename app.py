@@ -1,0 +1,287 @@
+"""SR Lab v4: photo restoration at 1× and super resolution at ×2/×4. Localhost only."""
+from contextlib import contextmanager
+from io import BytesIO
+from pathlib import Path
+from time import perf_counter
+import argparse
+import math
+from threading import Lock
+
+import cv2 as cv
+import numpy as np
+from flask import Flask, jsonify, render_template, request, send_file
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pillow_heif import register_heif_opener
+from waitress import serve
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
+from restore_bench import benchmark_restore
+from runtime import Cancelled, cancel, job, progress, step
+from superres import SCALES, SR_METHODS, interpolate, upscale_rgb
+from superres_bench import SR_DEGRADATIONS, benchmark_sr
+
+ROOT = Path(__file__).resolve().parent
+app = Flask(__name__, template_folder=str(ROOT / 'web'))
+MAX_UPLOAD = 64*1024*1024
+app.config.update(MAX_CONTENT_LENGTH=MAX_UPLOAD, MAX_FORM_PARTS=14,
+                  TRUSTED_HOSTS=['localhost','127.0.0.1'])
+register_heif_opener()
+FORMATS = {'PNG','JPEG','WEBP','BMP','HEIF','MPO'}
+# Phones store extra frames (depth, gain map, burst) behind the main photo.
+MAIN_FRAME_ONLY = {'HEIF','MPO'}
+DEGRADATIONS = ('noise','jpeg','blur','motion','mixed')
+BENCH_MAX = 4_000_000
+MAX_OPEN_PIXELS = 110_000_000  # /api/open shrinks these to MAX_PIXELS
+Image.MAX_IMAGE_PIXELS = MAX_OPEN_PIXELS
+_WORK = Lock()
+
+
+@app.after_request
+def headers(response):
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['X-Frame-Options'] = 'DENY'
+    return response
+
+
+@app.before_request
+def local_post():
+    origin = request.headers.get('Origin')
+    if request.method == 'POST' and origin and origin != request.host_url.rstrip('/'):
+        return jsonify(error='Yêu cầu phải đến từ trang chạy trên máy này.'), 403
+
+
+@app.get('/')
+def index():
+    return render_template('index.html')
+
+
+@app.get('/api/sample')
+def sample():
+    return send_file(ROOT/'examples'/'nasa-astronaut.png',mimetype='image/png')
+
+
+@contextmanager
+def work():
+    # Registered before waiting for the lock, so a queued job can be stopped too.
+    with job(request.form.get('job','')[:64]), _WORK:
+        step()
+        yield
+
+
+def read_image(shrink=False):
+    file = request.files.get('image')
+    if file is None:
+        raise ValueError('Hãy chọn một ảnh PNG, JPG, HEIC, WebP hoặc BMP.')
+    with Image.open(file.stream) as src:
+        if (src.format not in FORMATS or
+                getattr(src,'is_animated',False) and src.format not in MAIN_FRAME_ONLY):
+            raise ValueError('Chỉ hỗ trợ PNG, JPG, HEIC, WebP hoặc BMP tĩnh.')
+        w,h = src.size
+        fit = min(1.,math.sqrt(MAX_PIXELS/(w*h)),MAX_SIDE/max(w,h))
+        if w*h > MAX_OPEN_PIXELS:
+            raise ValueError('Ảnh vượt giới hạn 110 megapixel.')
+        if fit < 1 and not shrink:
+            raise ValueError('Ảnh vượt giới hạn 16 megapixel hoặc 16.000 px mỗi chiều.')
+        src = ImageOps.exif_transpose(src)
+        profile = src.info.get('icc_profile') if src.mode in ('RGB','RGBA') else None
+        alpha = None
+        if 'A' in src.getbands() or 'transparency' in src.info:
+            src = src.convert('RGBA')
+        else:
+            src = src.convert('RGB')
+        if fit < 1:
+            src = src.resize([max(1,int(n*fit)) for n in src.size],Image.Resampling.LANCZOS)
+        if src.mode == 'RGBA':
+            alpha = np.array(src.getchannel('A'))
+        return np.array(src.convert('RGB')), alpha, profile
+
+
+def png_response(rgb,alpha,profile,name,elapsed):
+    image = Image.fromarray(rgb)
+    if alpha is not None:
+        image.putalpha(Image.fromarray(alpha))
+    handle = BytesIO()
+    image.save(handle,'PNG',compress_level=3,icc_profile=profile)
+    handle.seek(0)
+    response = send_file(handle,mimetype='image/png',download_name=name)
+    response.headers['X-Elapsed-Ms'] = f'{elapsed:.2f}'
+    return response
+
+
+def sr_scale():
+    scale = request.form.get('scale','')
+    if scale not in map(str,SCALES):
+        raise ValueError('Chọn hệ số phóng ×2 hoặc ×4.')
+    return int(scale)
+
+
+def sr_strength():
+    try:
+        strength = float(request.form.get('strength','1'))
+    except ValueError:
+        strength = math.nan
+    if not 0 <= strength <= 1:
+        raise ValueError('Độ mạnh phải trong khoảng 0–100%.')
+    return strength
+
+
+def parameters():
+    if request.form.get('scale','1') != '1':
+        raise ValueError('Chế độ phục hồi giữ nguyên kích thước (1×). Để tăng số điểm ảnh, hãy chọn phóng ×2 hoặc ×4.')
+    try:
+        strength = float(request.form.get('strength','.55'))
+        blur = float(request.form.get('blur','1.2'))
+        motion = float(request.form.get('motion','0'))
+        angle = float(request.form.get('angle','0'))
+        if (not all(map(math.isfinite,(strength,blur,motion,angle))) or
+            not 0 <= strength <= 1 or not .4 <= blur <= 2.8 or
+            not (motion==0 or 1<=motion<=20) or not -180<=angle<=180):
+            raise ValueError
+        return strength,{'blur':blur,'motion':motion,'angle':angle}
+    except ValueError:
+        raise ValueError('Kiểm tra độ mạnh, kích thước vệt mờ và góc rung.') from None
+
+
+@app.post('/api/open')
+def open_endpoint():
+    """Turn HEIC or oversized photos into a PNG the page can show and process."""
+    with _WORK:
+        t = perf_counter()
+        rgb,alpha,profile = read_image(shrink=True)
+        return png_response(rgb,alpha,profile,'photo.png',(perf_counter()-t)*1000)
+
+
+@app.get('/api/progress/<job_id>')
+def progress_endpoint(job_id):
+    done,total = progress(job_id)
+    return jsonify(done=done,total=total)
+
+
+@app.post('/api/cancel')
+def cancel_endpoint():
+    job_id = request.form.get('job','')[:64]
+    if job_id:
+        cancel(job_id)
+    return '',204
+
+
+@app.post('/api/analyze')
+def analyze_endpoint():
+    # CPU only, no persistence/identity recognition, same input limits as restore.
+    from recommendations import analyze
+    parameters()
+    rgb,_,_=read_image()
+    with _WORK:
+        return jsonify(analyze(rgb))
+
+
+@app.post('/api/upscale')
+def upscale_endpoint():
+    scale, strength = sr_scale(), sr_strength()
+    method = request.form.get('method','sr_ai')
+    if method not in SR_METHODS:
+        raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
+    rgb,alpha,profile = read_image()
+    with work():
+        t = perf_counter()
+        result = upscale_rgb(rgb,scale,method,strength)
+        elapsed = (perf_counter()-t)*1000
+        if alpha is not None:
+            alpha = interpolate(alpha,scale)
+        response = png_response(result,alpha,profile,f'sr-lab-{method}-{scale}x.png',elapsed)
+    response.headers['X-Applied-Method'] = method
+    response.headers['X-Applied-Strength'] = f'{strength:.3f}'
+    return response
+
+
+@app.post('/api/restore')
+def restore_endpoint():
+    strength, params = parameters()
+    method = request.form.get('method','denoise')
+    if method not in METHODS:
+        raise ValueError('Phương pháp phục hồi không hợp lệ.')
+    rgb,alpha,profile = read_image()
+    with work():
+        t = perf_counter()
+        actual, applied_strength = method, strength
+        if method=='auto' and strength:
+            from recommendations import analyze
+            choice=analyze(rgb)
+            actual=choice['method']
+            applied_strength=min(1.,strength*choice['strength']/.55)
+        result = restore_image(rgb,actual,applied_strength,params)
+        elapsed = (perf_counter()-t)*1000
+        if result.shape != rgb.shape:
+            raise RuntimeError('Native-only invariant failed.')
+        response = png_response(result,alpha,profile,f'sr-lab-{method}-1x.png',elapsed)
+    response.headers['X-Applied-Method'] = actual
+    response.headers['X-Applied-Strength'] = f'{applied_strength:.3f}'
+    return response
+
+
+@app.post('/api/benchmark')
+def benchmark_endpoint():
+    upscaling = request.form.get('scale','1') != '1'
+    if upscaling:
+        scale, strength = sr_scale(), sr_strength()
+        default, allowed, kinds = 'sr_ai,sr_lanczos', SR_METHODS, SR_DEGRADATIONS
+    else:
+        strength, params = parameters()
+        default, allowed, kinds = 'denoise,deblur,restore', RESTORATION_METHODS, DEGRADATIONS
+    methods = list(dict.fromkeys(request.form.get('methods',default).split(',')))
+    if any(method not in allowed for method in methods):
+        raise ValueError('Chọn ít nhất một phương pháp phóng ảnh để đo.' if upscaling else
+                         'Chọn ít nhất một phương pháp phục hồi để đo. Không đo chế độ chỉnh màu, tăng tương phản cạnh hoặc tự động.')
+    degradation = request.form.get('degradation',kinds[0])
+    if degradation not in kinds:
+        raise ValueError('Loại lỗi mô phỏng không hợp lệ.')
+    rgb,alpha,_ = read_image()
+    if rgb.shape[0]*rgb.shape[1] > BENCH_MAX:
+        raise ValueError('Benchmark giới hạn 4 megapixel. Hãy dùng ảnh mẫu hoặc crop ảnh tham chiếu.')
+    if alpha is not None and np.any(alpha != 255):
+        raise ValueError('Benchmark cần ảnh tham chiếu đục, không có vùng trong suốt.')
+    with work():
+        if upscaling:
+            report = benchmark_sr(rgb,methods,scale,strength,degradation,upscale_rgb)
+        else:
+            report = benchmark_restore(rgb,methods,strength,degradation,params,restore_image)
+    return jsonify(report)
+
+
+@app.errorhandler(Cancelled)
+def cancelled(error):
+    return jsonify(error='Đã dừng xử lý.'),409
+
+
+@app.errorhandler(ValueError)
+def value_error(error):
+    return jsonify(error=str(error)),400
+
+
+@app.errorhandler(UnidentifiedImageError)
+@app.errorhandler(OSError)
+@app.errorhandler(Image.DecompressionBombError)
+def image_error(error):
+    return jsonify(error='Không đọc được ảnh hoặc ảnh vượt quá giới hạn.'),400
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def size_error(error):
+    return jsonify(error='Tệp quá lớn (tối đa 64 MiB mỗi yêu cầu).'),413
+
+
+@app.errorhandler(cv.error)
+def cv_error(error):
+    app.logger.warning('OpenCV failed: %s',error)
+    return jsonify(error='Không xử lý được ảnh bằng cấu hình này. Hãy thử tham số nhẹ hơn.'),422
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--port',type=int,default=7860)
+    args = parser.parse_args()
+    print(f'SR Lab v4: http://127.0.0.1:{args.port}',flush=True)
+    serve(app,host='127.0.0.1',port=args.port,threads=8,max_request_body_size=MAX_UPLOAD)

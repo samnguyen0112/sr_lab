@@ -1,0 +1,95 @@
+from io import BytesIO
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+
+import cv2 as cv
+import numpy as np
+from PIL import Image
+
+from app import app
+from benchmark import _scores
+from restore import METHODS, deblock_rgb, denoise_rgb
+
+ROOT=Path(__file__).resolve().parents[1]
+
+
+def _image():
+    rng=np.random.default_rng(805)
+    return rng.integers(0,256,size=(77,113,3),dtype=np.uint8)
+
+
+def _fixture():
+    with Image.open(ROOT/'examples'/'nasa-astronaut.png') as im:
+        return np.array(im.convert('RGB'))
+
+
+class RestoreApiTest(TestCase):
+    def setUp(self):
+        self.client=app.test_client()
+
+    def post(self, endpoint, rgb=None, **fields):
+        with BytesIO() as f:
+            Image.fromarray(_image() if rgb is None else rgb).save(f,'PNG')
+            csv=f.getvalue()
+        return self.client.post(endpoint,data={'image':(BytesIO(csv),'test.png'),**fields})
+
+    def test_all_modes_use_native_grid_without_resize(self):
+        rgb=_image()
+        def forbidden(*args,**kwargs):
+            raise AssertionError("Resampling is forbidden.")
+        with patch.object(cv,'resize',forbidden),patch.object(Image.Image,'resize',forbidden):
+            for method in METHODS:
+                with self.subTest(method=method):
+                    resp=self.post('/api/restore',rgb,method=method,strength='.55',scale='1')
+                    self.assertEqual(resp.status_code,200,resp.data[:500])
+                    with Image.open(BytesIO(resp.data)) as im:
+                        self.assertEqual(im.size,(113,77))
+            resp=self.post('/api/benchmark',rgb,methods='denoise,deblur',degradation='mixed',scale='1')
+            self.assertEqual(resp.status_code,200,resp.data[:500])
+            report=resp.get_json()
+            self.assertEqual(report['reference'],report['degraded'])
+            self.assertEqual(report['items'][0]['method'],'input')
+
+    def test_zero_identity_and_alpha(self):
+        rgb=_image()
+        alpha=np.arange(113,dtype=np.uint8)[None,:].repeat(77,axis=0)
+        rgba=np.dstack((rgb,alpha))
+        for strength in ('0','.55'):
+            resp=self.post('/api/restore',rgba,method='denoise',strength=strength)
+            self.assertEqual(resp.status_code,200)
+            with Image.open(BytesIO(resp.data)) as im:
+                self.assertEqual(im.mode,'RGBA')
+                decoded=np.array(im)
+                self.assertTrue(np.array_equal(decoded[...,3],alpha))
+                if strength=='0': self.assertTrue(np.array_equal(decoded,rgba))
+
+    def test_rejects_scaling_and_bad_parameters(self):
+        for args in ({'scale':'2'},{'scale':'4'},{'method':'lanczos'},{'blur':'nan'},
+                     {'angle':'181'},{'strength':'inf'},{'motion':'0.3'}):
+            with self.subTest(args=args):
+                self.assertEqual(self.post('/api/restore',**args).status_code,400)
+        self.assertEqual(self.post('/api/benchmark',scale='2',methods='denoise').status_code,400)
+        self.assertEqual(self.post('/api/benchmark',methods='photo').status_code,400)
+
+    def test_sample_served_and_external_origin_rejected(self):
+        with self.client.get('/api/sample') as response:
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.mimetype,'image/png')
+        response=self.client.post('/api/restore',headers={'Origin':'https://example.com'})
+        self.assertEqual(response.status_code,403)
+
+    def test_denoise_improves_known_reference(self):
+        rgb=_fixture()
+        rng=np.random.default_rng(42)
+        degraded=np.clip(np.rint(rgb.astype(np.float32)+rng.normal(0,15,rgb.shape)),0,255).astype(np.uint8)
+        result=denoise_rgb(degraded,.55)
+        self.assertGreater(_scores(rgb,result,8)['psnr'],_scores(rgb,degraded,8)['psnr']+2.0)
+
+    def test_deblocking_improves_known_reference(self):
+        ref=_fixture()
+        enc=cv.imencode('.jpg',cv.cvtColor(ref,cv.COLOR_RGB2BGR),[cv.IMWRITE_JPEG_QUALITY,25])[1]
+        dirty=cv.cvtColor(cv.imdecode(enc,cv.IMREAD_COLOR),cv.COLOR_BGR2RGB)
+        out=deblock_rgb(dirty,.55)
+        self.assertGreater(_scores(ref,out,8)['ssim'],_scores(ref,dirty,8)['ssim'])
+        self.assertTrue(np.array_equal(deblock_rgb(ref,0),ref))

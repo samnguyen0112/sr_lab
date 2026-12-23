@@ -1,0 +1,47 @@
+# SR Lab v4 · Phục hồi ảnh 1× và phóng ảnh ×2/×4
+
+Có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×** phục hồi ảnh ở nguyên kích thước: 320 × 240 vẫn là 320 × 240. **Phóng ×2 / ×4** là Super Resolution thật: 320 × 240 thành 1280 × 960, với điểm ảnh mới do Real-ESRGAN dự đoán. Zoom trong phần so sánh chỉ đổi cách xem. Ứng dụng chạy CPU trên máy bạn; sau khi cài thư viện, không cần mạng để xử lý, không tải ảnh lên bên thứ ba.
+
+## Cài và chạy
+
+1. Tắt SR Lab cũ bằng Ctrl+C. Giải nén v4 vào **thư mục mới**.
+2. Cài Python 3.12 x64 và Python Launcher nếu chưa có. Trên Windows, chạy **`START-WINDOWS.bat`** rồi mở http://127.0.0.1:7860.
+3. Trên Linux/macOS: `python3.12 -m venv .venv`, `.venv/bin/python -m pip install -r requirements-lock.txt`, `.venv/bin/python app.py`.
+4. Dùng gợi ý hoặc chọn một phương pháp. Xem Trước/Sau ở 100% trước khi tải PNG. Khi ảnh đã tốt, **0% là điểm đối chứng**: nhận lại pixel nguồn sau giải mã và xoay EXIF, không ép dùng bộ lọc.
+
+## Chọn đúng chế độ
+
+| Ảnh có dấu hiệu… | Bắt đầu với… |
+|---|---|
+| Ảnh nhỏ, hơi mềm, có cả nhiễu/nén vừa phải | **Phục hồi AI 1×, 45–55%**. Mô hình học sâu xử lý ngay trên lưới gốc. Kéo thấp hơn nếu da, chữ hoặc lá cây trông giả/bệt. |
+| Ảnh chat/JPEG bị khối vuông, viền răng bất thường | **Giảm nén AI (DnCNN-3), 50–65%**; so với Giảm lỗi JPEG cổ điển. Không phải cứ đuôi JPG là cần dùng. |
+| Ảnh đêm có hạt, cạnh vẫn rõ | **Khử nhiễu AI (FFDNet)** hoặc cổ điển, khoảng 35–55%. Bắt đầu nhẹ nếu muốn giữ hạt ảnh và tóc. |
+| Rung một hướng rõ hoặc mờ mềm đều | **Khử mờ** với đúng kiểu và mức vừa phải. Sai hướng độ dài có thể làm ảnh tệ hơn. Nếu không đoán được kiểu lỗi, thử **Phục hồi AI** rồi kiểm tra trước/sau, không mặc định sẽ thành công. |
+| Ảnh nhỏ nhưng đã sạch, chỉ muốn cạnh rõ hơn | **Tăng chi tiết 1×, 35–50%**. Chỉ tăng tương phản quanh cấu trúc đang có; không phải khôi phục chi tiết biến mất. |
+| Ảnh người | **Chân dung**, ưu tiên chuyển tông nhẹ, giữ vân da. Không dựng lại hay thay hình học khuôn mặt. |
+| Ảnh hồ, cây cối, kiến trúc | **Phong cảnh**, cho tương phản cục bộ rõ hơn mà vẫn giới hạn quầng ở cạnh lớn. |
+| Ảnh điện thoại thiếu sáng, nhiều nhiễu nhẹ ở vùng tối | **Ảnh điện thoại** cân sáng và giảm hạt nhẹ; với nhiễu mạnh, dùng chế độ khử nhiễu riêng. |
+
+## Phóng ảnh ×2 / ×4 (Super Resolution)
+
+| Cách phóng | Làm gì |
+|---|---|
+| **Phóng bằng AI** (Real-ESRGAN general-x4v3) | Tạo điểm ảnh mới, đoán thêm cạnh và kết cấu, giảm nhiễu và vết nén. |
+| **Lanczos**, **Bicubic** | Nội suy, không thêm thông tin. Dùng làm mốc so sánh. |
+
+- **Độ mạnh** trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng giữa nét và đúng; 100% nét nhất nhưng PSNR thường thấp hơn bicubic.
+- **AI có thể bịa chi tiết.** Trong thử nghiệm, chữ nhỏ bị mờ được vẽ lại thành chữ khác. Không dùng để đọc chữ, biển số hay nhận mặt.
+- Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. CPU mất khoảng 25 giây cho mỗi megapixel đầu vào trên máy đã thử (Core Ultra 7 155H, 8 luồng).
+- Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
+
+**Gợi ý tự động** xét dấu hiệu hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh mờ đều được chuyển sang Phục hồi AI. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ: nếu ảnh rung theo một hướng, hãy tự chọn Khử mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
+
+**Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 18 giây mỗi megapixel, tức vài phút cho ảnh 12 MP; giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
+
+## Đo và so chất lượng
+
+- **Benchmark trên giao diện:** chọn ảnh đủ nét để làm chuẩn (ví dụ `examples/nasa-astronaut.png`). Công cụ tạo lỗi mô phỏng ở nguyên kích thước, sau đó đo PSNR/SSIM so với ảnh chuẩn. So với hàng **Trước xử lý**. Đừng dùng ảnh đã hỏng làm chuẩn để tuyên bố chất lượng hồi phục trên ảnh đó.
+- **Đánh giá nhiều trường hợp:** `python evaluate_v4.py --json evaluation.json`. Xem `examples/v4-evaluation.json` và [NGHIEN-CUU.md](NGHIEN-CUU.md) để thấy cả mẫu cải thiện và mẫu kém đi. Tông da/màu do bạn ưa thích không được chấm bằng PSNR.
+- **Chạy kiểm thử:** `.venv\Scripts\python.exe -m unittest discover -s tests -v` (Windows); Linux/macOS dùng `.venv/bin/python`.
+
+Ảnh mẫu *Astronaut*, Eileen Collins/NASA, [scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut), public domain theo nguồn. ZIP không chứa ảnh riêng của bạn.

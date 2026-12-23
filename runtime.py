@@ -1,0 +1,90 @@
+"""CPU threads, progress and cancellation shared by the tiled AI models.
+
+The web app opens a job around each request. Models walk their tiles with
+tiles(), which reports progress and stops the work once the job is cancelled.
+Outside a job (tests, evaluate_v4.py) both are no-ops.
+"""
+from __future__ import annotations
+
+import os
+from collections import OrderedDict
+from contextlib import contextmanager
+from threading import Lock, local
+
+import cv2 as cv
+
+THREADS = min(8, os.cpu_count() or 2)
+_MAX_JOBS = 64
+_lock = Lock()
+_jobs: OrderedDict[str, 'Job'] = OrderedDict()
+_active = local()
+
+
+class Cancelled(Exception):
+    """The user stopped this job."""
+
+
+class Job:
+    def __init__(self):
+        self.done = self.total = 0
+        self.cancelled = False
+
+
+def _entry(job_id: str) -> Job:
+    with _lock:
+        entry = _jobs.setdefault(job_id, Job())
+        while len(_jobs) > _MAX_JOBS:
+            _jobs.popitem(last=False)
+        return entry
+
+
+@contextmanager
+def job(job_id: str):
+    """Track the current thread's work. An empty id runs without tracking."""
+    _active.job = _entry(job_id) if job_id else None
+    try:
+        yield
+    finally:
+        _active.job = None
+        with _lock:
+            _jobs.pop(job_id, None)
+
+
+def cancel(job_id: str) -> None:
+    # Creates the entry if needed: Stop may arrive before the upload finishes.
+    _entry(job_id).cancelled = True
+
+
+def progress(job_id: str) -> tuple[int, int]:
+    with _lock:
+        entry = _jobs.get(job_id)
+    return (entry.done, entry.total) if entry else (0, 0)
+
+
+def step(done: int = 0, total: int = 0) -> None:
+    entry = getattr(_active, 'job', None)
+    if entry is None:
+        return
+    entry.done, entry.total = done, total
+    if entry.cancelled:
+        raise Cancelled
+
+
+def tiles(h: int, w: int, size: int):
+    """Yield the top-left corner of every tile, row by row."""
+    corners = [(y, x) for y in range(0, h, size) for x in range(0, w, size)]
+    for n, corner in enumerate(corners):
+        step(n, len(corners))
+        yield corner
+    step(len(corners), len(corners))
+
+
+@contextmanager
+def inference_threads():
+    """Networks scale to more cores than the light filters, which stay at 2."""
+    before = cv.getNumThreads()
+    cv.setNumThreads(THREADS)
+    try:
+        yield
+    finally:
+        cv.setNumThreads(before)

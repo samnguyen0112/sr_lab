@@ -1,0 +1,17 @@
+# Moi truong Python va file tam
+.venv/
+__pycache__/
+*.pyc
+
+# Ket qua chay thu
+real-comparisons/
+evaluation.json
+
+# Trong so goc, chi can khi xuat lai mo hinh
+*.pth
+
+# He dieu hanh, trinh soan thao
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/

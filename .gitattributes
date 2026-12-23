@@ -1,0 +1,4 @@
+# Mo hinh va anh phai giu nguyen tung byte: ung dung kiem tra SHA-256
+*.onnx binary
+*.png binary
+*.bat text eol=crlf
