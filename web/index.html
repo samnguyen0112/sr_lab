@@ -2,11 +2,17 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
 <title>SR Lab 4 · Phục hồi và phóng to ảnh, video</title>
 <link rel="icon" href="data:,">
+<script>
+// Phones, small tablets held upright and phones on their side get the .phone layout (see phone.js).
+const phone=matchMedia("(max-width:700px),(max-width:915px) and (pointer:coarse),(max-height:500px) and (pointer:coarse)");
+document.documentElement.classList.toggle("phone",phone.matches);
+</script>
 <style>
 :root{--ink:#192723;--muted:#596863;--line:#dde3df;--green:#046453;--paper:#f1f3f0;--wash:#eaf5ee;--white:#fff;--accent:#c5ef93;--radius:18px;--shadow:0 1px 3px #15251d08;--font:"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif}
 *{box-sizing:border-box}
@@ -58,9 +64,11 @@ nav{gap:14px}
 :is(#stage,#vStage){isolation:isolate;position:relative;height:clamp(370px,calc(100dvh - 335px),760px);background-color:#202925;background-image:radial-gradient(#ffffff17 0.85px,transparent 1px);background-size:15px 15px;overflow:hidden}
 :is(#scroll,#vScroll){position:absolute;inset:0;display:flex;overflow:auto;overscroll-behavior:contain;padding:24px;scrollbar-color:#72817c #25312c;scrollbar-width:thin}
 :is(#board,#vBoard){position:relative;margin:auto;flex:none;box-shadow:0 5px 28px #04181042;user-select:none;-webkit-user-select:none;--at:50%}
-.layer{position:absolute;inset:0;background-color:#f8f8f8;background-image:conic-gradient(#ddd 0 25%,transparent 0 50%,#ddd 0 75%,transparent 0);background-size:20px 20px;overflow:hidden}
+.layer,.slide{position:absolute;inset:0;background-color:#f8f8f8;background-image:conic-gradient(#ddd 0 25%,transparent 0 50%,#ddd 0 75%,transparent 0);background-size:20px 20px;overflow:hidden}
 .layer :is(img,video){display:block;width:100%;height:100%;pointer-events:none}
-:is(#front,#vFront){clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+/* Dragging the divider only moves two layers against each other, so the photo is never drawn again. */
+:is(#front,#vFront){background:none;will-change:transform;transform:translateX(calc(var(--at) - 100%))}
+.slide{will-change:transform;transform:translateX(calc(100% - var(--at)))}
 :is(#split,#vSplit){appearance:none;-webkit-appearance:none;opacity:0;cursor:ew-resize;position:absolute;left:0;top:0;width:100%;height:100%;padding:0;margin:0;z-index:3;background:transparent;touch-action:pan-y}
 :is(#split,#vSplit)::-webkit-slider-thumb{appearance:none;width:1px;height:1px}
 :is(#split,#vSplit)::-moz-range-thumb{width:1px;height:1px}
@@ -122,7 +130,7 @@ h2{font-size:18px;line-height:1.3;letter-spacing:-.42px;margin:0;font-weight:660
 #denoiseWrap.auto #denoise{opacity:.45}
 #sizeHint{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:1.4;color:var(--muted);margin:9px 1px 0}
 #sizeHint button{flex:none;font-size:12px;color:var(--green);padding:5px 7px}
-#firstWrap{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+:is(#firstWrap,#formatWrap){margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
 #firstWrap+#blurTools{border-top:none;margin-top:0}
 #firstNote{font-size:12px;color:var(--muted);line-height:1.45;margin:6px 0 0}
 #firstStrengthWrap{margin-top:9px;font-size:13px}
@@ -325,31 +333,33 @@ aside{padding:15px 17px}
 #areaNote{font-size:12px;color:var(--muted);line-height:1.45;margin:8px 1px 0}
 #areaEdit,#goOn{border:1px solid var(--line);margin-top:9px}
 #goOn{margin-top:12px}
-/* Cut-out frame: each handle reaches 11 px outside, and further inside for fingers */
-#cropLayer{position:absolute;inset:0;z-index:1;cursor:crosshair;--size:22px}
+/* Cut-out frame: each handle reaches --out px outside, more for fingers */
+#cropLayer{position:absolute;inset:0;z-index:1;cursor:crosshair;--size:22px;--out:11px}
 .pannable #cropLayer{cursor:inherit}
 #cropShade{position:absolute;inset:0;background:#0b1512a6}
 #cropFrame{position:absolute;outline:1.5px solid #fff;box-shadow:0 0 0 2.5px #0009;cursor:move;touch-action:none}
 #cropFrame:focus-visible{outline:3px solid var(--accent)}
 #cropFrame button{position:absolute;padding:0;border-radius:4px;background:none;touch-action:none}
 #cropFrame button::after{position:absolute;content:"";background:#fff;border-radius:3px;box-shadow:0 0 3px #000a}
-#cropFrame [data-edge*=n]{top:-11px;height:var(--size);cursor:ns-resize}
-#cropFrame [data-edge*=s]{bottom:-11px;height:var(--size);cursor:ns-resize}
-#cropFrame [data-edge*=w]{left:-11px;width:var(--size);cursor:ew-resize}
-#cropFrame [data-edge*=e]{right:-11px;width:var(--size);cursor:ew-resize}
+#cropFrame [data-edge*=n]{top:calc(-1*var(--out));height:var(--size);cursor:ns-resize}
+#cropFrame [data-edge*=s]{bottom:calc(-1*var(--out));height:var(--size);cursor:ns-resize}
+#cropFrame [data-edge*=w]{left:calc(-1*var(--out));width:var(--size);cursor:ew-resize}
+#cropFrame [data-edge*=e]{right:calc(-1*var(--out));width:var(--size);cursor:ew-resize}
 #cropFrame :is([data-edge=n],[data-edge=s]){left:0;right:0}
 #cropFrame :is([data-edge=w],[data-edge=e]){top:0;bottom:0}
 #cropFrame :is([data-edge=nw],[data-edge=se]){cursor:nwse-resize}
 #cropFrame :is([data-edge=ne],[data-edge=sw]){cursor:nesw-resize}
 #cropFrame [data-edge]::after{width:12px;height:12px}
-#cropFrame [data-edge*=n]::after{top:5px}
-#cropFrame [data-edge*=s]::after{bottom:5px}
-#cropFrame [data-edge*=w]::after{left:5px}
-#cropFrame [data-edge*=e]::after{right:5px}
+#cropFrame [data-edge*=n]::after{top:calc(var(--out) - 6px)}
+#cropFrame [data-edge*=s]::after{bottom:calc(var(--out) - 6px)}
+#cropFrame [data-edge*=w]::after{left:calc(var(--out) - 6px)}
+#cropFrame [data-edge*=e]::after{right:calc(var(--out) - 6px)}
 #cropFrame :is([data-edge=n],[data-edge=s])::after{width:min(26px,30%);height:6px;left:50%;margin:3px 0;transform:translateX(-50%)}
 #cropFrame :is([data-edge=w],[data-edge=e])::after{height:min(26px,30%);width:6px;top:50%;margin:0 3px;transform:translateY(-50%)}
 #cropSize{flex:1;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(pointer:coarse){ #cropLayer{--size:34px}}
+@media(pointer:coarse){ #cropLayer{--size:44px;--out:18px}}
+#keep{gap:8px;align-items:stretch}#share{font-size:13px;color:var(--ink);padding:11px 15px}
+@media(pointer:coarse) and (max-width:610px){ #keep{width:100%}#keep>*{flex:1 1 50%}#download span{display:inline}}
 @media(max-width:610px){ :is(#areaBar,#cropBar){padding:10px 11px}#areaBar .seg{flex:1 1 100%}#areaActs{flex:1 1 auto;justify-content:space-between}#areaActs button{padding:6px 5px;font-size:12px}#cropBar button{padding:6px 2px}}
 /* Photo list */
 #batch{padding:14px 18px}
@@ -368,14 +378,14 @@ aside{padding:15px 17px}
 #batchList .drop{flex:none;padding:7px 9px;color:var(--muted);border-radius:0}
 #batchList .drop svg{width:14px;height:14px}
 #batchBar{flex-wrap:wrap;gap:10px}
-#batchBar label{font-size:12px;font-weight:600;flex:none}
 #batchBar .row{gap:8px}
 #batchClose,#batchAdd,#batchShow{font-size:13px;color:var(--green);padding:6px 9px;flex:none}
-#batchRun{background:var(--green);border-color:var(--green);color:#fff;font-size:13px}
-#batchRun:not(:disabled):hover{background:#034f42}
+:is(#batchRun,#batchKeep){background:var(--green);border-color:var(--green);color:#fff;font-size:13px}
+:is(#batchRun,#batchKeep):not(:disabled):hover{background:#034f42}
+#batchKeep:not([hidden])~#batchRun{background:#fff;border-color:var(--line);color:var(--green)}
 #batchNote{margin:9px 0 0;font-size:12px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 @media(min-width:916px){.listing #stage{height:clamp(300px,calc(100dvh - 552px),790px)}}
-@media(max-width:610px){ #batch{padding:12px}#batchBar .row{flex:1 1 100%}#batchBar select{flex:1;min-width:0}#batchRun{flex:1;padding-inline:10px}#batchClose,#batchAdd{padding:6px 5px}}
+@media(max-width:610px){ #batch{padding:12px}#batchBar .row{flex:1 1 100%}:is(#batchRun,#batchKeep){flex:1;padding-inline:10px}#batchClose,#batchAdd{padding:6px 5px}}
 /* Photo and Video tabs */
 #tabs{display:flex;gap:3px;padding:4px;border-radius:12px;background:#eff2ef;margin-left:16px}
 #tabs button{padding:8px 16px;font-size:14px;color:var(--muted);border-radius:9px}
@@ -417,12 +427,204 @@ aside{padding:15px 17px}
 }
 @media(max-width:430px){ .brand strong{display:none}}
 @media(max-width:370px){ #tabs svg{display:none}}
+/* Gentle note when Auto changed next to nothing */
+#tip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:11px 18px;border-top:1px solid var(--line);background:#fffbea;font-size:13px;line-height:1.45}
+#tip p{flex:1 1 260px;margin:0;color:#5d4a1b}
+#tip .row{gap:8px}
+#tip button{padding:8px 12px;font-size:13px;color:var(--green)}
+:is(#badges,#vBadges) i{font-style:normal}
+/* Holding a finger, or the eye button, shows the original alone */
+:is(#board,#vBoard){transform-origin:0 0} /* for the pinch in phone.js */
+[data-peek=left] :is(#front,#vFront,.slide){transform:none}
+[data-peek=right] :is(#front,#vFront){visibility:hidden}
+:is([data-peek=left],[data-peek=right]) :is(#splitbox,#vSplitbox){visibility:hidden}
+[data-peek=left] :is(#rightBadge,#vRightBadge),[data-peek=right] :is(#leftBadge,#vLeftBadge){visibility:hidden}
+/* Any touch screen: phone.js reads the fingers on the photo; sliders get a thumb that can be grabbed
+   (Safari only moves a slider from its thumb). */
+.touchonly{display:none}
+@media(pointer:coarse){
+ .touchonly{display:block}.mouse{display:none}
+ :is(#stage,#vStage){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+ :is(#stage,#vStage),:is(#stage,#vStage) *{touch-action:pan-y}
+ .phone :is(#stage,#vStage),.phone :is(#stage,#vStage) *,:is(#stage,#vStage):has(.pannable) *,#board:is([data-tool=brush],[data-tool=erase]) *,#cropFrame,#cropFrame *{touch-action:none}
+ :is(#splitbox,#vSplitbox) :is(#split,#vSplit){pointer-events:none}
+ :is(#line,#vLine) span{width:44px;height:44px}
+ input[type=range]:not(#split,#vSplit){-webkit-appearance:none;appearance:none;height:44px;margin-block:0;background:none}
+ input[type=range]:not(#split,#vSplit)::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(var(--green),var(--green)) 0/var(--fill,0%) 100% no-repeat #d3dcd7}
+ input[type=range]:not(#split,#vSplit)::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;margin-top:-11.5px;border-radius:50%;background:#fff;border:1px solid #0000001f;box-shadow:0 1px 5px #0005}
+}
+/* Phone layout (phone.js): the page itself does not scroll, and the photo gets all the room that is left */
+.dock,.notes,.actions,.see,.leave,.coach,.others,#batchList canvas{display:none}
+.phone,.phone body{height:100%;overflow:hidden;overscroll-behavior:none}
+.phone body{display:flex;flex-direction:column;height:100vh;height:100dvh;background:#fff;touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.phone header{flex:none;padding-top:env(safe-area-inset-top)}
+.phone header .wrap{width:auto;min-height:52px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+.phone .brand>:not(#tabs),.phone .local{display:none}
+.phone #tabs{margin:0;padding:3px}
+.phone #tabs button{height:40px;padding:0 14px}
+.phone nav{gap:8px}
+.phone nav button{height:44px;min-width:44px}
+.phone :is(#open,#vOpen){padding:0 14px;font-size:14px}
+.phone :is(#open,#vOpen) span{display:inline}
+.phone main{flex:1;min-height:0}
+.phone .layout{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;height:100%;padding:0}
+.phone :is(.left,.viewer){display:contents}
+.phone :is(#hint,#vHint,#idle,#vIdle,#sampleTools,#vSampleTools,#comparebar,#vComparebar,.zoom,.file>svg,#batchBar,#batch h2){display:none}
+.phone :is(#notice,#vNotice){position:absolute;z-index:20;top:8px;left:12px;right:12px;box-shadow:0 6px 24px #0003}
+.phone :is(#notice,#vNotice) button{width:44px;height:44px;margin:-8px -10px -8px 0;flex:none}
+.phone :is(#stage,#vStage){order:1;flex:1;height:auto;min-height:0}
+.phone :is(#scroll,#vScroll){padding:0;scrollbar-width:none}
+.phone .cropping #scroll{padding:18px}
+.phone :is(#line,#vLine) span{top:72%}
+.phone :is(#badges,#vBadges) i{display:none}
+.phone :is(#badges,#vBadges) span{font-size:12px;padding:5px 9px;opacity:.88}
+.phone :is(#progress,#vProgress){bottom:14px;font-size:13px;white-space:normal;width:max-content}
+.phone :is(#cancel,#vCancel){min-height:44px;padding:0 16px;font-size:14px}
+.phone .transport{order:2;flex-wrap:nowrap;gap:0;padding:0 8px}
+.phone #vTimeline{order:0;flex:1;min-width:0;margin:0 10px 0 6px}
+.phone .transport #vPlay{margin:0}
+.phone #vClock{margin:0;font-size:12px}
+.phone .others #vSpeed{flex:1 1 auto;margin:0;padding:0 12px}
+.phone .transport button{width:44px;height:44px;justify-content:center}
+/* Name or result on the left; hold, zoom and full screen on the right */
+.phone .filebar{order:3;flex-wrap:nowrap;min-height:50px;padding:2px 6px 2px 14px;gap:6px}
+.phone .file{flex:1;max-width:none}
+.phone .see{display:flex;flex:none}
+.phone .see button{min-width:46px;height:46px;padding:0 6px;font-size:13px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.phone .see svg{width:22px;height:22px}
+.phone .see button:active{background:var(--wash);color:var(--green)}
+.phone .info :is(#resultMeta,#vResultMeta){display:none;text-align:left;font-size:12.5px;line-height:1.35;color:var(--ink);overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.phone .compared .info :is(#resultMeta,#vResultMeta){display:-webkit-box}
+.phone .compared .info :is(#fileName,#vFileName,#fileMeta,#vFileMeta){display:none}
+.phone #tip{order:4;flex-wrap:nowrap;padding:4px 10px 4px 14px;gap:10px}
+.phone #tip p{flex:1;font-size:12.5px;line-height:1.35}
+.phone #tip .row{gap:6px}
+.phone #tip button{min-width:46px;height:44px;padding:0 11px;gap:4px}
+.phone :is(#results,#vResults){display:none}
+.phone .many :is(#results,#vResults){order:4;display:block;padding:4px 12px;border:0;border-radius:0;box-shadow:none}
+.phone :is(#results,#vResults)>:not(#chips,#vChips){display:none}
+.phone :is(#chips,#vChips){flex-wrap:nowrap;margin:0;overflow-x:auto;scrollbar-width:none}
+.phone :is(#chips,#vChips) button{flex:none;height:44px;padding:0 14px;border-radius:22px;font-size:14px}
+/* Settings: one tab at a time */
+.phone aside{order:5;flex:none;display:flex;flex-direction:column;gap:12px;max-height:38dvh;padding:10px 14px;overflow:hidden auto;overscroll-behavior:contain;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+.phone aside[data-open=""],.phone aside[data-open=method] [data-panel]:not([data-panel~=method]),.phone aside[data-open=strength] [data-panel]:not([data-panel~=strength]),.phone aside[data-open=size] [data-panel]:not([data-panel~=size]),.phone aside[data-open=area] [data-panel]:not([data-panel~=area]),.phone aside[data-open=more] [data-panel]:not([data-panel~=more]),.phone aside[data-open=part] [data-panel]:not([data-panel~=part]),.phone aside[data-open=light] [data-panel]:not([data-panel~=light]){display:none}
+.phone aside>:not(#_){flex:none;margin:0;padding:0;border:0;background:none}
+.phone aside h2{display:none}
+.phone aside button{min-height:44px;font-size:14px}
+.phone aside :is(p,.label,label,output):not(#_){font-size:13px}
+.phone aside[data-open=more]>#formatWrap{order:-2}
+.phone aside[data-open=more]>.others{order:-1}
+.phone aside[data-open=more]>#measure:not(#_){order:2;padding-top:12px;border-top:1px solid var(--line)}
+.phone :is(#reset,#vReset){flex:1;border:1px solid var(--line);color:var(--ink)}
+.phone .others{display:flex;flex-wrap:wrap;gap:8px}
+.phone .others>button:not(#_){flex:1 1 auto;margin:0;padding:0 12px;border:1px solid var(--line);color:var(--green)}
+.phone .others #pair,.phone .others #vPair{flex:1 0 100%;justify-content:space-between;width:100%}
+.phone .layout:not(.many) .others :is(#pair,#vPair){display:none}
+.phone .others :is(#pair,#vPair) select{flex:1;min-width:0;width:0;max-width:none}
+.phone select:not(#_),.phone input[type=text]:not(#_){font-size:16px;min-height:44px} /* smaller text makes an iPhone zoom the page */
+.phone .vRow{grid-template-columns:62px minmax(0,1fr) 84px;margin-top:0}
+.phone .rail{display:flex;gap:8px;margin:0 -14px;padding:2px 14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.phone :is(.rail,#chips,#vChips,#batch,#scroll,#vScroll)::-webkit-scrollbar{display:none}
+.phone .rail>div:not(#_){display:flex;gap:8px;margin:0}
+.phone .rail>div:not(#_) .method{display:flex;flex:none;gap:7px;min-height:44px;padding:0 15px;border-radius:22px;font-size:14px;white-space:nowrap}
+.phone .rail>div:not(#_) :is(.method b,.mark){display:none}
+.phone .rail>.multi:not(#_) .mark{display:grid}
+.phone :is(#description,#vDescription){min-height:37px;margin:8px 0 0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.phone :is(#description,#vDescription).whole{display:block}
+.phone .seg{margin-top:6px}
+.phone .seg+.rail{margin-top:8px}
+.phone .seg button{height:44px;padding:0 6px}
+.phone .long{display:none}
+.phone #scales{grid-template-columns:repeat(6,auto)}
+.phone :is(#areaBar,#cropBar){padding:10px 0 0;gap:6px 12px}
+.phone #areaBar .seg{flex:1 1 100%}
+.phone #areaSizing{flex-basis:100%}
+.phone #areaActs button,.phone #cropBar button{padding:0 10px}
+.phone #vLightWrap label{min-height:44px}
+.phone #vLight{width:22px;height:22px}
+.phone .dock{order:7;flex:none;display:flex;gap:2px;padding:4px 6px;border-top:1px solid var(--line)}
+.phone .dock button{flex:1 1 auto;flex-direction:column;gap:1px;min-width:0;height:48px;padding:0 3px;border-radius:12px;font-weight:500}
+.phone .dock b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650}
+.phone .dock span{white-space:nowrap;font-size:11px;color:var(--muted)}
+.phone .dock [aria-expanded=true],.phone .dock [aria-expanded=true] span{background:var(--wash);color:var(--green)}
+.phone .notes{order:6;flex:none;display:block;padding:0 14px;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.phone .notes>*{margin:6px 0}
+.phone .notes :is(#batchMeta,#batchNote){display:inline;font-size:inherit}
+.phone .notes #batchMeta{margin-right:6px;font-weight:650;color:var(--ink)}
+.phone .layout:not(.listing) .notes :is(#batchMeta,#batchNote){display:none}
+.phone .listing .notes{padding-block:6px}
+.phone .far{display:none}
+.phone .notes #frameAlert{font-size:12.5px}
+/* The main button is always the filled one on the right */
+.phone .actions{order:8;flex:none;display:flex;gap:8px;padding:4px 12px max(10px,env(safe-area-inset-bottom))}
+.phone .actions>:not(#_){flex:1 1 0;width:auto;min-width:0;height:50px;margin:0;padding:0 10px;border:1px solid var(--green);border-radius:14px;background:var(--green);color:#fff;font-size:15px}
+.phone .actions>#keep:not(#_){display:flex;gap:8px;padding:0;border:0;background:none}
+.phone #keep:not(#_)>*{flex:1 1 0;min-width:0;height:50px;padding:0 10px;border:1px solid var(--green);border-radius:14px;background:var(--green);color:#fff;font-size:15px}
+.phone #keep:not(#_)>#download~#share{flex:0 0 54px;font-size:0;background:#fff;color:var(--green);border-color:var(--line)}
+.phone.byshare #download:not(#_){display:none}
+.phone.byshare #keep:not(#_)>#download~#share{flex:1 1 0;font-size:15px;background:var(--green);color:#fff;border-color:var(--green)}
+.phone :is(.demo,.compared,.listing) .actions>#run:not(#_),.phone .demo .actions>#vRun:not(#_),.phone .compared .actions>#vRun:not(#_),.phone .actions:has(#batchKeep:not([hidden]))>#batchRun:not(#_){background:#fff;border-color:#c3d2ca;color:var(--green)}
+.phone .layout:not(.demo) .actions>:is(#choose,#vChoose),.phone .layout:not(.compared) .actions>:is(#keep:not(#_),#vDownload),.phone .demo .actions>:is(#keep:not(#_),#vDownload),.phone .running .actions>#run,.phone .layout:not(.listing) .actions>:is(#batchRun,#batchKeep),.phone .actions:has(#batchKeep:not([hidden]))>#run{display:none}
+.phone .listing .actions>#keep:not(#_){order:-1;flex:0 0 54px}
+.phone .listing #keep:not(#_)>*{flex:1;padding:0;font-size:0;background:#fff;color:var(--green);border-color:#c3d2ca}
+.phone .listing #keep:not(#_)>#download~#share{display:none}
+.phone.byshare .listing #keep:not(#_)>#download~#share{flex:1;display:flex;font-size:0;background:#fff;color:var(--green);border-color:#c3d2ca}
+.phone .listing #keep svg{width:22px;height:22px}
+@media(max-width:300px){ .phone #tabs button{padding:0 9px}.phone :is(#open,#vOpen){padding:0 9px;font-size:13px}.phone nav{gap:5px}}
+@media(max-width:350px){ .phone #open svg,.phone #vOpen svg,.phone .actions>.btn>svg{display:none}.phone .actions>:not(#_),.phone #keep:not(#_)>*{padding:0 6px;font-size:14px}}
+/* List as a strip of thumbnails */
+.phone #batch{order:0;flex:none;display:flex;align-items:center;gap:8px;padding:7px 12px;overflow-x:auto;scrollbar-width:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
+.phone #batch>.between:not(#batchBar){display:contents}
+.phone #batchList{display:flex;flex:none;gap:7px;max-height:none;margin:0;border:0;overflow:visible;counter-reset:n}
+.phone #batchList li{position:relative;flex:none;width:56px;height:56px;border:0;counter-increment:n}
+.phone #batchList .photo{position:relative;width:56px;height:56px;flex:none;padding:0;justify-content:center;border-radius:12px;overflow:hidden;background:#e6ece8}
+.phone #batchList .photo::before{position:absolute;content:counter(n);color:var(--muted);font-weight:650}
+.phone #batchList .photo span{display:none}
+.phone #batchList canvas{position:relative;display:block;width:100%;height:100%}
+.phone #batchList .photo[aria-current=true]{box-shadow:0 0 0 2.5px #fff inset,0 0 0 3px var(--green)}
+.phone #batchList .photo[aria-current=true]::after{position:absolute;inset:0;content:"";border-radius:12px;box-shadow:inset 0 0 0 3px var(--green),inset 0 0 0 4.5px #fff}
+.phone #batchList li::after{position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;font:700 11px/18px var(--font);text-align:center;color:#fff;pointer-events:none}
+.phone #batchList [data-state=done]::after{content:"✓";background:#17845f}
+.phone #batchList [data-state=error]::after{content:"!";background:#b3461a}
+.phone #batchList [data-state=run]::after{content:"";right:16px;bottom:16px;width:24px;height:24px;border:3px solid #ffffff60;border-top-color:#fff;animation:spin .9s linear infinite}
+.phone #batchList [data-state=run] canvas{filter:brightness(.5)}
+.phone #batchList .drop{display:none;position:absolute;z-index:2;top:-5px;right:-5px;width:26px;height:26px;padding:0;border-radius:50%;background:var(--ink);color:#fff;border:2px solid #fff}
+.phone #batchList .drop::before{position:absolute;inset:-9px;content:""}
+.phone #batchList .photo[aria-current=true]+.drop:not(:disabled){display:flex}
+.phone #batchAdd{order:1;flex:none;margin:0;width:56px;height:56px;border:1.5px dashed #a9bcb2;border-radius:12px;font-size:0}
+.phone #batchAdd::before{content:"+";font-size:26px;font-weight:500}
+.phone #batchClose:disabled{opacity:1;color:#9fb0a7}
+.phone #batchClose{order:2;position:sticky;right:-12px;height:56px;margin:0 -12px 0 auto;padding:0 14px;background:#fff;border-radius:0;font-size:13px}
+/* Full screen, and the one-time gesture note */
+.coach{position:absolute;z-index:8;left:50%;bottom:16px;margin:0;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:10px 16px;border-radius:22px;background:#101c19e6;color:#fff;font-size:13px;line-height:1.4;text-align:center;pointer-events:none}
+@media(pointer:coarse){.coach{display:block}}
+.full :is(header,.filebar,#batch,aside,.notes,.dock,.actions,#tip,#results,#vResults,.coach){display:none!important}
+.full .leave{position:absolute;z-index:8;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#101c19b3;color:#fff}
+.full :is(#badges,#vBadges){top:max(12px,env(safe-area-inset-top))}
+.phone dialog{max-height:92dvh;padding:0 18px 18px}
+.phone dialog>.between:first-child{position:sticky;top:0;margin:0 -4px;padding:8px 0;background:#fff}
+.phone dialog .icon{width:44px;height:44px}
+@media(orientation:landscape) and (min-width:560px){
+ .phone .layout{display:grid;grid-template-columns:minmax(0,1fr) min(46%,370px);grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto}
+ .phone .layout>*,.phone :is(.left,.viewer)>*{grid-column:2}
+ .phone :is(#stage,#vStage){grid-area:1/1/8/2}
+ .phone #videoTab #vStage{grid-row-end:7}
+ .phone .transport{grid-area:7/1}
+ .phone #batch{grid-row:1}.phone .filebar{grid-row:2}.phone :is(#tip,#results,#vResults){grid-row:3}
+ .phone aside{grid-row:4;max-height:none}.phone .notes{grid-row:5}.phone .dock{grid-row:6}.phone .actions{grid-row:7}
+ .phone .dock button{height:44px}
+ .phone .actions>:not(#_),.phone #keep:not(#_)>*{height:44px}
+ .phone .actions{padding-bottom:max(6px,env(safe-area-inset-bottom));padding-right:max(12px,env(safe-area-inset-right))}
+ .phone header .wrap{min-height:46px}
+ .full .phone,.full .layout{display:flex}
+}
 </style>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
 <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
 <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
 <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
 <symbol id="picture" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 16-5-5-9 10"/></symbol>
@@ -450,8 +652,7 @@ aside{padding:15px 17px}
 <div id="notice" class="between" hidden role="alert"><span id="noticeText"></span><button id="dismiss" aria-label="Đóng thông báo"><svg><use href="#close"/></svg></button></div>
 <div class="card" id="batch" hidden><div class="between"><h2>Danh sách ảnh</h2><span id="batchMeta" class="tabular" role="status"></span><button id="batchAdd">Thêm ảnh</button><button id="batchClose">Đóng</button></div>
 <ul id="batchList"></ul>
-<div class="between" id="batchBar"><div class="row"><label for="format">Lưu dạng</label><select id="format"><option value="png">PNG, nguyên chất lượng</option><option value="jpg">JPG, nhẹ hơn</option></select></div>
-<div class="row"><button id="batchShow" hidden>Mở thư mục</button><button id="batchRun" class="btn"></button></div></div>
+<div class="between" id="batchBar"><div class="row"><button id="batchShow" hidden>Mở thư mục</button><button id="batchKeep" class="btn" hidden></button><button id="batchRun" class="btn"></button></div></div>
 <p id="batchNote"></p></div>
 <div class="viewer card">
 <div class="between filebar">
@@ -461,7 +662,7 @@ aside{padding:15px 17px}
 </div>
 <div id="stage">
 <div id="scroll">
-<div id="board"><div id="back" class="layer"><img id="rightImg" alt=""></div><div class="layer" id="front" hidden><img id="leftImg" alt=""></div><div id="areaLayer" hidden><canvas id="areaCanvas" role="img" aria-label="Vùng chọn trên ảnh"></canvas><i id="areaRing" hidden></i></div><div id="cropLayer" hidden><i id="cropShade"></i><div id="cropFrame" data-edge="" tabindex="0" role="group" aria-label="Khung cắt. Phím mũi tên để dời, giữ thêm Shift để dời 10 px"></div></div>
+<div id="board"><div id="back" class="layer"><img id="rightImg" alt=""></div><div class="layer" id="front" hidden><div class="slide"><img id="leftImg" alt=""></div></div><div id="areaLayer" hidden><canvas id="areaCanvas" role="img" aria-label="Vùng chọn trên ảnh"></canvas><i id="areaRing" hidden></i></div><div id="cropLayer" hidden><i id="cropShade"></i><div id="cropFrame" data-edge="" tabindex="0" role="group" aria-label="Khung cắt. Phím mũi tên để dời, giữ thêm Shift để dời 10 px"></div></div>
 </div></div>
 <div id="splitbox" hidden>
 <input id="split" aria-label="Vị trí vạch so sánh" type="range" min="0" max="1000" value="500" hidden>
@@ -476,11 +677,12 @@ aside{padding:15px 17px}
 <div class="row" id="areaActs"><button id="areaUndo" title="Hoàn tác (Ctrl + Z)">Hoàn tác</button><button id="areaInvert" title="Đổi phần đã chọn với phần chưa chọn">Đảo vùng</button><button id="areaWipe">Xóa vùng</button></div>
 <p id="areaHelp"></p></div>
 <div id="cropBar" role="group" aria-label="Khung cắt" hidden><span id="cropSize"></span><button id="cropReset">Đặt lại khung</button><button id="cropCancel">Hủy cắt</button>
-<p>Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ, kéo ngoài khung để vẽ khung mới.</p></div>
+<p>Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ<span class="mouse">, kéo ngoài khung để vẽ khung mới</span>.</p></div>
 <div class="between" id="idle"><span><svg><use href="#upload"/></svg><span>Kéo thả một hoặc nhiều ảnh vào đây<span class="extra">, hoặc dán bằng Ctrl + V</span>.</span></span><button id="choose">Mở ảnh khác</button></div>
+<div id="tip" role="status" hidden><p></p><div class="row"><button id="tipPhoto" class="btn"><span><span class="long">Thử </span>Ảnh tự nhiên</span></button><button id="tipSize" class="btn" aria-label="Phóng ×2"><span><span class="long">Phóng </span>×2</span></button></div></div>
 <div id="comparebar" hidden>
 <div id="pair" class="row"><select id="before" aria-label="Ảnh bên trái"></select><button id="swap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#arrows"/></svg></button><select id="after" aria-label="Ảnh bên phải"></select></div>
-<a class="btn" id="download" download><svg><use href="#save"/></svg><span>Tải </span><bdi id="downloadType">PNG</bdi></a>
+<div class="row" id="keep"><a class="btn" id="download" download><svg><use href="#save"/></svg><span>Tải </span><bdi id="downloadType">PNG</bdi></a><button class="btn" id="share" hidden><svg><use href="#send"/></svg><span id="shareLabel">Chia sẻ</span></button></div>
 </div>
 </div>
 <div class="card" id="results" hidden><div class="between"><h2>Kết quả</h2><span id="resultMeta" class="tabular"></span></div><div id="chips"></div><button id="goOn">Chỉnh tiếp từ ảnh này</button></div>
@@ -488,26 +690,26 @@ aside{padding:15px 17px}
 <p id="hint"></p>
 </section>
 <aside class="card">
-<div class="between"><h2>Thiết lập</h2><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
-<div class="native"><div class="between"><span>Kích thước ảnh ra</span><output id="dims"></output></div>
-<div class="seg" id="scales" role="group" aria-label="Hệ số phóng"><button data-scale="1" aria-pressed="true">Giữ 1×</button><button data-scale="1.5" aria-pressed="false">Phóng ×1,5</button><button data-scale="2" aria-pressed="false">Phóng ×2</button><button data-scale="3" aria-pressed="false">Phóng ×3</button><button data-scale="4" aria-pressed="false">Phóng ×4</button><button data-scale="4k" aria-pressed="false" title="Phóng vừa đủ để cạnh dài thành 3840 px, tối đa ×4">Vừa 4K</button></div><p id="sizeHint" hidden><span></span><button></button></p></div>
-<div class="group" id="areaWrap" hidden><p class="label">Áp dụng cho</p>
+<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
+<div class="native" data-panel="size"><div class="between"><span>Kích thước ảnh ra</span><output id="dims"></output></div>
+<div class="seg" id="scales" role="group" aria-label="Hệ số phóng"><button data-scale="1" aria-pressed="true">Giữ 1×</button><button data-scale="1.5" aria-pressed="false"><span><span class="long">Phóng </span>×1,5</span></button><button data-scale="2" aria-pressed="false"><span><span class="long">Phóng </span>×2</span></button><button data-scale="3" aria-pressed="false"><span><span class="long">Phóng </span>×3</span></button><button data-scale="4" aria-pressed="false"><span><span class="long">Phóng </span>×4</span></button><button data-scale="4k" aria-pressed="false" title="Phóng vừa đủ để cạnh dài thành 3840 px, tối đa ×4">Vừa 4K</button></div><p id="sizeHint" hidden><span></span><button></button></p></div>
+<div class="group" id="areaWrap" data-panel="area" hidden><p class="label">Áp dụng cho</p>
 <div class="seg" id="areaSeg" role="group" aria-label="Phần ảnh được xử lý"><button id="areaOff" aria-pressed="true">Cả ảnh</button><button id="areaOn" aria-pressed="false" title="Giữ cả ảnh, chỉ chỉnh phần được tô">Vùng chọn</button><button id="cropOn" aria-pressed="false" title="Chỉ lấy phần trong khung">Cắt vùng</button></div>
 <p id="areaNote" role="status" hidden></p><button id="areaEdit" hidden>Sửa vùng chọn</button></div>
-<div class="group"><p class="label">Cách xử lý</p>
-<div class="seg" role="group" aria-label="Chế độ xử lý"><button id="single" aria-pressed="true">Đơn lẻ</button><button id="multi" aria-pressed="false">So sánh</button></div>
-<div id="methods" role="group" aria-label="Theo loại ảnh"></div>
-<div id="srMethods" role="group" aria-label="Cách phóng ảnh" hidden></div>
-<details id="advanced"><summary>Công cụ nâng cao <span id="advancedStatus"></span></summary>
+<div class="group" data-panel="method more"><p class="label" data-panel="more">Cách xử lý</p>
+<div class="seg" data-panel="more" role="group" aria-label="Chế độ xử lý"><button id="single" aria-pressed="true">Đơn lẻ</button><button id="multi" aria-pressed="false">So sánh</button></div>
+<div id="rail" class="rail" data-panel="method"><div id="methods" role="group" aria-label="Theo loại ảnh"></div>
+<div id="srMethods" role="group" aria-label="Cách phóng ảnh" hidden></div></div>
+<details id="advanced" data-panel=""><summary>Công cụ nâng cao <span id="advancedStatus"></span></summary>
 <div id="advancedMethods" role="group" aria-label="Chọn công cụ nâng cao"></div></details>
-<p id="description"></p>
-<div id="recommend" hidden><div class="between"><span>Gợi ý từ ảnh</span><button id="analyze" title="Phân tích tại chỗ, chưa chỉnh sửa ảnh">Phân tích</button></div><p id="analysis" role="status"></p></div>
+<p id="description" data-panel="method"></p>
+<div id="recommend" data-panel="more" hidden><div class="between"><span>Gợi ý từ ảnh</span><button id="analyze" title="Phân tích tại chỗ, chưa chỉnh sửa ảnh">Phân tích</button></div><p id="analysis" role="status"></p></div>
 </div>
-<div id="strengthWrap"><div class="between"><label for="strength" class="label">Độ mạnh</label><output id="strengthValue" for="strength">55%</output></div><input id="strength" type="range" min="0" max="100" step="1" value="55"></div>
-<div id="denoiseWrap" hidden><div class="between"><label for="denoise" class="label">Mức khử nhiễu của AI</label><div class="row"><output id="denoiseValue" for="denoise"></output><button id="denoiseAuto" aria-pressed="true" title="Chọn mức riêng cho từng ảnh">Tự động</button></div></div><input id="denoise" type="range" min="0" max="100" step="5" value="100" aria-describedby="denoiseNote"><p id="denoiseNote"></p></div>
-<div id="firstWrap" hidden><div class="between"><label for="first" class="label">Trước khi phóng</label><select id="first" aria-describedby="firstNote"><option value="auto">Tự động</option><option value="">Phóng luôn</option><option value="deblur">Khử rung / mờ</option><option value="ml_denoise">Khử nhiễu AI</option><option value="jpeg_ai">Giảm nén AI</option></select></div><p id="firstNote"></p>
+<div id="strengthWrap" data-panel="strength"><div class="between"><label for="strength" class="label">Độ mạnh</label><output id="strengthValue" for="strength">55%</output></div><input id="strength" type="range" min="0" max="100" step="1" value="55"></div>
+<div id="denoiseWrap" data-panel="strength" hidden><div class="between"><label for="denoise" class="label">Mức khử nhiễu của AI</label><div class="row"><output id="denoiseValue" for="denoise"></output><button id="denoiseAuto" aria-pressed="true" title="Chọn mức riêng cho từng ảnh">Tự động</button></div></div><input id="denoise" type="range" min="0" max="100" step="5" value="100" aria-describedby="denoiseNote"><p id="denoiseNote"></p></div>
+<div id="firstWrap" data-panel="size" hidden><div class="between"><label for="first" class="label">Trước khi phóng</label><select id="first" aria-describedby="firstNote"><option value="auto">Tự động</option><option value="">Phóng luôn</option><option value="deblur">Khử rung / mờ</option><option value="ml_denoise">Khử nhiễu AI</option><option value="jpeg_ai">Giảm nén AI</option></select></div><p id="firstNote"></p>
 <div id="firstStrengthWrap" hidden><div class="between"><label for="firstStrength">Độ mạnh bước này</label><output id="firstStrengthValue" for="firstStrength"></output></div><input id="firstStrength" type="range" min="0" max="100" step="1" value="75"></div></div>
-<div id="blurTools" hidden>
+<div id="blurTools" data-panel="strength" hidden>
 <p class="label">Dạng mờ cần khử</p>
 <div id="blurMode" class="seg" role="group" aria-label="Dạng mờ cần khử"><button id="gaussian" aria-pressed="true">Mờ mềm</button><button id="directional" aria-pressed="false">Rung có hướng</button></div>
 <div id="gaussianParams"><div class="between"><label for="blur">Độ mờ (σ)</label><output id="blurValue" for="blur"></output></div>
@@ -517,9 +719,10 @@ aside{padding:15px 17px}
 <div class="between"><label for="angle">Góc rung</label><output id="angleValue" for="angle"></output></div>
 <input type="range" min="-180" max="180" step="1" id="angle" value="0"></div>
 <p id="blurHelp"></p></div>
+<div id="formatWrap" class="between" data-panel="more"><label for="format" class="label">Lưu dạng</label><select id="format"><option value="png">PNG, nguyên chất lượng</option><option value="jpg">JPG, nhẹ hơn</option></select></div>
 <div id="frameAlert" role="status" hidden></div>
 <button id="run" class="btn" disabled><svg viewBox="0 0 24 24"><path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6zM19 2v4m-2-2h4"/></svg><span id="runLabel">Phục hồi tự động</span></button>
-<div id="measure"><div class="between"><label for="degradation">Lỗi mô phỏng</label>
+<div id="measure" data-panel="more"><div class="between"><label for="degradation">Lỗi mô phỏng</label>
 <select id="degradation"></select></div>
 <button id="bench" class="btn" disabled aria-describedby="benchInfo"><svg><use href="#chart"/></svg>Đo PSNR &amp; SSIM</button><p id="benchInfo"></p></div>
 </aside>
@@ -533,7 +736,7 @@ aside{padding:15px 17px}
 <div class="zoom" role="group" aria-label="Chỉ thay đổi cách xem, không đổi kích thước tệp"><span id="vZoomNote">Xem</span><button data-vzoom="0" aria-pressed="true">Vừa khung</button><button data-vzoom="1" aria-pressed="false">100%</button><button data-vzoom="2" aria-pressed="false">200%</button></div>
 </div>
 <div id="vStage">
-<div id="vScroll"><div id="vBoard"><div class="layer"><video id="vBack" playsinline preload="auto"></video></div><div class="layer" id="vFront" hidden><video id="vFrontVideo" playsinline preload="auto" muted></video></div></div></div>
+<div id="vScroll"><div id="vBoard"><div class="layer"><video id="vBack" playsinline preload="auto"></video></div><div class="layer" id="vFront" hidden><div class="slide"><video id="vFrontVideo" playsinline preload="auto" muted></video></div></div></div></div>
 <div id="vSplitbox" hidden>
 <input id="vSplit" aria-label="Vị trí vạch so sánh" type="range" min="0" max="1000" value="500">
 <div id="vLine"><span><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></svg></span></div></div>
@@ -561,29 +764,30 @@ aside{padding:15px 17px}
 <p id="vHint"></p>
 </section>
 <aside class="card">
-<div class="between"><h2>Thiết lập</h2><button id="vReset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
-<div class="native"><div class="between"><span>Kích thước video ra</span><output id="vDims"></output></div>
+<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="vReset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
+<div class="native" data-panel="size"><div class="between"><span>Kích thước video ra</span><output id="vDims"></output></div>
 <div class="seg" role="group" aria-label="Hệ số phóng video"><button data-vscale="1" aria-pressed="false">Giữ 1×</button><button data-vscale="2" aria-pressed="true">Phóng ×2</button><button data-vscale="4" aria-pressed="false">Phóng ×4</button></div></div>
-<div class="group" id="vMethodWrap"><p class="label">Cách phóng</p>
+<div class="group" id="vMethodWrap" data-panel="method"><p class="label">Cách phóng</p>
 <div class="seg" role="group" aria-label="Chế độ xử lý video"><button id="vSingle" aria-pressed="true">Đơn lẻ</button><button id="vMulti" aria-pressed="false">So sánh</button></div>
-<div id="vMethods" role="group" aria-label="Cách phóng video"></div>
+<div class="rail"><div id="vMethods" role="group" aria-label="Cách phóng video"></div></div>
 <p id="vDescription"></p></div>
-<div id="vStrengthWrap"><div class="between"><label for="vStrength" class="label">Độ mạnh AI</label><output id="vStrengthValue" for="vStrength">50%</output></div><input id="vStrength" type="range" min="0" max="100" step="1" value="50"></div>
-<div id="vLightWrap"><label for="vLight"><input id="vLight" type="checkbox" aria-describedby="vLightNote">Khử nhấp nháy ánh sáng</label><p id="vLightNote"></p></div>
-<div id="vRange"><div class="between"><p class="label">Đoạn cần xử lý</p><button id="vWhole">Cả video</button></div>
+<div id="vStrengthWrap" data-panel="method"><div class="between"><label for="vStrength" class="label">Độ mạnh AI</label><output id="vStrengthValue" for="vStrength">50%</output></div><input id="vStrength" type="range" min="0" max="100" step="1" value="50"></div>
+<div id="vLightWrap" data-panel="light"><label for="vLight"><input id="vLight" type="checkbox" aria-describedby="vLightNote">Khử nhấp nháy ánh sáng</label><p id="vLightNote"></p></div>
+<div id="vRange" data-panel="part"><div class="between"><p class="label">Đoạn cần xử lý</p><button id="vWhole">Cả video</button></div>
 <div class="vRow"><label for="vStart">Bắt đầu</label><input id="vStart" type="range" min="0" max="0" step="0.1" value="0"><input id="vStartValue" type="text" autocomplete="off" aria-label="Bắt đầu, gõ phút:giây" title="Gõ được, ví dụ 1:30"></div>
 <div class="vRow"><label for="vLength">Độ dài</label><input id="vLength" type="range" min="1" max="600" step="0.1" value="5"><input id="vLengthValue" type="text" autocomplete="off" aria-label="Độ dài, gõ phút:giây" title="Gõ được, ví dụ 1:30"></div>
 <p><span id="vPart"></span> <b id="vEstimate" role="status"></b></p></div>
 <div id="vAlert" role="status" hidden></div>
 <button id="vRun" class="btn" disabled><svg viewBox="0 0 24 24"><path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6zM19 2v4m-2-2h4"/></svg><span id="vRunLabel">Phóng ×2</span></button>
-<div id="vMeasure"><button id="vBench" class="btn" disabled aria-describedby="vBenchInfo"><svg><use href="#chart"/></svg>Đo PSNR, SSIM &amp; nhấp nháy</button><p id="vBenchInfo"></p></div>
+<div id="vMeasure" data-panel="more"><button id="vBench" class="btn" disabled aria-describedby="vBenchInfo"><svg><use href="#chart"/></svg>Đo PSNR, SSIM &amp; nhấp nháy</button><p id="vBenchInfo"></p></div>
 </aside>
 </div>
 </main>
 <dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
+<p class="touchonly"><b>Trên điện thoại:</b> kéo ngang trên ảnh để so trước/sau. Giữ ngón tay trên ảnh để xem ảnh gốc, nhả ra để xem trọn kết quả. Chụm hai ngón hoặc chạm hai lần để phóng, chạm một lần để xem toàn màn hình. Thiết lập nằm ở hàng nút dưới ảnh, bấm lại nút đang mở để thu gọn.</p>
 <ol>
 <li><b>Chọn ảnh</b>, kéo thả hoặc dán từ clipboard. Ảnh được xử lý trong ứng dụng chạy trên máy của bạn.</li>
-<li><b>Nhiều ảnh cùng lúc:</b> chọn hoặc kéo thả nhiều tệp để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>. Mọi ảnh dùng chung một thiết lập; <b>Tự động</b> vẫn chọn cách riêng cho từng ảnh. Kết quả tự lưu vào một thư mục mới cho mỗi lượt chạy, ảnh gốc giữ nguyên. Bấm tên ảnh đã xong để so trước/sau, kể cả khi danh sách còn đang chạy.</li>
+<li><b>Nhiều ảnh cùng lúc:</b> chọn hoặc kéo thả nhiều tệp để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>. Mọi ảnh dùng chung một thiết lập; <b>Tự động</b> vẫn chọn cách riêng cho từng ảnh. Kết quả tự lưu vào một thư mục mới cho mỗi lượt chạy, ảnh gốc giữ nguyên. Bấm tên ảnh đã xong để so trước/sau, kể cả khi danh sách còn đang chạy. Trên điện thoại, xong cả lượt thì bấm <b>Lưu … ảnh</b> để đưa hết về máy.</li>
 <li><b>Ảnh nhỏ hoặc bị nhiều lỗi nhẹ:</b> thử <b>Phục hồi AI · Real-ESRGAN 1×</b> ở 35–55%, xem 100% để đối chiếu chữ nhỏ, tóc và họa tiết. <b>Tự động</b> dùng phép đo cạnh, nhiễu và dấu hiệu nén để chọn cách xử lý. Đây chỉ là gợi ý, không xác định chắc nguyên nhân ảnh xấu.</li>
 <li><b>Chân dung, Phong cảnh, Ảnh điện thoại</b> chỉnh chi tiết và màu theo loại ảnh. Các chế độ này không thay mặt, không tự sinh chữ và không bảo đảm lấy lại chi tiết nguồn. Với da hoặc chữ, giảm độ mạnh nếu thấy mất kết cấu hoặc quầng cạnh.</li>
 <li><b>Công cụ nâng cao</b> tách khử nhiễu, giảm lỗi JPEG (gồm DnCNN-3), khử mờ và xử lý kết hợp. Chế độ So sánh xử lý các phương pháp độc lập trên cùng một ảnh gốc.</li>
@@ -591,7 +795,7 @@ aside{padding:15px 17px}
 <li><b>Cắt vùng</b> chỉ lấy phần trong khung rồi phục hồi hoặc phóng, dùng được cả ở <b>Giữ 1×</b> lẫn các mức phóng. Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ, kéo ngoài khung để vẽ khung mới. Hợp khi muốn phóng một người hay chi tiết ở xa, hoặc khi ảnh quá lớn để phóng cả tấm. Phân tích và Tự động chỉ xét phần trong khung.</li>
 <li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Bấm <b>Ước lượng từ ảnh</b> để tool tự tìm góc và độ dài; cách này chỉ đúng khi tay rung gần như thẳng. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
 <li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
-<li><b>Tải PNG</b> để lưu phương pháp đang chọn trong mục Kết quả. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100%, 200% hay 400% không làm thay đổi tệp tải về.</li>
+<li><b>Tải PNG</b> hoặc <b>Tải JPG</b> để lưu phương pháp đang chọn trong mục Kết quả; đổi loại tệp ở <b>Lưu dạng</b> trước khi chạy. Trên điện thoại có thêm nút <b>Chia sẻ</b>. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100%, 200% hay 400% không làm thay đổi tệp tải về.</li>
 <li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> để <b>Tự động</b> thì tool chọn theo từng ảnh; kéo thanh để tự chỉnh: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này dùng cho Phóng bằng AI và Phục hồi AI ở 1×. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
 <li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. <b>Tự động</b> chỉ khử rung hoặc khử nhiễu khi dấu hiệu rõ, và ghi bước đã chạy ở mục Kết quả. Nếu ảnh rung mà tool bỏ sót, chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
 </ol>
@@ -633,6 +837,7 @@ const methods={
  landscape:["Phong cảnh","Kết cấu & đường nét","Làm rõ đường viền và kết cấu. Hạ độ mạnh nếu thấy viền sáng hoặc bầu trời bị lộ nhiễu."],
  phone:["Ảnh điện thoại","Nhiễu & nén","Giảm nhiễu và vết nén nhẹ. Hữu ích khi ảnh đã qua xử lý hoặc lưu qua ứng dụng chat."],
  shadows:["Nâng vùng tối","Mặt & vùng tối","Làm sáng mặt và chỗ tối, giữ nguyên vùng đang sáng. Nếu ảnh có hạt thì khử hạt trước, vừa đủ để hạt không lộ ra. Giảm độ mạnh nếu ảnh nhạt đi."],
+ tone:["Sáng & màu","Ảnh sáng, tươi hơn","Chỉnh sáng, tương phản và màu theo từng ảnh, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên."],
  denoise:["Khử nhiễu","Non-local Means","Làm dịu hạt và đốm màu bằng các vùng ảnh tương tự. Giảm độ mạnh nếu mất kết cấu nhỏ."],
  ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu."],
  deblock:["Giảm lỗi JPEG","Vết ô vuông","Xử lý ranh giới khối nén. Khi không phát hiện lưới JPEG rõ ràng, kết quả có thể không đổi."],
@@ -651,8 +856,8 @@ const degradations={
  restore:[["noise","Nhiễu hạt"],["jpeg","Nén JPEG"],["blur","Mờ mềm"],["motion","Rung có hướng"],["mixed","Hỗn hợp"]],
  upscale:[["sr_clean","Chỉ thu nhỏ"],["sr_phone","Thu nhỏ + mờ, nhiễu, JPEG"]]
 };
-const presets=new Set(["auto","learned","shadows","portrait","landscape","phone"]);
-const excludeBenchmark=new Set(["auto","shadows","portrait","landscape","phone","photo","detail"]);
+const presets=new Set(["auto","learned","shadows","tone","portrait","landscape","phone"]);
+const excludeBenchmark=new Set(["auto","shadows","tone","portrait","landscape","phone","photo","detail"]);
 const defaults=["learned","deblur","restore"];
 const useCaseDefault=["auto"];
 const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,denoiseAuto:true,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,srAnalysis:null,motionNote:"",active:null};
@@ -689,6 +894,12 @@ function sizeProblem(){
 }
 const settings=()=>({scale:state.scale,strength:+$("strength").value/100,denoise:state.denoiseAuto?"auto":+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0,...(upscaling()?{first:$("first").value,first_strength:+$("firstStrength").value/100}:{})});
 const make=(tag,txt)=>{const node=document.createElement(tag);if(txt!=null)node.textContent=txt;return node};
+// Phones: smaller files, and a share sheet that can save to the photo library. Sharing needs HTTPS.
+const touch=matchMedia("(pointer:coarse)").matches;
+const canShare=touch&&!!navigator.canShare?.({files:[new File(["0"],"a.jpg",{type:"image/jpeg"})]});
+const remote=!["localhost","127.0.0.1"].includes(location.hostname);
+if(touch)$("format").value="jpg";
+$("share").hidden=!canShare;
 const baseName=()=>state.source?.origin?"Bước trước":"Ảnh gốc";
 const dims=(w,h)=>w+" × "+h;
 const bytes=n=>n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB";
@@ -720,7 +931,7 @@ async function sampleFile(){
 function releaseResults(){
  for(const value of state.outputs.values())URL.revokeObjectURL(value.url);
  state.outputs.clear();state.active=null;
- $("badges").hidden=$("splitbox").hidden=$("results").hidden=$("comparebar").hidden=$("front").hidden=$("line").hidden=$("split").hidden=true;
+ $("badges").hidden=$("splitbox").hidden=$("results").hidden=$("comparebar").hidden=$("tip").hidden=$("front").hidden=$("line").hidden=$("split").hidden=true;
  $("idle").hidden=false;$("leftImg").removeAttribute("src");$("download").removeAttribute("href");
  $("split").value=500;splitMoved();
  if(state.source){
@@ -729,22 +940,43 @@ function releaseResults(){
  }
  fit();
 }
-function splitMoved(){
- const pct=Number($("split").value)/10;
- $("split").setAttribute("aria-valuetext","Bên trái "+Math.round(pct)+"%");
- if($("splitbox").hidden)return;
+// Shared by the Photo and Video tabs: el is the scrolling frame, board the picture inside it.
+function placeSplit(el,board,box,split){
+ const pct=split.value/10;
+ split.setAttribute("aria-valuetext","Bên trái "+Math.round(pct)+"%");
+ if(box.hidden)return;
  // The visible image, not the full image, owns the slider. This avoids losing
  // the divider outside the frame while panning a large photo at 100% or more.
- const el=$("scroll"),rect=el.getBoundingClientRect(),pic=$("board").getBoundingClientRect();
+ const rect=el.getBoundingClientRect(),pic=board.getBoundingClientRect(),stretch=pic.width/board.offsetWidth||1; // a pinch in progress stretches the board
  const l=Math.max(0,pic.left-rect.left),t=Math.max(0,pic.top-rect.top);
  const w=Math.max(0,Math.min(el.clientWidth,pic.right-rect.left)-l);
  const h=Math.max(0,Math.min(el.clientHeight,pic.bottom-rect.top)-t);
- Object.assign($("splitbox").style,{left:l+"px",top:t+"px",width:w+"px",height:h+"px"});
- $("splitbox").style.setProperty("--at",pct+"%");
- $("board").style.setProperty("--at",Math.max(0,rect.left+l-pic.left+w*pct/100)+"px");
+ Object.assign(box.style,{left:l+"px",top:t+"px",width:w+"px",height:h+"px"});
+ box.style.setProperty("--at",pct+"%");
+ board.style.setProperty("--at",Math.max(0,rect.left+l-pic.left+w*pct/100)/stretch+"px");
+}
+const splitMoved=()=>placeSplit($("scroll"),$("board"),$("splitbox"),$("split"));
+function fitScale(el,w,h){
+ const pad=parseFloat(getComputedStyle(el).paddingLeft);
+ return Math.min((el.clientWidth-2*pad-1)/w,(el.clientHeight-2*pad-1)/h);
+}
+function sizeBoard(el,board,w,h,z){
+ board.style.transform="";
+ board.style.width=Math.max(1,Math.round(w*z))+"px";board.style.height=Math.max(1,Math.round(h*z))+"px";
+ el.classList.toggle("pannable",el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight);
+}
+function keepSpot(el,board,resize,at){
+ // Keep one spot where it is on screen, the middle of the view unless given, so 200% → 400% stays on the same face.
+ const view=el.getBoundingClientRect(),[x,y]=at||[view.left+el.clientWidth/2,view.top+el.clientHeight/2];
+ const share=(p,from,size)=>size?Math.min(1,Math.max(0,(p-from)/size)):.5;
+ let p=board.getBoundingClientRect();const u=share(x,p.left,p.width),v=share(y,p.top,p.height);
+ resize();p=board.getBoundingClientRect();
+ el.scrollLeft+=p.left+u*p.width-x;el.scrollTop+=p.top+v*p.height-y;
 }
 $("scroll").addEventListener("scroll",splitMoved,{passive:true});
-$("line").onpointerdown=e=>{if(e.button===0)$("line").setPointerCapture(e.pointerId)};
+// On touch screens phone.js handles fingers and pens; the mouse stays here.
+const byTouch=e=>touch&&e.pointerType!=="mouse"||e.pointerType==="touch";
+$("line").onpointerdown=e=>{if(e.button===0&&!(touch&&byTouch(e)))$("line").setPointerCapture(e.pointerId)};
 $("line").onpointermove=e=>{
  if(!$("line").hasPointerCapture(e.pointerId))return;
  const box=$("splitbox").getBoundingClientRect();
@@ -752,7 +984,7 @@ $("line").onpointermove=e=>{
 };
 let drag;
 $("scroll").onpointerdown=e=>{
- if(e.pointerType==="touch"||e.button!==0||!$("scroll").classList.contains("pannable"))return;
+ if(byTouch(e)||e.button!==0||!$("scroll").classList.contains("pannable"))return;
  const el=$("scroll");drag=[e.clientX+el.scrollLeft,e.clientY+el.scrollTop];el.setPointerCapture(e.pointerId);el.classList.add("panning");
 };
 $("scroll").onpointermove=e=>{
@@ -762,23 +994,17 @@ $("scroll").onpointermove=e=>{
 };
 $("scroll").onlostpointercapture=()=>{drag=null;$("scroll").classList.remove("panning")};
 $("split").oninput=splitMoved;
+// Pixels of the picture on the board: the photo, or the result once there is one.
+const boardSize=()=>state.outputs.size?outSize(input()):[state.source.w,state.source.h];
 function fit(){
  const src=state.source;if(!src)return;
  areaView();cropView();
- const [w,h]=state.outputs.size?outSize(input()):[src.w,src.h];
- const el=$("scroll"),pad=parseFloat(getComputedStyle(el).paddingLeft);
- const z=state.zoom||Math.min((el.clientWidth-2*pad-1)/w,(el.clientHeight-2*pad-1)/h);
- $("board").style.width=Math.max(1,Math.round(w*z))+"px";$("board").style.height=Math.max(1,Math.round(h*z))+"px";
- el.classList.toggle("pannable",el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight);splitMoved();
+ const size=boardSize();sizeBoard($("scroll"),$("board"),...size,state.zoom||fitScale($("scroll"),...size));splitMoved();
 }
 new ResizeObserver(fit).observe($("stage"));
-function zoom(z){state.zoom=z;all("[data-zoom]").forEach(b=>pressed(b,+b.dataset.zoom===z));
- // Keep the spot in the middle of the view, so 200% → 400% stays on the same face.
- const el=$("scroll"),spot=()=>{const r=el.getBoundingClientRect(),p=$("board").getBoundingClientRect();return[r.left+el.clientWidth/2,r.top+el.clientHeight/2,p]};
- const share=(at,from,size)=>size?Math.min(1,Math.max(0,(at-from)/size)):.5;
- let [x,y,p]=spot();const u=share(x,p.left,p.width),v=share(y,p.top,p.height);
- fit();[x,y,p]=spot();
- el.scrollLeft+=p.left+u*p.width-x;el.scrollTop+=p.top+v*p.height-y;splitMoved();
+function zoom(z,at){
+ state.zoom=z;all("[data-zoom]").forEach(b=>pressed(b,+b.dataset.zoom===z));
+ keepSpot($("scroll"),$("board"),fit,at);splitMoved();viewUpdate(views.photo);
 }
 all("[data-zoom]").forEach(b=>b.onclick=()=>zoom(+b.dataset.zoom));
 function displayImage(img,key){
@@ -791,7 +1017,7 @@ function update(){
  const problem=sizeProblem();
  $("dims").value=s&&!(problem&&state.scale==="4k")?dims(...outSize(s))+" px"+(state.scale==="4k"?" ("+times(factor(s))+")":""):"";
  all("[data-scale]").forEach(b=>pressed(b,b.dataset.scale===String(state.scale)));
- $("methods").hidden=$("advanced").hidden=upscaling();$("srMethods").hidden=!upscaling();
+ $("methods").hidden=$("advanced").hidden=$("advancedMethods").hidden=upscaling();$("srMethods").hidden=!upscaling();
  $("strengthWrap").hidden=upscaling()&&!["sr_ai","sr_text"].some(k=>state.chosen.includes(k));
  const room=roomFor(s);$("sizeHint").hidden=upscaling()||room===1;
  $("sizeHint").firstChild.textContent=(cropActive()?"Vùng cắt":"Ảnh này")+" khá nhỏ. Phóng ×"+room+" để xem rõ hơn trên màn hình lớn.";$("sizeHint").lastChild.textContent="Phóng ×"+room;
@@ -815,9 +1041,9 @@ function update(){
  if(state.denoiseAuto)$("denoiseValue").value="";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
- $("runLabel").textContent=batch.items.length&&!state.multi?"Thử trên ảnh đang xem":state.multi?"So sánh "+n+" phương pháp":({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
+ $("runLabel").textContent=batch.items.length&&!state.multi?(phone.matches?"Thử ảnh này":"Thử trên ảnh đang xem"):state.multi?"So sánh "+n+(phone.matches?" cách":" phương pháp"):({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
  $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":state.source.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
- all("#photoTab aside button,#photoTab aside input,#photoTab aside select,#areaBar button,#areaBar input,#cropBar button,#open,#choose,#toggleSample,#goBack").forEach(el=>el.disabled=busy());
+ all("#photoTab aside button,#photoTab aside input,#photoTab aside select,#areaBar button,#areaBar input,#cropBar button,#open,#choose,#toggleSample,#goBack,#tip button").forEach(el=>el.disabled=busy());
  $("toggleSample").hidden=!sample;
  const held=videoRunning();
  $("analyze").disabled=$("findMotion").disabled=busy()||held||!s;
@@ -830,7 +1056,7 @@ function update(){
  $("benchInfo").textContent=problem?"":tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. "+(cropActive()?"Vùng cắt":"Ảnh")+" hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(cropActive()?"vùng cắt":isDemo()?"mẫu sạch":"ảnh này")+" "+(s?times(factor(s)).slice(1)+" lần":"")+", phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc."+($("first").value?" Phép đo không gồm bước trước khi phóng.":""):(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.")+(areaActive()?" Phép đo tính trên cả ảnh.":cropActive()?" Chỉ đo trong vùng cắt.":"");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
  $("frameAlert").hidden=!zero&&!problem&&!held;
- batchUpdate();areaUpdate();cropView();
+ batchUpdate();areaUpdate();cropView();viewUpdate(views.photo);
  $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":problem?problem:upscaling()?"Ở 0%, AI không được dùng. Phóng bằng AI cho kết quả như bicubic, Chữ & tài liệu chỉ nội suy rồi đối chiếu ảnh gốc.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
 }
 async function load(file,force,from){
@@ -887,7 +1113,7 @@ for(const [id,[name,family]] of Object.entries(methods)){
  b.append(make("span",name),make("b",family));
  b.onclick=()=>{
   if(state.multi)state.chosen=state.chosen.includes(id)?state.chosen.filter(m=>m!==id):[...state.chosen,id];else state.chosen=[id];
-  if(!state.multi&&!upscaling())$("degradation").value=({auto:"noise",learned:"mixed",portrait:"noise",shadows:"noise",landscape:"blur",phone:"jpeg",jpeg_ai:"jpeg",denoise:"noise",ml_denoise:"noise",deblock:"jpeg",deblur:state.moving?"motion":"blur",restore:"mixed",photo:"noise"})[id];
+  if(!state.multi&&!upscaling())$("degradation").value=({auto:"noise",learned:"mixed",portrait:"noise",shadows:"noise",tone:"noise",landscape:"blur",phone:"jpeg",jpeg_ai:"jpeg",denoise:"noise",ml_denoise:"noise",deblock:"jpeg",deblur:state.moving?"motion":"blur",restore:"mixed",photo:"noise"})[id];
   update();
  };
  $(srMethods.includes(id)?"srMethods":presets.has(id)?"methods":"advancedMethods").append(b);
@@ -940,18 +1166,26 @@ function pair(a,b){
  $("badges").hidden=$("splitbox").hidden=false;
  for(const [node,id,other,side] of [[$("leftBadge"),a,b,"Trái"],[$("rightBadge"),b,a,"Phải"]]){
   node.dataset.kind=id==="original"?"before":other==="original"?"after":"method";
-  node.textContent=id==="original"?"Trước · "+baseName():(other==="original"?"Sau":side)+" · "+methods[id][0];
+  node.replaceChildren(id==="original"?"Trước":other==="original"?"Sau":phone.matches?methods[id][0]:side,make("i"," · "+(id==="original"?baseName():methods[id][0])));
  }
  displayImage($("leftImg"),a);displayImage($("rightImg"),b);
  state.active=b==="original"?a:b;
  const active=state.outputs.get(state.active),name=methods[state.active][0];
  $("download").href=active.url;
- $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+".png";
- const type=/\.jpg$/.test(active.name)?"JPG":"PNG";$("downloadType").textContent=type;
+ // A transparent photo comes back as PNG even when JPG is selected.
+ const type=(active.name?/\.jpg$/.test(active.name):active.blob.type==="image/jpeg")?"JPG":"PNG";$("downloadType").textContent=type;
+ $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+"."+type.toLowerCase();
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
  $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":"")+levelNote(active)+(active.detail?" → "+active.detail:"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
- $("hint").textContent=(upscaling()?(!active.before&&$("first").value==="auto"?"Tự động không thấy cần bước nào trước khi phóng. ":"")+"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. "+(active.name?"Ảnh này đã nằm trong thư mục kết quả.":"Tải PNG sẽ lưu ảnh "+name+".");
+ // Auto only polishes a photo without a clear fault. Say so, or it looks as if nothing ran.
+ const little=state.active==="auto"&&presets.has(active.picked)&&active.changed!=null&&active.changed<(active.picked==="tone"?LITTLE_TONE:LITTLE),double=state.source&&input().w*input().h*4<=MAX_OUTPUT;
+ $("tip").hidden=!little;$("tipSize").hidden=!double;
+ if(little){
+  const share=make("span",": "+(active.changed<.005?"gần như không điểm ảnh nào":"khoảng "+Math.round(100*active.changed)+"% ảnh")+" đổi đủ để mắt nhận ra");share.className="far";
+  $("tip").firstChild.replaceChildren("Ảnh không có lỗi rõ nên Tự động chỉ chỉnh rất nhẹ",share,".");
+ }
+ $("hint").textContent=(upscaling()?(!active.before&&$("first").value==="auto"?"Tự động không thấy cần bước nào trước khi phóng. ":"")+"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. "+(canShare?"Trên iPhone, bấm Chia sẻ rồi chọn Lưu hình ảnh để ảnh vào ứng dụng Ảnh.":active.name?"Ảnh này đã nằm trong thư mục kết quả"+(remote?" trên máy tính.":"."):"Tải "+type+" sẽ lưu ảnh "+name+".");
  fit();
 }
 function result(key){
@@ -972,6 +1206,17 @@ function result(key){
 $("before").onchange=()=>{const a=$("before").value,b=$("after").value;pair(a,a===b?(a==="original"?state.outputs.keys().next().value:"original"):b)};
 $("after").onchange=()=>{const a=$("before").value,b=$("after").value;pair(a===b?(b==="original"?state.outputs.keys().next().value:"original"):a,b)};
 $("swap").onclick=()=>pair($("after").value,$("before").value);
+$("share").onclick=async()=>{
+ const item=state.outputs.get(state.active),name=$("download").download;if(!item)return;
+ try{
+  // Sharing must follow the tap at once, so only photos of a list, kept on the server, are fetched here.
+  if(!item.blob){const r=await fetch(item.url);if(!r.ok)throw Error(r.status);item.blob=await r.blob()}
+  await navigator.share({files:[new File([item.blob],name,{type:item.blob.type})]});
+ }catch(e){
+  if(e.name!=="AbortError")notify(e.name==="NotAllowedError"?"Ảnh đã sẵn sàng. Bấm Chia sẻ lần nữa.":"Không chia sẻ được ảnh này. Hãy dùng nút Tải.");
+  if(!["AbortError","NotAllowedError"].includes(e.name))document.documentElement.classList.remove("byshare");
+ }
+};
 function showBenchmark(data){
  const res=data.items;
  const steps=data.protocol?.steps||[];
@@ -1034,12 +1279,17 @@ $("analyze").onclick=async()=>{
  }catch(e){state.analysis=state.srAnalysis="Chưa phân tích được ảnh. Bạn vẫn có thể chọn cách xử lý thủ công."}
  finally{state.analyzing=false;update()}
 };
+const LITTLE=.1; // share of the photo; a filter over the whole photo reaches 50% or more
+const LITTLE_TONE=.2; // night scenes gain only a little in the lit places
+$("tipPhoto").onclick=()=>{if(upscaling())setScale(1);state.multi=false;state.chosen=["photo"];update();run(false)};
+$("tipSize").onclick=()=>{setScale(2);run(false)};
 const levelNote=r=>r.level?" (khử nhiễu "+Math.round(100*r.level)+"%)":"";
 function applied(res,id){
  // What Auto picked, what ran before the enlarging, and how long the server took.
  const picked=res.headers.get("X-Applied-Method"),[px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
  const first=res.headers.get("X-Applied-First"),shake=px?" (rung "+px+" px, "+deg+"°)":"";
- return {before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
+ const changed=res.headers.get("X-Changed");
+ return {picked,changed:changed==null?null:Number(changed),before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
 }
 let ticker;
 function track(label,estimate=true){
@@ -1088,15 +1338,16 @@ async function run(benchmark){
    const ordered=Object.keys(methods).filter(m=>state.chosen.includes(m));
    for(const [idx,id] of ordered.entries()){
     track("Đang chạy "+methods[id][0]+(ordered.length>1?" · "+(idx+1)+"/"+ordered.length:""));
-    const res=await request(upscaling()?"upscale":"restore",{method:id},signal),blob=await res.blob(),url=URL.createObjectURL(blob);
+    const res=await request(upscaling()?"upscale":"restore",{method:id,format:$("format").value},signal),blob=await res.blob(),url=URL.createObjectURL(blob);
     try{
      const img=new Image();img.src=url;await img.decode();signal.throwIfAborted();
      if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("Kích thước kết quả không đúng. Đã hủy tải kết quả này.");
-     state.outputs.set(id,{url,size:blob.size,w,h,...applied(res,id),area:areaActive(),cut:cropActive()});
+     state.outputs.set(id,{url,blob,size:blob.size,w,h,...applied(res,id),area:areaActive(),cut:cropActive()});
     }catch(e){URL.revokeObjectURL(url);throw e}
     result(id);
    }
-   if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});
+   if(phone.matches)openPanel(views.photo,"");
+   else if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});
   }
  }catch(e){notify(signal.aborted?"Đã dừng xử lý.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
  finally{track();state.job=null;$("progress").hidden=true;update();vUpdate()}
@@ -1109,6 +1360,7 @@ sampleFile().then(file=>{sample=file;if(!state.source&&!state.reading)load(file)
  if(!state.source)$("hint").textContent="Chọn ảnh để bắt đầu. Ảnh mẫu NASA chưa được nạp.";
 })});
 </script>
+<script src="/phone.js"></script>
 <script src="/video.js"></script>
 <script src="/batch.js"></script>
 <script src="/area.js"></script>

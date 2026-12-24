@@ -158,6 +158,11 @@ $("areaCanvas").onpointermove=e=>{
  areaRing(e);if(!area.last)return;
  for(const p of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const to=areaPoint(p);areaBrush(...area.last,...to,areaRadius(),area.tool==="erase");area.last=to}
 };
+function areaDrop(){
+ // A second finger means a pinch, so the stroke that the first one began is taken back.
+ if(!area.last)return;
+ area.mask=area.undo.pop();area.last=area.before=null;areaPaint();
+}
 $("areaCanvas").onlostpointercapture=()=>{if(area.last){area.last=area.before=null;areaChanged()}};
 $("areaCanvas").onpointerleave=()=>areaRing();
 // Panning captures the pointer, so the click of a tap can arrive at #scroll instead of the canvas.
@@ -178,7 +183,7 @@ function areaMode(on){
 }
 $("areaOff").onclick=()=>{cropMode(false);areaMode(false)};
 $("areaOn").onclick=()=>{cropMode(false);areaMode(true)};
-$("areaEdit").onclick=()=>{parameterChange();$("stage").scrollIntoView({block:"nearest"})};
+$("areaEdit").onclick=()=>{parameterChange();if(!phone.matches)$("stage").scrollIntoView({block:"nearest"})};
 for(const b of all("#areaBar [data-tool]"))b.onclick=()=>{area.tool=b.dataset.tool;update()};
 $("areaSize").oninput=()=>{area.size[area.tool]=+$("areaSize").value;update()};
 $("areaUndo").onclick=areaUndo;
@@ -190,7 +195,7 @@ document.addEventListener("keydown",e=>{
 $("goOn").onclick=async()=>{
  const done=state.outputs.get(state.active);if(busy()||!done)return;
  const src=state.source,origin=src.origin||src.file,steps=(src.steps||0)+1;
- const file=new File([await (await fetch(done.url)).blob()],origin.name,{type:"image/png"});
+ const blob=await (await fetch(done.url)).blob(),file=new File([blob],origin.name,{type:blob.type});
  if(upscaling())setScale(1);
  await load(file,false,{origin,steps});
 };

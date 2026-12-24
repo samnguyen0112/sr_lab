@@ -19,6 +19,7 @@ LABELS = {
     "landscape": "Phong cảnh",
     "phone": "Ảnh điện thoại",
     "shadows": "Nâng vùng tối",
+    "tone": "Sáng & màu",
     "detail": "Tăng chi tiết 1×",
 }
 
@@ -34,6 +35,8 @@ MOTION_GUESS = .60
 # A near-perfect spectrum match needs a small difference, a weaker one a clear one.
 SHAKE_ASPECT = 1.35
 MOTION_CLEAR, CLEAR_ASPECT = .90, 1.10
+# For photos without a clear fault. Picked by eye from four levels; see NGHIEN-CUU.md.
+TONE_STRENGTH = .70
 # Before enlarging: below this grain level the network does better on its own.
 NOISE_HEAVY = 9.
 NOISE_LIGHT = 3.8
@@ -373,6 +376,7 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     too_soft=blurred and blur>=_blur_limit(gray,full)
     motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
+    document=is_document(gray)
     if dark and not too_soft and not (motion and motion["sure"]):
         from shadows import grain_step
         grainy=explain and grain_step(rgb,dark)>=.15
@@ -397,17 +401,17 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     elif dose():
         method,strength,reason="ml_denoise",dose(),(
             "Có hạt rõ ở hầu hết các vùng sáng tối, thường gặp ở ảnh chụp thiếu sáng. Mức khử được chọn vừa đủ để hạt mất đi; nếu da hoặc vải mịn quá, hãy giảm độ mạnh.")
-    elif face:
-        method,strength,reason="portrait",.45,(
-            "Phát hiện vùng giống khuôn mặt. Chân dung chỉnh nhẹ tông và cạnh; không dựng lại mặt.")
-    elif min(h,w)<500:
+    elif document:  # pages and screenshots keep their own colours
+        method,strength,reason="phone",.40,(
+            "Ảnh giống trang chữ hoặc ảnh chụp màn hình và không thấy lỗi nổi trội. Chỉ chỉnh nhẹ, không tăng màu.")
+    elif not face and min(h,w)<500:
         method,strength,reason="detail",.42,(
             "Ảnh nhỏ nhưng không thấy dấu hiệu nhiễu hay khối mạnh. Thử tăng rõ các cạnh sẵn có ở nguyên kích thước.")
     else:
-        method,strength,reason="phone",.40,(
-            "Không thấy một lỗi nổi trội qua các vùng lấy mẫu. Thử chỉnh ảnh điện thoại nhẹ, hoặc giữ gốc nếu ảnh đã ổn.")
+        method,strength,reason="tone",TONE_STRENGTH,(
+            "Không thấy một lỗi nổi trội qua các vùng lấy mẫu. Chỉnh sáng, tương phản và màu theo ảnh; cảnh đêm gần như giữ nguyên.")
     return {"method":method,"label":LABELS[method],"strength":round(strength,2),"reason":reason,
-            "motion":motion,"document":is_document(gray),"width":w,"height":h,"signals":{"noise":round(noise,2),"grain":round(grain,2),"blockiness":round(block,2),
+            "motion":motion,"document":document,"width":w,"height":h,"signals":{"noise":round(noise,2),"grain":round(grain,2),"blockiness":round(block,2),
             "face_count":face,"softness":None if blur is None else round(blur,2),"contrast":round(contrast,2)}}
 
 

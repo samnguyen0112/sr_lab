@@ -9,7 +9,35 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 1. Tắt SR Lab cũ bằng Ctrl+C. Giải nén v4 vào **thư mục mới**.
 2. Cài Python 3.12 x64 và Python Launcher nếu chưa có. Trên Windows, chạy **`START-WINDOWS.bat`** rồi mở http://127.0.0.1:7860.
 3. Trên Linux/macOS (máy Mac cần chip Apple Silicon): `python3.12 -m venv .venv`, `.venv/bin/python -m pip install -r requirements-lock.txt`, `.venv/bin/python app.py`.
-4. Dùng gợi ý hoặc chọn một phương pháp. Xem Trước/Sau ở 100% trước khi tải PNG. Khi ảnh đã tốt, **0% là điểm đối chứng**: nhận lại pixel nguồn sau giải mã và xoay EXIF, không ép dùng bộ lọc.
+4. Dùng gợi ý hoặc chọn một phương pháp. Xem Trước/Sau ở 100% trước khi tải. **Lưu dạng** chọn PNG (nguyên chất lượng) hoặc JPG (nhẹ hơn). Khi ảnh đã tốt, **0% là điểm đối chứng**: nhận lại pixel nguồn sau giải mã và xoay EXIF, không ép dùng bộ lọc.
+
+## Dùng từ điện thoại
+
+Điện thoại Android hoặc iPhone mở tool bằng trình duyệt, còn máy tính vẫn làm phần xử lý. Hai máy nối với nhau qua [Tailscale](https://tailscale.com), một mạng riêng chỉ gồm thiết bị của bạn, nên dùng được cả khi ra khỏi nhà. **Máy tính phải bật, không ngủ và đang chạy tool.**
+
+Cài một lần:
+
+1. Cài [Tailscale](https://tailscale.com/download) trên máy tính và điện thoại, đăng nhập **cùng một tài khoản**.
+2. Trên máy tính, mở PowerShell mới và chạy `tailscale serve --bg 7860`. Lần đầu, lệnh có thể đưa một đường dẫn để bật HTTPS: mở ra và đồng ý. Tên máy tính sẽ nằm trong danh sách chứng chỉ công khai, nên nếu tên máy có thông tin riêng thì [đổi tên trong Tailscale](https://tailscale.com/docs/how-to/set-up-https-certificates) trước.
+3. Lệnh in ra địa chỉ dạng `https://ten-may.tail1234.ts.net`. Mở địa chỉ đó trên điện thoại và lưu vào màn hình chính.
+
+Những lần sau chỉ cần chạy tool trên máy tính và bật Tailscale trên điện thoại. Muốn ngắt hẳn: `tailscale serve --https=443 off`.
+
+- **Xem ảnh:** ảnh nằm trên, thiết lập là hàng nút ngay dưới ảnh, bấm lại nút đang mở để thu gọn và nhường chỗ cho ảnh.
+
+| Thao tác trên ảnh | Tác dụng |
+|---|---|
+| Kéo ngang ở bất kỳ đâu | Dời vạch so trước/sau, không cần trúng nút tròn |
+| Giữ ngón tay, hoặc giữ nút con mắt | Xem ảnh gốc; nhả ngón tay khỏi ảnh thì thấy trọn kết quả |
+| Chụm hai ngón, hoặc chạm hai lần | Phóng to; khi đang phóng, kéo để dời ảnh |
+| Chạm một lần | Xem toàn màn hình, chạm lần nữa để thoát |
+
+- **Khi Tự động gần như không đổi ảnh,** tool nói rõ và đưa sẵn nút thử **Ảnh tự nhiên** hoặc **Phóng ×2**. Mức "gần như không đổi" là dưới 10% điểm ảnh lệch từ 6/255 trở lên, hoặc dưới 20% khi Tự động chọn **Sáng & màu** (thường là cảnh đêm).
+- **Lưu ảnh:** **Lưu dạng** (mục **Khác**) mặc định là JPG. Trên iPhone, bấm **Lưu ảnh** rồi chọn **Lưu hình ảnh** để ảnh vào ứng dụng Ảnh. Trên Android, **Tải** lưu vào mục Tải về, nút bên cạnh mở bảng chia sẻ.
+- **Nhiều ảnh:** chọn nhiều ảnh, bấm **Xử lý cả … ảnh**, xong thì bấm **Lưu … ảnh** để đưa cả lượt về điện thoại. iPhone mở bảng chia sẻ, chọn **Lưu hình ảnh**; danh sách nặng hơn 200 MiB được chia thành nhiều lần bấm. Android tải lần lượt vào mục Tải về, trình duyệt có thể hỏi cho phép tải nhiều tệp. Máy tính cũng giữ một bản.
+- **Đừng khóa máy hay chuyển ứng dụng** tới khi xong, vì lượt chạy có thể bị ngắt; danh sách ảnh bị ngắt thì bấm **Xử lý nốt**. Khi chạy danh sách, tool giữ màn hình sáng nếu trình duyệt hỗ trợ. Video dài thì chạy trên máy tính.
+- **Ảnh HEIC và ảnh trên 16 MP** được đổi sang PNG khi mở nên tốn nhiều dữ liệu di động hơn ảnh JPG.
+- **Ai mở được:** chỉ thiết bị trong mạng Tailscale của bạn. Đừng dùng `tailscale funnel`, lệnh đó mở ra cả internet; tool từ chối các yêu cầu đi đường này.
 
 ## Chọn đúng chế độ
 
@@ -23,6 +51,7 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 | Ảnh người | **Chân dung**, ưu tiên chuyển tông nhẹ, giữ vân da. Không dựng lại hay thay hình học khuôn mặt. |
 | Ảnh hồ, cây cối, kiến trúc | **Phong cảnh**, cho tương phản cục bộ rõ hơn mà vẫn giới hạn quầng ở cạnh lớn. |
 | Mặt bị tối vì ngược sáng hoặc chụp đêm, cả ảnh thiếu sáng | **Nâng vùng tối, 45–70%**. Làm sáng chỗ tối, giữ vùng đang sáng và màu đen; ảnh có hạt thì được khử hạt trước, mức khử tự chọn theo hạt lộ ra sau khi nâng. Giảm xuống nếu áo tối bị xám hoặc ảnh nhạt đi. |
+| Ảnh sạch, đủ nét nhưng trông xỉn hoặc nhạt màu | **Sáng & màu, 40–70%**. Chỉnh sáng, tương phản và màu theo từng ảnh, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên. |
 | Ảnh điện thoại thiếu sáng, nhiều nhiễu nhẹ ở vùng tối | **Ảnh điện thoại** cân sáng và giảm hạt nhẹ; với nhiễu mạnh, dùng chế độ khử nhiễu riêng. |
 
 ## Phóng ảnh ×1,5 đến ×4 hoặc vừa 4K (Super Resolution)
@@ -50,9 +79,9 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 - Mức xem **400%** để soi từng điểm ảnh. Đổi mức xem vẫn giữ chỗ đang nhìn ở giữa khung.
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
 
-**Gợi ý tự động** xét dấu hiệu thiếu sáng, hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh có mặt tối, hoặc cả ảnh thiếu sáng, được chuyển sang Nâng vùng tối; cảnh đèn đêm trên nền trời đen thì giữ nguyên độ sáng. Ảnh có hạt rõ được chuyển sang Khử nhiễu AI; mức khử được thử trên vài ô của ảnh rồi chọn vừa đủ để hạt mất đi, tối đa 80%. Hạt rất nhẹ thì để nguyên, vì khử sẽ làm mất vân thật. Vết nén chỉ được xử lý khi ô vuông đủ rõ để nhìn thấy; hầu hết ảnh điện thoại và ảnh chat không tới mức đó. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
+**Gợi ý tự động** xét dấu hiệu thiếu sáng, hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh có mặt tối, hoặc cả ảnh thiếu sáng, được chuyển sang Nâng vùng tối; cảnh đèn đêm trên nền trời đen thì giữ nguyên độ sáng. Ảnh có hạt rõ được chuyển sang Khử nhiễu AI; mức khử được thử trên vài ô của ảnh rồi chọn vừa đủ để hạt mất đi, tối đa 80%. Hạt rất nhẹ thì để nguyên, vì khử sẽ làm mất vân thật. Vết nén chỉ được xử lý khi ô vuông đủ rõ để nhìn thấy; hầu hết ảnh điện thoại và ảnh chat không tới mức đó. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Ảnh không có lỗi rõ được chuyển sang Sáng & màu ở mức 70%, dù có mặt người hay không; trang chữ và ảnh chụp màn hình chỉ được chỉnh nhẹ, còn ảnh dưới 500 px không thấy mặt người thì dùng Tăng chi tiết 1×. Muốn nhẹ hơn thì kéo giảm độ mạnh. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
 
-**Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 1,5 giây mỗi megapixel, tức khoảng 18 giây cho ảnh 12 MP (chỉ dùng CPU: khoảng 5,5 giây mỗi megapixel); giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
+**Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh có kênh trong suốt (alpha) luôn xuất PNG để giữ kênh đó; màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 1,5 giây mỗi megapixel, tức khoảng 18 giây cho ảnh 12 MP (chỉ dùng CPU: khoảng 5,5 giây mỗi megapixel); giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
 
 ## Chỉnh theo vùng
 
@@ -91,7 +120,7 @@ Dùng khi chỉ cần một người, một vật hay một chi tiết ở xa: t
 3. Bấm **Xử lý cả … ảnh**. Mọi ảnh dùng chung một thiết lập; riêng **Tự động** vẫn chọn cách phù hợp cho từng ảnh.
 
 - **Nơi lưu:** thư mục `SR Lab` trong Tải xuống (Downloads) của Windows, mỗi lượt chạy một thư mục con đặt tên theo ngày giờ. Ảnh gốc giữ nguyên. Muốn lưu chỗ khác: `.venv\Scripts\python.exe app.py --output D:\Anh-da-xu-ly`.
-- **Dạng tệp:** PNG giữ nguyên chất lượng, JPG (chất lượng 95) nhẹ hơn nhiều. Ảnh có vùng trong suốt luôn lưu PNG. Tệp kết quả giữ ngày chụp của ảnh gốc, nhưng bỏ vị trí GPS và thông tin máy ảnh. Ảnh gốc không ghi ngày chụp (thường gặp ở ảnh tải từ ứng dụng chat) thì kết quả cũng không có.
+- **Dạng tệp:** chọn ở **Lưu dạng** trong Thiết lập, dùng chung cho ảnh lẻ và danh sách. PNG giữ nguyên chất lượng, JPG (chất lượng 95) nhẹ hơn nhiều; nếu định bấm **Chỉnh tiếp từ ảnh này** nhiều lần thì nên chọn PNG. Ảnh có vùng trong suốt luôn lưu PNG. Tệp kết quả giữ ngày chụp của ảnh gốc, nhưng bỏ vị trí GPS và thông tin máy ảnh. Ảnh gốc không ghi ngày chụp (thường gặp ở ảnh tải từ ứng dụng chat) thì kết quả cũng không có.
 - **Khi đang chạy**, bấm tên ảnh đã xong để so Trước/Sau. **Dừng** giữ lại các ảnh đã lưu; bấm **Xử lý nốt** để chạy tiếp vào cùng thư mục.
 - **Ảnh lỗi hoặc quá lớn để phóng** được ghi rõ lý do rồi bỏ qua, các ảnh khác vẫn chạy. Hết dung lượng ổ đĩa thì cả lượt dừng lại.
 - Đổi thiết lập thì cả danh sách trở lại trạng thái chờ, vì kết quả cũ không còn khớp. Tệp đã lưu không bị xóa.

@@ -50,7 +50,7 @@ function cropShow(img,original){
 }
 function cropView(){
  const editing=cropEditing();
- $("cropBar").hidden=$("cropLayer").hidden=!editing;if(!editing)return;
+ $("cropBar").hidden=$("cropLayer").hidden=!editing;$("stage").classList.toggle("cropping",editing);if(!editing)return;
  $("idle").hidden=true;$("cropLayer").inert=busy();
  const {w:W,h:H}=state.source,{x,y,w,h}=crop.box,l=100*x/W+"%",t=100*y/H+"%",r=100*(x+w)/W+"%",b=100*(y+h)/H+"%";
  Object.assign($("cropFrame").style,{left:l,top:t,width:100*w/W+"%",height:100*h/H+"%"});
@@ -79,6 +79,7 @@ $("cropLayer").onpointermove=e=>{
  cropSet(d.fresh?cropBetween(d.at,to):cropPull(d.from,d.edge,to[0]-d.at[0],to[1]-d.at[1]));
 };
 $("cropLayer").onlostpointercapture=()=>{crop.drag=null};
+function cropDrop(){const from=crop.drag?.from;crop.drag=null;if(from)cropSet(from)} // a second finger: that was a pinch
 $("cropLayer").onkeydown=e=>{
  const step={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],edge=e.target.dataset.edge;
  if(!step||edge==null||busy()||!cropEditing())return;

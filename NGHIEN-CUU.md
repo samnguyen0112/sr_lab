@@ -612,3 +612,28 @@ Khi không giảm sáng, 5/26 ảnh vẫn được chọn: ba ảnh có người
 Trên 17 ảnh thật, Tự động chọn chế độ này cho bốn ảnh (01, 02, 05, 06), đều có mặt tối, và để yên bốn cảnh đèn đêm.
 
 **Giới hạn.** Ảnh nhỏ, nhiều vân mịn mà hạt lại rất nhẹ có thể bị khử hơi quá tay (tới khoảng −1 dB). Vùng tối nhiều vân vẫn còn ít vệt hạt. Không phân biệt được ảnh thiếu sáng với ảnh cố ý chụp tối không có vùng sáng. Ngưỡng mặt tối chọn từ bảy ảnh có người, chưa thử với nhiều tông da. Bộ dò mặt có lúc nhận nhầm tượng hoặc tòa nhà, và bỏ sót mặt nghiêng. Vùng đã đen hẳn không có gì để cứu.
+
+## 12. Sáng & màu cho ảnh không có lỗi rõ
+
+**Vấn đề.** 22 trong 34 ảnh thật không có lỗi rõ. Tự động trước đây chuyển chúng sang Chân dung hoặc Ảnh điện thoại ở 40–45%; với hai ảnh người dùng gửi, chỉ 0–3% điểm ảnh đổi đủ để mắt nhận ra.
+
+**Cách làm** (`tone.py`), tính trong không gian màu Oklab để đổi sáng và độ đậm mà không lệch sắc:
+1. *Đường cong sáng theo từng ảnh.* Kéo điểm tối nhất và sáng nhất ra gần hết dải, hai đầu chia nhau phần được kéo, dốc thêm tối đa 26% (18% ở mức 70%), rồi nâng điểm giữa. Mức nâng bằng 0 tại màu đen và điểm sáng nhất.
+2. *Tương phản cục bộ* từ bộ lọc giữ cạnh, đổi thêm không quá 2% độ sáng.
+3. *Màu.* Màu nhạt được tăng nhiều hơn màu đậm, da ít nhất. Màu vượt khả năng của màn hình thì giảm đậm, không đổi sắc.
+
+**Chọn mức.** Người dùng xem bốn mức trên hai ảnh của mình và chọn mức 70%. Đây là lựa chọn bằng mắt: không có ảnh chuẩn nên không đo PSNR được.
+
+**Thử trên 22 ảnh.** Công thức đầu tiên kéo điểm giữa của mọi ảnh về cùng độ sáng, nên làm hỏng ảnh đêm. Bảng ghi độ sáng trung bình L* (0–100):
+
+| Ảnh | Gốc | Công thức đầu | Bản dùng |
+|---|---|---|---|
+| Đèn LED nhà thờ, trời đen (hai ảnh) | 9 và 11 | 28 và 30 | 11 và 14 |
+| Nghĩa trang ban đêm | 17 | 32 | 17 |
+| Phố đêm | 26 | 39 | 29 |
+| Chân dung ban đêm | 37 | 47 | 44 |
+| Bàn ăn (ảnh người dùng gửi) | 44 | 52 | 52 |
+
+Bản dùng ngừng nâng điểm giữa khi nó tối hơn 0,30 (thang 0–1 của Oklab), nâng đủ từ 0,50, và nâng ít dần khi ảnh đã sáng. Vùng gần đen không được tăng màu hay tương phản, để hạt và đốm màu không nổi lên. 12 ảnh còn lại vẫn đi đúng hướng cũ.
+
+**Giới hạn.** Ở vùng phẳng, hạt sẵn có rõ hơn khoảng 0–60% ở chỗ tối và 5–30% ở tông giữa; soi 100% tám ảnh thì chưa thấy thành vệt. Màu da được nhận theo sắc nên đồ vật cùng màu cũng được tăng ít hơn. Ảnh 12 megapixel mất thêm khoảng 5–6 giây.

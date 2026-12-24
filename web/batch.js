@@ -1,8 +1,12 @@
 "use strict";
 /* Photo list: run the current settings on every photo. The server saves each result to disk. */
-const batch={items:[],seq:0,shown:null,running:false,id:"",key:"",root:"",folder:null,left:0};
+const batch={items:[],seq:0,shown:null,running:false,id:"",key:"",root:"",folder:null,left:0,fetching:null};
 const isPhoto=f=>/^image\//.test(f.type)||/\.(png|jpe?g|jfif|webp|bmp|hei[cf])$/i.test(f.name);
 const sameFile=(a,b)=>a.name===b.name&&a.size===b.size&&a.lastModified===b.lastModified;
+// A phone gets the results from the computer, which keeps them too: iPhone through the share
+// sheet, Android as downloads, because its share sheet cannot save to the phone itself.
+const android=/Android/.test(navigator.userAgent),toPhone=remote&&touch&&(android||canShare);
+const SHARE_BYTES=200*1048576; // Safari holds all it shares in memory
 // A saved result counts only while the settings that made it are still selected.
 const batchKey=()=>JSON.stringify([state.chosen,settings(),$("format").value]);
 const batchState=(item,key)=>item.running?"run":item.saved?.key===key?"done":item.error?.key===key?"error":"wait";
@@ -37,7 +41,8 @@ function batchRow(item){
  row.append(open,drop);
  open.onclick=()=>viewPhoto(item);
  drop.onclick=()=>{batch.items=batch.items.filter(i=>i!==item);row.remove();if(batch.shown===item)batch.shown=null;update()};
- return Object.assign(item,{row,open,drop});
+ Object.assign(item,{row,open,drop});thumb(item);
+ return item;
 }
 async function viewPhoto(item){
  // Finished photos can be looked at while the rest of the list is running.
@@ -58,18 +63,66 @@ function batchUpdate(){
  for(const item of batch.items){
   const s=batchState(item,key);count[s]++;
   item.row.dataset.state=s;
-  item.label.textContent=s==="run"?"Đang xử lý…":s==="wait"?"Chờ":s==="error"?item.error.text:"Đã lưu"+(item.saved.before?" · "+item.saved.before+" rồi phóng":"")+(item.saved.detail?" · "+item.saved.detail:"")+(item.saved.level?" · khử nhiễu "+Math.round(100*item.saved.level)+"%":"")+(item.saved.shrunk?" · đã thu nhỏ về 16 MP":"");
-  item.label.title=s==="error"?item.error.text:"";
+  item.label.textContent=s==="run"?"Đang xử lý…":s==="wait"?"Chờ":s==="error"?item.error.text:(toPhone&&!item.saved.kept?"Đã xong":"Đã lưu")+(item.saved.before?" · "+item.saved.before+" rồi phóng":"")+(item.saved.detail?" · "+item.saved.detail:"")+(item.saved.level?" · khử nhiễu "+Math.round(100*item.saved.level)+"%":"")+(item.saved.shrunk?" · đã thu nhỏ về 16 MP":"");
+  item.label.title=s==="error"?item.error.text:"";item.open.setAttribute("aria-label",item.file.name+", "+item.label.textContent);
   item.open.setAttribute("aria-current",String(batch.shown===item));
   item.drop.disabled=busy();
  }
  const open=count.wait+count.run,held=videoRunning();
- $("batchMeta").textContent=(count.done?count.done+"/"+n+" ảnh đã lưu":n+" ảnh")+(count.error?" · "+count.error+" ảnh lỗi":"")+(batch.running&&batch.left>=3?" · còn khoảng "+(batch.left>=60?Math.round(batch.left/60)+" phút":Math.round(batch.left)+" giây"):"");
+ $("batchMeta").textContent=(count.done?count.done+"/"+n+" ảnh đã "+(toPhone?"xong":"lưu"):n+" ảnh")+(count.error?" · "+count.error+" ảnh lỗi":"")+(batch.running&&batch.left>=3?" · còn khoảng "+(batch.left>=60?Math.round(batch.left/60)+" phút":Math.round(batch.left)+" giây"):"");
  $("batchRun").textContent=batch.running?"Dừng":!open?"Xử lý lại "+n+" ảnh":open<n?"Xử lý nốt "+open+" ảnh":"Xử lý cả "+n+" ảnh";
  $("batchRun").disabled=!batch.running&&(busy()||held||state.multi);
- $("batchAdd").disabled=$("batchClose").disabled=$("format").disabled=busy();
- $("batchShow").hidden=!batch.folder;
- $("batchNote").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":state.multi?"Chọn Đơn lẻ trong Thiết lập để xử lý cả danh sách.":batch.folder?"Đã lưu vào "+batch.folder.path:"Mọi ảnh dùng chung Thiết lập đang chọn. Kết quả tự lưu vào "+(batch.root||"thư mục SR Lab trong Tải xuống")+", ảnh gốc giữ nguyên.";
+ $("batchAdd").disabled=$("batchClose").disabled=busy();
+ $("batchShow").hidden=!batch.folder||remote; // it opens on the computer
+ const waiting=toPhone&&!batch.running?unsaved():[],group=android?waiting:waiting.length?nextShare():[],ready=android?group.length:group.filter(i=>i.saved.blob).length;
+ $("batchKeep").hidden=!waiting.length;$("batchKeep").disabled=!!batch.fetching;
+ $("batchKeep").textContent=batch.fetching?"Đang tải về "+ready+"/"+group.length:ready<group.length?"Tải về lại":"Lưu "+(group.length<waiting.length?group.length+"/":"")+waiting.length+" ảnh";
+ // The second part, where the files are, is left out on a phone.
+ const note=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":state.multi?"Chọn Đơn lẻ trong Thiết lập để xử lý cả danh sách.":toPhone&&batch.folder&&(batch.running||count.done)?[(batch.running?"Giữ trang này mở tới khi xong.":batch.fetching?"Đang đưa ảnh từ máy tính về máy này. Giữ trang mở.":!waiting.length?"Đã đưa ảnh về máy này.":ready<group.length?"Chưa tải đủ ảnh từ máy tính.":android?"Bấm Lưu để tải ảnh vào mục Tải về.":"Bấm Lưu rồi chọn Lưu hình ảnh trong bảng hiện ra."+(group.length<waiting.length?" Ảnh nặng nên được chia thành nhiều lần.":"")),"Máy tính cũng giữ một bản trong "+batch.folder.path+"."]
+  :batch.folder&&!toPhone?"Đã lưu vào "+batch.folder.path+(remote?" trên máy tính. Bấm tên ảnh để xem rồi tải về máy này.":""):["Mọi ảnh dùng chung Thiết lập đang chọn.","Kết quả tự lưu vào "+(batch.root||"thư mục SR Lab trong Tải xuống")+(remote?" trên máy tính":"")+", ảnh gốc giữ nguyên."+(toPhone?" Xong cả lượt thì bấm Lưu để đưa về máy này.":"")];
+ const [short,far]=[note].flat(),rest=make("span",far?" "+far:"");rest.className="far";$("batchNote").replaceChildren(short,rest);
+}
+const unsaved=()=>{const key=batchKey();return batch.items.filter(i=>batchState(i,key)==="done"&&!i.saved.kept)};
+function nextShare(){
+ // The photos, in list order, that fit in one share.
+ const group=[];let room=SHARE_BYTES;
+ for(const item of unsaved()){room-=item.saved.size;if(group.length&&room<0)break;group.push(item)}
+ return group;
+}
+function fetchShare(){
+ // Sharing must follow a tap at once, so the photos are brought over beforehand.
+ batch.fetching??=(async()=>{
+  try{
+   for(let item;item=nextShare().find(i=>!i.saved.blob);update()){
+    const saved=item.saved,r=await fetch(saved.url);if(!r.ok)throw Error(r.status);
+    saved.blob=await r.blob();
+   }
+  }catch{} // the button then offers to try again
+ })().finally(()=>{batch.fetching=null;update()});
+ update();
+ return batch.fetching;
+}
+async function keepResults(){
+ if(android){
+  for(const [n,item] of unsaved().entries()){
+   if(n)await new Promise(r=>setTimeout(r,700)); // Chrome drops downloads that start together
+   const a=make("a");a.href=item.saved.url;a.download=item.saved.name;a.click();
+   item.saved.kept=true;update();
+  }
+  return;
+ }
+ const group=nextShare();
+ if(group.some(i=>!i.saved.blob)){
+  await fetchShare();
+  const missing=nextShare().find(i=>!i.saved.blob);
+  notify(missing?"Chưa tải được "+missing.saved.name+" từ máy tính. Kiểm tra kết nối rồi thử lại, hoặc bỏ ảnh này khỏi danh sách.":"");
+  return;
+ }
+ try{
+  await navigator.share({files:group.map(({saved:s})=>new File([s.blob],s.name,{type:s.blob.type}))});
+  for(const {saved} of group){saved.kept=true;saved.blob=null}
+  notify();fetchShare();
+ }catch(e){if(e.name!=="AbortError")notify("Không mở được bảng chia sẻ. Hãy thử lại, hoặc bấm tên từng ảnh rồi tải.")}
 }
 async function runBatch(){
  if(busy()||state.multi||videoRunning())return;
@@ -80,13 +133,17 @@ async function runBatch(){
  if(!batch.id||batch.key!==key)Object.assign(batch,{id:crypto.randomUUID(),key,folder:null});
  for(const item of todo)item.saved=item.error=null;
  const controller=new AbortController(),signal=controller.signal;controller.id=crypto.randomUUID();
+ if(phone.matches)openPanel(views.photo,"");
  state.job=controller;batch.running=true;batch.left=0;$("progress").hidden=false;
- let since;
+ let since,lock;
  try{
+  // Nobody touches the phone during a long list, and a locked phone ends the run.
+  if(touch)lock=await navigator.wakeLock?.request("screen").catch(()=>null);
   for(const [n,item] of todo.entries()){
    item.running=true;update();
    const box=$("batchList"),top=item.row.offsetTop-box.offsetTop;
-   if(top<box.scrollTop||top+item.row.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=top-box.clientHeight/2;
+   if(phone.matches)item.row.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});
+   else if(top<box.scrollTop||top+item.row.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=top-box.clientHeight/2;
    track("Ảnh "+(n+1)+"/"+todo.length+" · "+methods[method][0],false);
    try{
     if(item.file.size>=64*1024*1024)throw Error("Tệp quá lớn, tối đa 64 MiB");
@@ -102,16 +159,21 @@ async function runBatch(){
    // The first photo also prepares the model, so it is left out of the estimate.
    if(n)batch.left=(performance.now()-since)/n*(todo.length-n-1)/1000;else since=performance.now();
    showSaved(item);
+   if(toPhone&&!android&&item.saved)fetchShare();
   }
  }catch(e){notify(signal.aborted?"Đã dừng. Các ảnh xong trước đó vẫn được lưu.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
- finally{track();state.job=null;batch.running=false;$("progress").hidden=true;update();vUpdate()}
+ finally{track();state.job=null;batch.running=false;$("progress").hidden=true;update();vUpdate();
+  if(toPhone&&!android){await batch.fetching;await fetchShare()}
+  lock?.release();
+ }
 }
 $("batchRun").onclick=()=>batch.running?$("cancel").click():runBatch();
+$("batchKeep").onclick=keepResults;
 $("batchAdd").onclick=()=>$("file").click();
 $("batchClose").onclick=()=>{Object.assign(batch,{items:[],shown:null,id:"",folder:null});$("batchList").replaceChildren();update()};
 $("batchShow").onclick=async()=>{
  const r=await fetch("/api/batch/"+batch.folder.id+"/show",{method:"POST"}).catch(()=>null);
  if(!r?.ok)notify("Không mở được thư mục "+batch.folder.path+". Có thể nó đã bị xóa hoặc đổi tên.");
 };
-$("format").onchange=()=>{if(batch.shown)releaseResults();update()};
+$("format").onchange=parameterChange;
 addEventListener("beforeunload",e=>{if(batch.running)e.preventDefault()});

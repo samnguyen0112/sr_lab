@@ -1,0 +1,127 @@
+"""Use from a phone: requests that arrive through `tailscale serve`, and single photos saved as JPG."""
+from io import BytesIO
+import unittest
+
+import numpy as np
+from PIL import ExifTags, Image
+
+from app import app, visible_change
+
+PAGE = 'https://laptop.tail1234.ts.net'
+TAKEN = '2026:12:20 18:30:05'
+
+
+def picture(mode='RGB', alpha=128):
+    image = Image.fromarray(np.random.default_rng(7).integers(0, 256, (40, 60, 3), np.uint8))
+    if mode == 'RGBA':
+        image.putalpha(alpha)
+    exif = Image.Exif()
+    exif[ExifTags.Base.DateTime] = TAKEN
+    f = BytesIO()
+    image.save(f, 'PNG', exif=exif)
+    return f.getvalue()
+
+
+class AccessTests(unittest.TestCase):
+    def setUp(self):
+        self.client = app.test_client()
+
+    def cancel(self, page, origin, **headers):
+        return self.client.post('/api/cancel', base_url=page, headers={'Origin': origin, **headers}).status_code
+
+    def test_own_page_works_on_the_computer_and_through_tailscale(self):
+        for page in ('http://127.0.0.1:7860', 'http://localhost:7860', PAGE, PAGE+':8443'):
+            with self.subTest(page):
+                with self.client.get('/', base_url=page) as reply:
+                    self.assertEqual(reply.status_code, 200)
+                self.assertEqual(self.cancel(page, page), 204)
+
+    def test_other_pages_cannot_send_requests(self):
+        for origin in ('https://evil.example', 'https://other.tail1234.ts.net', 'https://laptop.tail9.ts.net',
+                       PAGE+':8443', PAGE.replace('https', 'http'), 'http://127.0.0.1:7860', 'null'):
+            with self.subTest(origin):
+                self.assertEqual(self.cancel(PAGE, origin), 403)
+        self.assertEqual(self.cancel('http://127.0.0.1:7860', PAGE), 403)
+
+    def test_other_addresses_are_refused(self):
+        for host in ('evil.example', 'evilts.net', 'laptop.ts.net.evil.example', '192.168.1.20:7860'):
+            with self.subTest(host):
+                self.assertEqual(self.client.get('/', base_url='http://'+host).status_code, 400)
+
+    def test_public_funnel_is_refused(self):
+        funnel = {'Tailscale-Funnel-Request': '?1'}
+        self.assertEqual(self.client.get('/', base_url=PAGE, headers=funnel).status_code, 403)
+        self.assertEqual(self.cancel(PAGE, PAGE, **funnel), 403)
+
+
+class JpegTests(unittest.TestCase):
+    def send(self, data, route='/api/restore', **fields):
+        fields = {'method': 'detail', 'strength': '.5'} | fields
+        return app.test_client().post(route, data={'image': (BytesIO(data), 'IMG_1.png'), **fields})
+
+    def test_single_photo_as_jpg_keeps_size_and_date(self):
+        for route, fields, size in (('/api/restore', {}, (60, 40)),
+                                    ('/api/upscale', {'method': 'sr_bicubic', 'scale': '2'}, (120, 80))):
+            with self.subTest(route):
+                reply = self.send(picture(), route, format='jpg', **fields)
+                self.assertEqual((reply.status_code, reply.mimetype), (200, 'image/jpeg'))
+                self.assertIn('.jpg', reply.headers['Content-Disposition'])
+                with Image.open(BytesIO(reply.data)) as image:
+                    self.assertEqual((image.format, image.size), ('JPEG', size))
+                    self.assertEqual(image.getexif()[ExifTags.Base.DateTime], TAKEN)
+
+    def test_png_stays_the_default_and_the_choice_for_transparency(self):
+        for data, fields in ((picture(), {}), (picture(), {'format': 'png'}), (picture('RGBA'), {'format': 'jpg'})):
+            with self.subTest(fields):
+                reply = self.send(data, **fields)
+                self.assertEqual((reply.status_code, reply.mimetype), (200, 'image/png'))
+                with Image.open(BytesIO(reply.data)) as image:
+                    self.assertEqual(image.format, 'PNG')
+
+
+class PageTests(unittest.TestCase):
+    def test_phone_layout_is_served_and_loaded_before_the_scripts_that_use_it(self):
+        client = app.test_client()
+        with client.get('/phone.js') as reply:
+            self.assertEqual((reply.status_code, reply.mimetype), (200, 'text/javascript'))
+        with client.get('/') as reply:
+            page = reply.get_data(as_text=True)
+        self.assertLess(page.index('src="/phone.js"'), page.index('src="/video.js"'))
+
+
+class ChangeTests(unittest.TestCase):
+    """The page says so when a result can hardly be told from the photo."""
+    def send(self, **fields):
+        data = {'image': (BytesIO(picture()), 'a.png'), 'method': 'photo', **fields}
+        reply = app.test_client().post('/api/restore', data=data)
+        self.assertEqual(reply.status_code, 200)
+        return reply
+
+    def test_only_changes_large_enough_to_notice_count(self):
+        before = np.full((40, 60, 3), 100, np.uint8)
+        for step, share in ((0, 0), (5, 0), (6, 1), (-6, 1)):
+            with self.subTest(step):
+                after = before.copy()
+                after[..., 1] = 100+step
+                self.assertEqual(visible_change(before, after), share)
+        half = before.copy()
+        half[:, 30:] = 130
+        self.assertAlmostEqual(visible_change(before, half), .5)
+
+    def test_reply_measures_the_result_against_the_photo(self):
+        self.assertEqual(float(self.send(strength='0').headers['X-Changed']), 0)
+        reply = self.send(strength='1')
+        with Image.open(BytesIO(picture())) as a, Image.open(BytesIO(reply.data)) as b:
+            share = visible_change(np.array(a.convert('RGB')), np.array(b.convert('RGB')))
+        self.assertAlmostEqual(float(reply.headers['X-Changed']), share, places=4)
+        self.assertGreater(share, .1)
+
+    def test_a_marked_area_is_not_judged(self):
+        mask = BytesIO()
+        Image.new('L', (60, 40), 255).save(mask, 'PNG')
+        mask.seek(0)
+        self.assertNotIn('X-Changed', self.send(area=(mask, 'area.png')).headers)
+
+
+if __name__ == '__main__':
+    unittest.main()

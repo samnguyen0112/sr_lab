@@ -49,20 +49,10 @@ const frames=()=>showing()?v.outputs.frames:Math.max(1,Math.round(vSpan()*v.clip
 const offset=()=>showing()?0:vStart();
 const mediaTime=n=>offset()+(n+.5)/fps();   // middle of a frame, so rounding never shows its neighbour
 const shown=()=>showing()?[vBack,vFront]:[vBack];
-function vSplit(){
- const pct=+$("vSplit").value/10;
- $("vSplit").setAttribute("aria-valuetext","Bên trái "+Math.round(pct)+"%");
- if($("vSplitbox").hidden)return;
- const el=$("vScroll"),rect=el.getBoundingClientRect(),pic=$("vBoard").getBoundingClientRect();
- const l=Math.max(0,pic.left-rect.left),t=Math.max(0,pic.top-rect.top);
- const w=Math.max(0,Math.min(el.clientWidth,pic.right-rect.left)-l),h=Math.max(0,Math.min(el.clientHeight,pic.bottom-rect.top)-t);
- Object.assign($("vSplitbox").style,{left:l+"px",top:t+"px",width:w+"px",height:h+"px"});
- $("vSplitbox").style.setProperty("--at",pct+"%");
- $("vBoard").style.setProperty("--at",Math.max(0,rect.left+l-pic.left+w*pct/100)+"px");
-}
+const vSplit=()=>placeSplit($("vScroll"),$("vBoard"),$("vSplitbox"),$("vSplit"));
 $("vSplit").oninput=vSplit;
 $("vScroll").addEventListener("scroll",vSplit,{passive:true});
-$("vLine").onpointerdown=e=>{if(e.button===0)$("vLine").setPointerCapture(e.pointerId)};
+$("vLine").onpointerdown=e=>{if(e.button===0&&!(touch&&byTouch(e)))$("vLine").setPointerCapture(e.pointerId)};
 $("vLine").onpointermove=e=>{
  if(!$("vLine").hasPointerCapture(e.pointerId))return;
  const box=$("vSplitbox").getBoundingClientRect();
@@ -71,7 +61,7 @@ $("vLine").onpointermove=e=>{
 let vDrag;
 $("vScroll").onpointerdown=e=>{
  const el=$("vScroll");
- if(e.pointerType==="touch"||e.button!==0||!el.classList.contains("pannable"))return;
+ if(byTouch(e)||e.button!==0||!el.classList.contains("pannable"))return;
  vDrag=[e.clientX+el.scrollLeft,e.clientY+el.scrollTop];el.setPointerCapture(e.pointerId);el.classList.add("panning");
 };
 $("vScroll").onpointermove=e=>{
@@ -79,18 +69,15 @@ $("vScroll").onpointermove=e=>{
  el.scrollLeft=vDrag[0]-e.clientX;el.scrollTop=vDrag[1]-e.clientY;
 };
 $("vScroll").onlostpointercapture=()=>{vDrag=null;$("vScroll").classList.remove("panning")};
+const vBoardSize=()=>showing()?[v.outputs.width,v.outputs.height]:[v.clip.width,v.clip.height];
 function vFit(){
- if(!v.clip)return;
- const el=$("vScroll"),pad=parseFloat(getComputedStyle(el).paddingLeft);if(!el.clientWidth)return;
- const [w,h]=showing()?[v.outputs.width,v.outputs.height]:[v.clip.width,v.clip.height];
- const z=v.zoom||Math.min((el.clientWidth-2*pad-1)/w,(el.clientHeight-2*pad-1)/h);
- $("vBoard").style.width=Math.max(1,Math.round(w*z))+"px";$("vBoard").style.height=Math.max(1,Math.round(h*z))+"px";
- el.classList.toggle("pannable",el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight);vSplit();
+ if(!v.clip||!$("vScroll").clientWidth)return;
+ const size=vBoardSize();sizeBoard($("vScroll"),$("vBoard"),...size,v.zoom||fitScale($("vScroll"),...size));vSplit();
 }
 new ResizeObserver(vFit).observe($("vStage"));
-function vZoom(z){
- v.zoom=z;all("[data-vzoom]").forEach(b=>pressed(b,+b.dataset.vzoom===z));vFit();
- const el=$("vScroll");el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=(el.scrollHeight-el.clientHeight)/2;vSplit();
+function vZoom(z,at){
+ v.zoom=z;all("[data-vzoom]").forEach(b=>pressed(b,+b.dataset.vzoom===z));
+ keepSpot($("vScroll"),$("vBoard"),vFit,at);vSplit();viewUpdate(views.video);
 }
 all("[data-vzoom]").forEach(b=>b.onclick=()=>vZoom(+b.dataset.vzoom));
 
@@ -185,7 +172,7 @@ async function vPair(a,b){
  const name=vName,o=v.outputs;
  for(const [node,id,other,side] of [[$("vLeftBadge"),a,b,"Trái"],[$("vRightBadge"),b,a,"Phải"]]){
   node.dataset.kind=id==="original"?"before":other==="original"?"after":"method";
-  node.textContent=id==="original"?"Trước · Video gốc":(other==="original"?"Sau":side)+" · "+name(id);
+  node.replaceChildren(id==="original"?"Trước":other==="original"?"Sau":phone.matches?name(id):side,make("i"," · "+name(id)));
  }
  $("vFront").hidden=$("vSplitbox").hidden=$("vBadges").hidden=$("vComparebar").hidden=$("vResults").hidden=false;$("vIdle").hidden=true;
  vFit();
@@ -238,7 +225,8 @@ function vUpdate(){
  const image=!!state.job,zero=usesAI()&&+$("vStrength").value===0;
  $("vAlert").hidden=!(vTooBig()||image||zero);
  $("vAlert").textContent=vTooBig()?(same?"Video quá lớn. Kết quả tối đa là 4K (3840 × 2160 px).":"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px."):image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
- $("vRunLabel").textContent=same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale+" bằng "+vMethods[v.chosen[0]][0];
+ const how=make("span",same||v.multi?"":" bằng "+vMethods[v.chosen[0]][0]);how.className="far";
+ $("vRunLabel").replaceChildren(same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale,how);
  $("vRun").disabled=busy||!c||vTooBig()||image||!same&&v.multi&&n<2;
  $("vBench").disabled=busy||!c||image;
  $("vBenchInfo").textContent=same?"Lấy tối đa 48 khung"+(v.sample?" bản sạch của clip mẫu":" từ điểm bắt đầu")+" làm chuẩn, giả lập đèn nhấp nháy rồi khử. Nên chọn video có ánh sáng ổn định.":steady()?"Phép đo này chỉ đo phần phóng. Muốn đo khử nhấp nháy, chọn Giữ 1×.":v.sample?"Dùng bản sạch của clip mẫu làm chuẩn.":"Lấy tối đa 24 khung từ điểm bắt đầu làm chuẩn, làm xấu rồi phóng lại. Nên chọn video nét.";
@@ -247,6 +235,7 @@ function vUpdate(){
  $("vMute").setAttribute("aria-label",v.sound?"Tắt tiếng":"Bật tiếng");$("vMute").title=v.sound?"Tắt tiếng":"Bật tiếng";
  $("vSample").hidden=v.sample==="plain";$("vSampleLight").hidden=v.sample==="light";
  $("vTabNote").textContent=v.job?(v.percent==null?" · …":" · "+v.percent+"%"):"";
+ viewUpdate(views.video);
 }
 for(const [id,[name,family,text]] of Object.entries(vMethods)){
  const b=make("button");b.className="method";b.dataset.method=id;b.title=text;
@@ -379,7 +368,8 @@ $("vRun").onclick=()=>{
   $("vRunMeta").textContent="Xử lý "+r.frames+" khung trong "+(r.seconds>=90?comma(r.seconds/60)+" phút":comma(r.seconds)+" giây")+" bằng "+(r.device==="CPU"?"CPU":"GPU "+r.device)+"."+
    (r.flicker==null?"":r.flicker<.01?" Video gần như không nhấp nháy (độ sáng lệch trung bình "+comma(100*r.flicker)+"%), nên hầu như không có gì thay đổi.":" Đã san phần độ sáng nhấp nháy, trung bình "+comma(100*r.flicker)+"% mỗi khung.");
   await vPair("original",ordered[0]);
-  if(tab==="video"&&matchMedia("(max-width:915px)").matches)$("vStage").scrollIntoView({block:"start",behavior:"smooth"});
+  if(phone.matches)openPanel(views.video,"");
+  else if(tab==="video"&&matchMedia("(max-width:915px)").matches)$("vStage").scrollIntoView({block:"start",behavior:"smooth"});
  });
 };
 $("vBench").onclick=()=>{if(!$("vBench").disabled)vWork("benchmark",{},"Đang đo",showVideoReport)};

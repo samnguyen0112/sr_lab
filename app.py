@@ -1,4 +1,7 @@
-"""SR Lab v4: photo restoration at 1×, photo and video super resolution at ×2/×4. Localhost only."""
+"""SR Lab v4: photo restoration at 1×, photo and video super resolution at ×2/×4.
+
+Listens on this computer only. A phone gets in through `tailscale serve`, see README.
+"""
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
@@ -31,7 +34,7 @@ ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, template_folder=str(ROOT / 'web'))
 MAX_UPLOAD = 64*1024*1024
 app.config.update(MAX_CONTENT_LENGTH=MAX_UPLOAD, MAX_FORM_PARTS=20,
-                  TRUSTED_HOSTS=['localhost','127.0.0.1'])
+                  TRUSTED_HOSTS=['localhost','127.0.0.1','.ts.net'])  # .ts.net: Tailscale
 register_heif_opener()
 FORMATS = {'PNG','JPEG','WEBP','BMP','HEIF','MPO'}
 # Phones store extra frames (depth, gain map, burst) behind the main photo.
@@ -56,11 +59,13 @@ def headers(response):
 
 @app.before_request
 def local_post():
+    if 'Tailscale-Funnel-Request' in request.headers:  # `tailscale funnel` opens it to everyone
+        return jsonify(error='SR Lab chỉ dành cho thiết bị của bạn. Hãy dùng tailscale serve, không dùng tailscale funnel.'), 403
     if request.path == '/api/video/open':
         request.max_content_length = MAX_VIDEO_UPLOAD
     origin = request.headers.get('Origin')
     if request.method == 'POST' and origin and origin != request.host_url.rstrip('/'):
-        return jsonify(error='Yêu cầu phải đến từ trang chạy trên máy này.'), 403
+        return jsonify(error='Yêu cầu phải đến từ trang SR Lab.'), 403
 
 
 @app.get('/')
@@ -68,7 +73,7 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/<any(video,batch,area,crop):name>.js')
+@app.get('/<any(phone,video,batch,area,crop):name>.js')
 def script(name):
     return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
 
@@ -172,10 +177,11 @@ def encode(rgb,alpha,meta,jpeg=False):
     return handle,'png'
 
 
-def png_response(rgb,alpha,meta,name,elapsed):
-    handle,_ = encode(rgb,alpha,meta)
+def image_response(rgb,alpha,meta,name,elapsed,jpeg=False):
+    handle,extension = encode(rgb,alpha,meta,jpeg)
     handle.seek(0)
-    response = send_file(handle,mimetype='image/png',download_name=name)
+    response = send_file(handle,mimetype='image/jpeg' if extension == 'jpg' else 'image/png',
+                         download_name=f'{name}.{extension}')
     response.headers['X-Elapsed-Ms'] = f'{elapsed:.2f}'
     return response
 
@@ -186,15 +192,25 @@ def batch_id():
 
 def result_response(rgb,alpha,meta,name,elapsed):
     """The photo itself or, for a photo list, where it was saved."""
+    jpeg = request.form.get('format') == 'jpg'
     if not batch_id():
-        return png_response(rgb,alpha,meta,f'sr-lab-{name}.png',elapsed)
-    handle,extension = encode(rgb,alpha,meta,request.form.get('format')=='jpg')
+        return image_response(rgb,alpha,meta,f'sr-lab-{name}',elapsed,jpeg)
+    handle,extension = encode(rgb,alpha,meta,jpeg)
     step()  # Stop may have been pressed during the encoding.
     saved = save(batch_id(),request.form.get('item','')[:64],request.files['image'].filename or '',
                  f'-{name}.{extension}',handle.getvalue())
     response = jsonify(**saved,width=rgb.shape[1],height=rgb.shape[0],shrunk=g.shrunk)
     response.headers['X-Elapsed-Ms'] = f'{elapsed:.2f}'
     return response
+
+
+def visible_change(before,after):
+    """Share of the photo (0-1) that changed enough to be noticed when the two are compared.
+
+    6 of 255 grey levels is about 2.3 L* in the midtones, a common just noticeable difference.
+    """
+    a,b = before[::2,::2],after[::2,::2]
+    return float(np.mean(cv.absdiff(np.ascontiguousarray(a),np.ascontiguousarray(b)).max(axis=2) >= 6))
 
 
 def sr_scale():
@@ -263,7 +279,7 @@ def open_endpoint():
     # No WORK lock: opening a photo should not wait for a video to finish.
     t = perf_counter()
     rgb,alpha,meta = read_image(shrink=True)
-    return png_response(rgb,alpha,meta,'photo.png',(perf_counter()-t)*1000)
+    return image_response(rgb,alpha,meta,'photo',(perf_counter()-t)*1000)
 
 
 @app.get('/api/progress/<job_id>')
@@ -368,6 +384,8 @@ def restore_endpoint():
         elapsed = (perf_counter()-t)*1000
         response = result_response(result,alpha,meta,f'{method}-1x',elapsed)
     response.headers['X-Applied-Method'] = actual
+    if area is None:
+        response.headers['X-Changed'] = f'{visible_change(rgb,result):.4f}'
     if actual in ('deblur','restore') and params['motion']:
         response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"
     if picked is not None:
@@ -461,4 +479,6 @@ if __name__ == '__main__':
     if args.output:
         set_output_root(args.output)
     print(f'SR Lab v4: http://127.0.0.1:{args.port}',flush=True)
-    serve(app,host='127.0.0.1',port=args.port,threads=8,max_request_body_size=MAX_VIDEO_UPLOAD)
+    # Tailscale passes requests on from this computer; it tells the page's https:// address apart.
+    serve(app,host='127.0.0.1',port=args.port,threads=8,max_request_body_size=MAX_VIDEO_UPLOAD,
+          trusted_proxy='127.0.0.1',trusted_proxy_headers='x-forwarded-proto')
