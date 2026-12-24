@@ -604,7 +604,7 @@ const methods={
  portrait:["Chân dung","Giữ kết cấu da","Giảm nhiễu nhẹ và làm rõ nét vừa phải, không tái tạo khuôn mặt. Kiểm tra chi tiết da ở 100%."],
  landscape:["Phong cảnh","Kết cấu & đường nét","Làm rõ đường viền và kết cấu. Hạ độ mạnh nếu thấy viền sáng hoặc bầu trời bị lộ nhiễu."],
  phone:["Ảnh điện thoại","Nhiễu & nén","Giảm nhiễu và vết nén nhẹ. Hữu ích khi ảnh đã qua xử lý hoặc lưu qua ứng dụng chat."],
- shadows:["Nâng vùng tối","Mặt & vùng tối","Làm sáng mặt và chỗ tối, giữ nguyên vùng đang sáng. Nếu ảnh có hạt thì khử nhẹ trước. Giảm độ mạnh nếu ảnh nhạt đi."],
+ shadows:["Nâng vùng tối","Mặt & vùng tối","Làm sáng mặt và chỗ tối, giữ nguyên vùng đang sáng. Nếu ảnh có hạt thì khử hạt trước, vừa đủ để hạt không lộ ra. Giảm độ mạnh nếu ảnh nhạt đi."],
  denoise:["Khử nhiễu","Non-local Means","Làm dịu hạt và đốm màu bằng các vùng ảnh tương tự. Giảm độ mạnh nếu mất kết cấu nhỏ."],
  ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu."],
  deblock:["Giảm lỗi JPEG","Vết ô vuông","Xử lý ranh giới khối nén. Khi không phát hiện lưới JPEG rõ ràng, kết quả có thể không đổi."],
@@ -633,7 +633,7 @@ const isDemo=()=>!!sample&&[sample,cleanSample].includes(state.source?.file);
 const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur")||upscaling()&&$("first").value==="deblur";
 // Step before enlarging: starting strength and what it is for.
 const firstSteps={
- auto:[0,"Chỉ thêm bước khi thấy rõ ảnh bị rung thẳng hoặc nhiều hạt. Mờ mềm, vết nén và hạt nhẹ thì AI tự xử lý khi phóng."],
+ auto:[0,"Chỉ thêm bước khi thấy rõ ảnh bị rung thẳng hoặc có hạt. Mờ mềm, vết nén và hạt rất mịn thì AI tự xử lý khi phóng."],
  "":[0,"Phóng thẳng từ ảnh gốc."],
  deblur:[75,"Dùng cho ảnh rung tay. Khử vệt rung ở ảnh gốc rồi mới phóng."],
  ml_denoise:[50,"Dùng cho ảnh nhiều hạt, nhất là khi Độ mạnh từ 70% trở xuống. Ảnh ít hạt thì bước này làm mất chi tiết."],

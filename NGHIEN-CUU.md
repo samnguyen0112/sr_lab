@@ -152,8 +152,9 @@ Bản đầu chưa có điều kiện 1. Nó tốt trên 15 ảnh dùng để ch
 Phục hồi AI 1× là chính mạng dùng để phóng, nên chạy trước chỉ làm phẳng ảnh thêm một lần. Vì vậy nó không có trong danh sách.
 
 **Quy tắc Tự động** (`recommendations.before_upscaling`), không khớp thì phóng thẳng:
-1. Nhiễu ước lượng từ 9 mức xám (nhiễu thật khoảng σ = 13): khử nhiễu bằng FFDNet với σ = nhiễu × (1,4 − 0,8 × Độ mạnh). AI càng chiếm nhiều thì bước này càng nhẹ, vì mạng phóng cũng khử nhiễu. Trang chữ sạch dễ bị ước lượng nhầm là nhiễu, nên ảnh có từ 10% điểm ảnh giống hệt điểm bên cạnh được bỏ qua.
+1. Nhiễu ước lượng từ 9 mức xám (nhiễu thật khoảng σ = 13): khử nhiễu bằng FFDNet với σ = nhiễu × (1,4 − 0,8 × Độ mạnh). AI càng chiếm nhiều thì bước này càng nhẹ, vì mạng phóng cũng khử nhiễu. Nếu mức ở phần "Hạt vừa phải" cao hơn thì dùng mức đó. Trang chữ sạch dễ bị ước lượng nhầm là nhiễu, nên ảnh có từ 10% điểm ảnh giống hệt điểm bên cạnh được bỏ qua.
 2. Nhiễu dưới 3,8 và chắc chắn có rung thẳng (mục 7): khử rung ở mức 75%.
+3. Có hạt nhìn thấy được nhưng chưa tới mức ở điểm 1: khử vừa đủ để hạt mất đi, xem "Hạt vừa phải" bên dưới.
 
 **Kiểm tra** trên 13 ảnh cho mỗi loại lỗi, lấy từ scikit-image và ảnh nền Windows. Chúng không nằm trong bảng trên, nhưng một phần đã được dùng khi chọn điều kiện nhận rung. Ảnh rung có thêm nhiễu σ = 2 và JPEG Q85. Chỉ tính các ảnh được chọn bước trước:
 
@@ -169,6 +170,36 @@ Phục hồi AI 1× là chính mạng dùng để phóng, nên chạy trước c
 **Đọc kết quả.** Khi bước trước được chọn, ảnh gần như luôn tốt lên. Ảnh rung bị bỏ sót nhiều (×2 chỉ xử lý 7/26), vì tool chỉ làm khi chắc chắn và ảnh thử khá nhỏ. Ở một lượt đo trước đó, một ảnh kém đi 6 dB vì vệt rung bị đoán thành 30 px; điều kiện về độ dài ở mục 7 được thêm sau lượt đó. Mức tăng trung bình ở phần nhiễu lớn hơn ảnh đời thường, do nhiều ảnh nền Windows là mảng màu mịn; trên ảnh nhiều chi tiết chỉ khoảng 0,3–0,6 dB. Ảnh chụp kín cỏ hoặc sỏi vẫn có thể bị coi là nhiều hạt.
 
 **Giới hạn.** Mọi lỗi đều là mô phỏng. Phép đo PSNR/SSIM trong app không gồm bước này.
+
+**Hạt vừa phải.** Ảnh thật số 3 (chân dung 365 × 547 có hạt thô) chỉ đo được nhiễu 1,5 nên bị phóng thẳng, và hạt còn nguyên trên da. Mạng phóng khử tốt hạt mịn từng điểm ảnh, nhưng để lại phần lớn hạt vón cục.
+
+*Đo hạt bằng chính mạng phóng* (`superres.grain`): phần mạng bỏ đi ở chỗ phẳng nhất của từng mức sáng là hạt; chỗ mạng giữ lại vân là chi tiết. Phép đo cũng cho biết hạt mịn (khoảng 1) hay vón cục (khoảng 0,5). Ảnh lớn chỉ đo bốn ô 320 px. Phép đo hạt cũ được chạy trước để loại nhanh ảnh không có hạt.
+
+*Quy tắc* (`superres.grain_strength`, dùng chung cho 1× và trước khi phóng): hạt từ 2,1 mức xám trở lên thì khử bằng FFDNet. Ba ảnh thật có hạt rõ đo được 2,8–3,2; 31 ảnh còn lại từ 2,0 trở xuống.
+
+*Chọn mức khử bằng cách thử.* Hạt cùng cường độ nhưng vón cục to hơn thì cần khử mạnh hơn, nên một công thức theo mức hạt không đủ. Tool khử thử các ô đã đo ở 10%, 20%, 30%… và xem độ nhám ở chỗ có hạt giảm bao nhiêu sau mỗi bước. Khi còn hạt, mỗi bước giảm nhiều; hết hạt thì đường này phẳng ra, và khử thêm chỉ làm mòn da, vải. Mức được chọn là chỗ bước giảm còn dưới 40% của bước dốc nhất.
+- Mức trần là hạt × (0,12 + 0,30 × (0,9 − độ mịn)), không quá 80%.
+- Nếu tới trần mà đường vẫn dốc và còn từ 30% độ nhám, đó là vân thật như lông, vải. Khi đó mức khử không quá 40%, hoặc hạt/12 nếu hạt rất nặng.
+
+*Kiểm tra* trên 17 ảnh không dùng để khớp cách chọn mức: 11 ảnh gốc điện thoại và 6 ảnh qua Zalo, thu nhỏ rồi thêm hạt và lưu JPEG Q90. Mỗi ô ghi thay đổi PSNR trung bình của cả 17 ảnh và ca thấp nhất, so với không khử. "Cũ" là quy tắc trước đó: 20–35% ở 1×, tối đa 50% trước khi phóng.
+
+| Hạt thêm vào | 1× cũ | 1× mới | ×2 cũ | ×2 mới |
+|---|---|---|---|---|
+| Không thêm | −0,25 (−2,54) | **−0,04** (−0,68) | 0 | 0 |
+| Mịn, σ ≈ 7 | +2,87 (0) | **+3,16** (0) | +0,29 (−0,06) | **+0,58** (−0,25) |
+| Vón cục, σ ≈ 6 | **+1,58** (0) | +1,38 (0) | +0,20 (−0,03) | **+0,31** (−0,17) |
+| Hạt màu, σ ≈ 9 | +2,03 (+0,69) | **+4,05** (+0,91) | +0,94 (0) | **+1,61** (0) |
+| Hạt màu, σ ≈ 14 | +1,62 (+1,30) | **+4,69** (+1,63) | +0,37 (+0,04) | **+1,71** (+0,35) |
+
+Ngưỡng 2,1 và cách xử lý vân thật được chỉnh sau khi đã xem một phần các ảnh này, nên bảng không hoàn toàn độc lập. Hạt vón cục vẫn bị bỏ sót ở khoảng một phần ba số ảnh.
+
+*Vết nén nặng* (JPEG Q50 trở xuống) đôi khi bị nhận là hạt. Với giới hạn 40% ở trên, phóng ×2 các ảnh đó thay đổi từ −0,08 đến +0,30 dB; trước khi có giới hạn, ca xấu nhất là −0,62 dB.
+
+*Bài học từ ảnh đèn LED.* Bản đầu tiên coi thảm đèn LED trong ảnh nhỏ, nén mạnh là hạt. PSNR chỉ giảm 0,3–0,75 dB nhưng nhìn bằng mắt thì đèn biến mất. Vì vậy có thêm hai điều kiện: hạt phải xuất hiện ở các mức sáng chiếm ít nhất 65% ảnh, và các chấm không được lệch hẳn về phía sáng. Hạt thật vừa có chấm sáng vừa có chấm tối (độ lệch quanh 0), còn đèn toàn chấm sáng (0,35–0,74). Trên 444 bản thu nhỏ và nén lại của 31 ảnh thật không có hạt rõ, chỉ hai bản bị nhận nhầm: cùng một ảnh tán lá, thu còn 300–420 px và nén hai lần. Không ảnh đèn nào bị nhầm.
+
+*Nhìn bằng mắt.* Ảnh hòa nhạc 04 được khử 66% thay cho 35% (1×) và 47% (khi phóng): vân ngoằn ngoèo mất gần hết, chỉ còn vài vệt mờ ở chỗ tối nhất. Ảnh 09 và ảnh số 3 được khử 47–48% và sạch hạt. Đổi lại, da trông mịn hơn ảnh gốc.
+
+*Thời gian.* Với ảnh có hạt rõ, việc thử mất thêm khoảng 2–3 giây; ảnh không có hạt gần như không đổi.
 
 ### Chế độ Chữ & tài liệu
 
@@ -489,7 +520,7 @@ Mỗi ô ghi PSNR / SSIM / nhấp nháy:
 - Phép đo cũ chỉ xét lưới 8 px **có đều không**, không xét bước nhảy **lớn bao nhiêu**. Gần như JPEG nào cũng có lưới.
 - Phép đo hạt so các điểm ảnh sát nhau. Điện thoại đã làm mịn ảnh nên hạt còn lại to và yếu: hạt mô phỏng σ = 6 chỉ đọc thành 1,5.
 
-**Đo hạt** (`_grain_level`). Chia ảnh thành ô 24 px, tính độ lệch chuẩn của chi tiết nhỏ trong từng ô, xếp ô theo 6 dải độ sáng rồi lấy 10% ô phẳng nhất của mỗi dải. Kết quả là giá trị nhỏ thứ hai trong các dải: vân chỉ có ở vài tông sáng, còn hạt có ở mọi tông. Một dải được phép sạch, vì điện thoại hay làm mịn hẳn bầu trời. Được coi là hạt khi mức này từ 1,2 và phép đo cũ đạt ít nhất 35% của nó; điều kiện sau loại cảnh đèn đêm.
+**Đo hạt** (`_grain_level`). Chia ảnh thành ô 24 px, tính độ lệch chuẩn của chi tiết nhỏ trong từng ô, xếp ô theo 6 dải độ sáng rồi lấy 10% ô phẳng nhất của mỗi dải. Kết quả là giá trị nhỏ thứ hai trong các dải: vân chỉ có ở vài tông sáng, còn hạt có ở mọi tông. Một dải được phép sạch, vì điện thoại hay làm mịn hẳn bầu trời. Từ mức 1,2 trở lên thì ảnh được xét tiếp bằng cách thử ở mục 5.
 
 **Độ mạnh.** FFDNet, 12 ảnh sạch thêm hạt, thay đổi PSNR trung vị (dB):
 
@@ -500,11 +531,13 @@ Mỗi ô ghi PSNR / SSIM / nhấp nháy:
 | 2,2 | +1,39 | **+2,68** | +1,97 | +1,42 |
 | 2,9 | +1,05 | +2,97 | **+3,71** | +3,49 |
 
-Độ mạnh tốt nhất vào khoảng một phần mười mức hạt. Tool dùng tỉ lệ này trong khoảng 20–35%. Mức thấp nhất là 20% thay vì 12–15% vì nhìn trên ảnh thật, 15% còn để lại hạt.
+Độ mạnh tốt nhất vào khoảng một phần mười mức hạt. Quy tắc 20–35% rút ra từ bảng này không còn được dùng: Tự động 1× dùng cách thử dưới đây, còn Nâng vùng tối có cách đo riêng (mục 11).
+
+**Cách đo hiện nay của Tự động 1×.** Trên ảnh gốc từ điện thoại, quy tắc trên sai cả hai chiều: khử 35% làm hạt ảnh hòa nhạc vón thành vân, còn khử 20% làm mất vân gỗ của ảnh iPhone 13 Pro Max vốn đã sạch. Vì vậy phép đo này chỉ còn dùng để loại nhanh ảnh không có hạt. Có hạt thật hay không, và khử bao nhiêu, do cách thử ở mục 5 ("Hạt vừa phải") quyết định. Trên 34 ảnh thật, 7 ảnh thay đổi: ba ảnh có hạt được khử mạnh hơn (47–66%), bốn ảnh gần sạch không còn bị khử.
 
 **Vết nén** (`_blocks`). Phần trăm vị trí trên lưới 8 px có bước nhảy từ 5 mức xám giữa hai bên phẳng, trừ đi mức thường gặp ở các vị trí khác. 17 ảnh thật đạt 0,3–9,4; JPEG Q30 thường dưới 10; phần lớn JPEG từ Q20 trở xuống trên 14. Ngưỡng là 12.
 
-**Kiểm tra** quy tắc cuối trên 28 ảnh, hạt mô phỏng rồi lưu JPEG Q95. PSNR chỉ tính các ảnh được chọn khử hạt:
+**Kiểm tra** quy tắc 20–35% trên 28 ảnh, hạt mô phỏng rồi lưu JPEG Q95. PSNR chỉ tính các ảnh được chọn khử hạt:
 
 | Hạt (độ to / σ) | Được chọn | PSNR trung bình | Thấp nhất | SSIM |
 |---|---|---|---|---|
@@ -516,7 +549,7 @@ Mỗi ô ghi PSNR / SSIM / nhấp nháy:
 
 Trên 17 ảnh thật, chỉ hai ảnh đêm có hạt được nhận là có hạt (mức khử 20%). Hai ảnh này cũng tối nên giờ đi qua Nâng vùng tối, chế độ tự khử hạt trước (mục 11).
 
-**Giới hạn.** Ngưỡng được chọn trên chính phần lớn các ảnh này, và 17 ảnh thật đều có vẻ đã qua ứng dụng chat. Ảnh kín cỏ, sỏi vẫn bị coi là có hạt. Ảnh điện thoại và Chân dung ở độ mạnh mặc định chỉ đổi tối đa 4 mức xám trên 17 ảnh, nên ảnh không có lỗi rõ vẫn ra gần như cũ. Mức khử nhiễu và bước trước khi phóng (mục 5) vẫn dùng phép đo hạt cũ.
+**Giới hạn.** Ngưỡng được chọn trên chính phần lớn các ảnh này, và 17 ảnh thật đều có vẻ đã qua ứng dụng chat. Ảnh kín cỏ, sỏi vẫn bị coi là có hạt. Ảnh điện thoại và Chân dung ở độ mạnh mặc định chỉ đổi tối đa 4 mức xám trên 17 ảnh, nên ảnh không có lỗi rõ vẫn ra gần như cũ.
 
 ## 11. Nâng vùng tối
 
@@ -526,7 +559,31 @@ Trên 17 ảnh thật, chỉ hai ảnh đêm có hạt được nhận là có h
 1. Tính độ sáng từng vùng bằng bộ lọc dẫn hướng ([He và cộng sự, 2013](https://doi.org/10.1109/TPAMI.2012.213)), bán kính 1/40 cạnh dài. Bộ lọc bám theo cạnh thật nên quanh người không có quầng sáng: cạnh gắt 60/220 chỉ lệch tối đa 5 mức. Bản đồ này tính ở kích thước gốc, không thu phóng ảnh.
 2. Vùng dưới mức sáng 0,6 được nhân sáng theo hàm mũ. Hệ số về 1 ở vùng sáng và ở màu đen, để áo đen và trời đêm không bị xám.
 3. Màu tăng chậm hơn độ sáng một chút, để da và đốm màu không bị gắt.
-4. Nếu ảnh có hạt (mục 10), FFDNet chạy trước, vì làm sáng cũng làm hạt lộ rõ hơn.
+4. FFDNet khử hạt trước, vì làm sáng cũng làm hạt lộ rõ hơn. Mức khử được chọn riêng cho từng ảnh, xem "Khử hạt trước khi nâng" bên dưới.
+
+**Khử hạt trước khi nâng** (`shadows.grain_step`). Hạt trong ảnh tối thường quá mờ để phép đo thông thường nhận ra, nhưng sau khi nhân sáng 2 lần thì thấy rõ. Ảnh sân khấu 05 là một ví dụ: hạt đo được chỉ 0,9 mức xám nên trước đây không được khử. Vì vậy tool đo trên **bản đã nâng sáng**:
+1. Lấy bốn ô 320 px được nâng mạnh nhất, mỗi góc phần tư một ô (ảnh nhỏ thì lấy cả ảnh). Chỉ xét chỗ sáng lên ít nhất 1,2 lần.
+2. Trong đó giữ 35% chỗ yên nhất, tức nơi FFDNet lấy đi ít nhất, và đo độ nhám trung vị sau khi nâng. Dùng trung bình thì vài chiếc lá hay cạnh gạch đủ kéo lệch kết quả: ảnh 05 có lúc bị coi là không có hạt.
+3. Nếu khử 50% mà độ nhám còn dưới 40%, đó là hạt. Mức khử là chỗ đường này bắt đầu phẳng ra (như mục 5), nhân 1,1, tối đa 60%. Phần nhân thêm là để hạt vón cục không còn sót thành vệt.
+4. Nếu không, phần lớn là vân thật, nên chỉ khử 10%. Mức này gỡ vết nén và gần như không mất chi tiết.
+5. Ảnh vốn đã có hạt rõ (mục 5) thì khử ít nhất 20%, và dùng đủ mức của mục 5 khi hạt từ 2,75 mức xám.
+
+*Kiểm tra* trên 9 ảnh không dùng khi chỉnh, giảm sáng 2 và 3 khẩu, thêm hạt và lưu JPEG Q90. Chuẩn so sánh là ảnh sạch được nâng sáng y như vậy. Mỗi ô ghi thay đổi PSNR trung bình và ca thấp nhất, so với nâng sáng mà không khử hạt:
+
+| Hạt thêm vào | Trước đây | Bây giờ |
+|---|---|---|
+| Không thêm | −0,58 (−3,02) | **+0,50** (−1,09) |
+| Nhẹ, σ = 1,5 | −0,10 (−1,97) | **+1,91** (+0,37) |
+| Hạt màu, σ = 3 | +0,16 (−1,48) | **+2,05** (+0,36) |
+| Hạt màu, σ = 5 | +2,48 (−0,04) | **+2,70** (+0,34) |
+| Mịn, σ = 8 | +3,46 (−0,92) | **+3,86** (−0,92) |
+| Hạt màu to, σ = 8 | +2,25 (0) | **+2,29** (+0,21) |
+
+*Ảnh thật.* Tự động nâng sáng 6 trong 34 ảnh: ảnh 05 giờ được khử 49% (trước 0%), hai ảnh tối qua Zalo 28% và 37% (trước 20%), ảnh cây xăng đêm 19% (trước 0%), hai ảnh gần sạch 10% (trước 0%). Khi tự chọn chế độ này cho các ảnh đèn LED, tool chỉ khử tối đa 10%, nên đèn không bị xóa; ảnh hòa nhạc 04 thì được khử 60% trở lên vì có hạt thật.
+
+*Độ mạnh dưới 55%.* Mức khử được đo trên bản nâng sáng đúng theo độ mạnh đang chọn, nên không giảm thêm lần nữa. Trước đây nó còn bị nhân với độ mạnh/55%. Trên 9 ảnh như trên, bỏ phép nhân này đưa mức lợi ở độ mạnh 25% từ +0,5–0,7 dB lên +2,0–2,5 dB với hạt nhẹ tới nặng, ca thấp nhất vẫn là +0,4 dB. Chỉ hạt rất nặng (σ = 8) có ca thấp nhất −0,5 đến −0,7 dB, đổi lại trung bình tăng thêm 0,5–2,4 dB.
+
+*Thời gian.* Thêm khoảng 1–5 giây mỗi ảnh: 4,8 giây thay cho 1,1 giây với ảnh 6,7 MP. Hạt chỉ được đo một lần mỗi lượt chạy; Tự động bỏ qua phần đo chỉ để viết lời giải thích.
 
 **Khi nào Tự động chọn.** Ảnh không bị mờ hay rung, và có một trong hai dấu hiệu:
 - **Mặt tối:** trung vị vùng giữa mặt từ 95 trở xuống và 10% sáng nhất từ 125 trở xuống. Điều kiện thứ hai để da sẫm màu trong ánh sáng tốt không bị coi là tối, vì vẫn có chỗ bắt sáng. Độ mạnh 55%.
@@ -548,4 +605,4 @@ Khi không giảm sáng, 5/26 ảnh vẫn được chọn: ba ảnh có người
 
 Trên 17 ảnh thật, Tự động chọn chế độ này cho bốn ảnh (01, 02, 05, 06), đều có mặt tối, và để yên bốn cảnh đèn đêm.
 
-**Giới hạn.** Không phân biệt được ảnh thiếu sáng với ảnh cố ý chụp tối không có vùng sáng. Ngưỡng mặt tối chọn từ bảy ảnh có người, chưa thử với nhiều tông da. Bộ dò mặt có lúc nhận nhầm tượng hoặc tòa nhà, và bỏ sót mặt nghiêng. Vùng đã đen hẳn không có gì để cứu.
+**Giới hạn.** Ảnh nhỏ, nhiều vân mịn mà hạt lại rất nhẹ có thể bị khử hơi quá tay (tới khoảng −1 dB). Vùng tối nhiều vân vẫn còn ít vệt hạt. Không phân biệt được ảnh thiếu sáng với ảnh cố ý chụp tối không có vùng sáng. Ngưỡng mặt tối chọn từ bảy ảnh có người, chưa thử với nhiều tông da. Bộ dò mặt có lúc nhận nhầm tượng hoặc tòa nhà, và bỏ sót mặt nghiêng. Vùng đã đen hẳn không có gì để cứu.

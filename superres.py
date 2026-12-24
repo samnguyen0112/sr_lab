@@ -26,7 +26,7 @@ from PIL import Image
 
 from engine import Network, as_input
 from recommendations import GRAIN_BANDS, blockiness
-from runtime import inference_threads, step, tiles
+from runtime import aside, inference_threads, step, tiles
 
 SCALES = (2, 4)  # what the network makes itself; video uses only these
 PHOTO_SCALES = (1.5, 2, 3, 4)
@@ -51,6 +51,20 @@ _MARGIN = 1.2       # and how far above that grain a difference has to be
 # Share of the fine texture that the network left in those places. It kept .47-.80 of
 # grain, but .84-.97 of real detail such as fields of small lights.
 _KEPT = .83
+# Real grain shows at nearly every brightness. LED walls in small, soft photos can pass
+# the test above at one or two of them, and cleaning those wiped the lights out.
+_GRAIN_SHARE = .65
+# Grain is as often lighter as darker than its surroundings (skewness about 0), while
+# lights are bright dots: .35 to .74 in LED photos, even after heavy compression.
+_LOPSIDED = .30
+# Cleaning strengths tried on a photo with clear grain. While it is grain that goes, each
+# step removes a lot; then the curve flattens and more only wears down skin and wood.
+_FLAT = .4      # of the steepest step: from there on it stops
+_WORTH = 2.1    # weaker grain is left alone; clean and lightly grained photos measured up to 1.96
+_STRONGEST = .8
+_LEFT = .3      # no flat part found, and more than this of the texture left: it is fur or
+_CAREFUL = .4   # cloth, so clean carefully: this much, or a twelfth of the level if that is more
+_DIAGONAL = np.float32([[.5, -.5], [-.5, .5]])
 # One round looks at most 2 input pixels away, plus 3 for the averages on photos.
 _REACH = max(3*_ROUNDS, 5*_PHOTO_ROUNDS)
 _MEAN = np.full((1, 3), 1/3, np.float32)  # of the three colours
@@ -144,42 +158,163 @@ def _shrunk(big: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return cv.GaussianBlur(cv.resize(big, size, interpolation=cv.INTER_AREA), (3, 3), _SOFTNESS)
 
 
-def _noise_floor(big: np.ndarray, rgb: np.ndarray, scale: int) -> float:
-    """How large a difference grain and JPEG marks alone make in this photo, in grey levels.
+def around(plane: np.ndarray) -> np.ndarray:
+    """Average around every 8th pixel of one tile."""
+    mean = np.maximum(cv.blur(plane, (9, 9)), 0)  # rounding can leave -0.0001 in blank areas
+    return mean[min(4, len(mean)//2)::8, min(4, mean.shape[1]//2)::8].ravel()
 
-    What the network changed in the calmest parts of the photo is the grain it
-    removed. Black areas often have none while skin and sky are full of it, so
-    every brightness is measured apart and the typical one counts. Where the
-    network kept the texture it is detail, not grain, and does not count. JPEG
-    marks sit around edges instead and are added to it.
+
+def _spots(big: np.ndarray, rgb: np.ndarray, scale: int) -> np.ndarray:
+    """What the network did around every 8th pixel, as five rows.
+
+    Power of its change, brightness, texture before and after, and the part of
+    the change that alternates from pixel to pixel.
     """
-    def around(plane):
-        power = np.maximum(cv.blur(plane, (9, 9)), 0)  # rounding can leave -0.0001 in blank areas
-        return power[min(4, len(power)//2)::8, min(4, power.shape[1]//2)::8].ravel()
-
     def texture(a):
         return around(_power(a-cv.GaussianBlur(a, (0, 0), 1)))
     h, w = rgb.shape[:2]
     gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
-    spots = []
+    found = []
     for y in range(0, h, TILE):
         for x in range(0, w, TILE):
-            seen = rgb[y:y+TILE, x:x+TILE]
+            seen = rgb[y:y+TILE, x:x+TILE].astype(np.float32)
             part = big[y*scale:(y+TILE)*scale, x*scale:(x+TILE)*scale].astype(np.float32)
             guess = _shrunk(part, seen.shape[1::-1])
             level = gray[y:y+TILE, x:x+TILE].astype(np.float32)
-            spots.append((around(_power(seen-guess)), around(level), texture(seen.astype(np.float32)), texture(guess)))
-    change, light, before, after = (np.concatenate(a) for a in zip(*spots))
-    grain = []
+            change = seen-guess
+            fine = cv.filter2D(change, -1, _DIAGONAL)
+            found.append(np.stack([around(_power(change)), around(level), texture(seen), texture(guess), around(_power(fine))]))
+    return np.concatenate(found, axis=1)
+
+
+def _grain(spots: np.ndarray) -> tuple[float, float, float]:
+    """Typical power of the grain, share of the photo that shows it, and its fineness.
+
+    What the network changed in the calmest places is the grain it removed.
+    Black areas often have none while skin and sky are full of it, so every
+    brightness is measured apart and the typical one counts. Where the network
+    kept the texture it is detail, not grain, and does not count.
+    """
+    change, light, before, after, fine = spots
+    grain, seen = [], 0
     for lo, hi in zip(GRAIN_BANDS, GRAIN_BANDS[1:]):
         band = (light > lo) & (light <= hi)
-        if band.sum() < max(12, .03*band.size):
+        size = int(band.sum())
+        if size < max(12, .03*band.size):
             continue
+        seen += size
         calm = band & (change <= np.percentile(change[band], 2*_CALMEST))
         if after[calm].sum() < _KEPT**2*before[calm].sum():
-            grain.append(np.percentile(change[band], _CALMEST))
-    typical = sorted(grain)[len(grain)//2] if grain else 0.
-    return _MARGIN*math.sqrt(max(typical, np.percentile(change, _CALMEST)))+blockiness(gray)
+            grain.append((float(np.percentile(change[band], _CALMEST)), size,
+                          math.sqrt(fine[calm].sum()/max(change[calm].sum(), 1e-6))))
+    if not grain:
+        return 0., 0., 1.
+    power, _, fineness = sorted(grain)[len(grain)//2]
+    return power, sum(size for _, size, _ in grain)/seen, fineness
+
+
+def _noise_floor(big: np.ndarray, rgb: np.ndarray, scale: int) -> float:
+    """How large a difference grain and JPEG marks alone make in this photo, in grey levels.
+
+    JPEG marks sit around edges, not in calm places, so they are added.
+    """
+    spots = _spots(big, rgb, scale)
+    typical = max(_grain(spots)[0], np.percentile(spots[0], _CALMEST))
+    return _MARGIN*math.sqrt(typical)+blockiness(cv.cvtColor(rgb, cv.COLOR_RGB2GRAY))
+
+
+def _skewness(rgb: np.ndarray) -> np.ndarray:
+    """Around every 8th pixel that is not black: above 0 for bright dots, below 0 for dark ones."""
+    gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY).astype(np.float32)
+    fine = gray-cv.GaussianBlur(gray, (0, 0), 1.5)
+    level, square, cube = (cv.blur(a, (9, 9))[4::8, 4::8].ravel() for a in (gray, fine*fine, fine**3))
+    return (cube/np.maximum(square, 1e-3)**1.5)[level > GRAIN_BANDS[0]]
+
+
+def _squares(rgb: np.ndarray) -> list[np.ndarray]:
+    """The parts of a photo that its grain is judged by: all of a small one, four of a large one."""
+    h, w = rgb.shape[:2]
+    if max(h, w) <= 2*TILE:
+        return [rgb]
+    ys, xs = (sorted({min(max(0, n*q//4-TILE//2), max(0, n-TILE)) for q in (1, 3)}) for n in (h, w))
+    return [np.ascontiguousarray(rgb[y:y+TILE, x:x+TILE]) for y in ys for x in xs]
+
+
+def _judge(squares: list[np.ndarray]) -> tuple[float, float, np.ndarray]:
+    """Strength and fineness of the grain (see grain), and the _spots they come from."""
+    spots = np.concatenate([_spots(_network(a, 2, .55), a, 2) for a in squares], axis=1)
+    power, share, fineness = _grain(spots)
+    if share < _GRAIN_SHARE:
+        return 0., 1., spots
+    dots = np.concatenate([_skewness(a) for a in squares])
+    if not dots.size or np.median(dots) > _LOPSIDED:  # tiny or black photos have no place to judge
+        return 0., 1., spots
+    return math.sqrt(power), fineness, spots
+
+
+def grain(rgb: np.ndarray) -> tuple[float, float]:
+    """Strength of a photo's grain in grey levels, and its fineness: 1 for single pixels, .5 for clumps.
+
+    The network is the best judge of what is grain: it removes that and keeps
+    texture. Strength 0 means no grain; a field of small lights can look like
+    some, but only at a few brightnesses or with dots that are all brighter
+    than their surroundings.
+    """
+    with aside():
+        return _judge(_squares(rgb))[:2]
+
+
+def _roughness(squares: list[np.ndarray], spots: np.ndarray) -> float:
+    """Typical size of the fine and slightly coarser texture in those _spots, in grey levels."""
+    found = []
+    for a in squares:
+        gray = cv.cvtColor(a, cv.COLOR_RGB2GRAY).astype(np.float32)
+        texture = (gray-cv.GaussianBlur(gray, (0, 0), 2))**2
+        found += [around(texture[y:y+TILE, x:x+TILE]) for y in range(0, len(gray), TILE) for x in range(0, gray.shape[1], TILE)]
+    return float(np.sqrt(np.concatenate(found)[spots]).mean())
+
+
+def flat_from(rough, share: float, most: float) -> tuple[float | None, float]:
+    """Try strengths up to most: where more cleaning stops removing much, and what is left there.
+
+    rough(k) is the texture left at strength k. It is flat where a step removes
+    less than share of the steepest step so far; None if that never happens.
+    """
+    start = left = max(rough(0.), 1e-6)
+    steepest = last = 0.
+    for k in range(1, 10):
+        if k/10 > most+.1:
+            break
+        now = rough(k/10)
+        gone = max(left-now, 0.)
+        steepest = max(steepest, gone)
+        if gone < share*steepest:
+            # Between the middles of the last two steps.
+            return min(most, k/10-.15+.1*(last-share*steepest)/(last-gone)), now/start
+        left, last = now, gone
+    return None, left/start
+
+
+def grain_strength(rgb: np.ndarray) -> tuple[float, float]:
+    """FFDNet strength that takes a photo's grain away, 0 without clear grain, and the grain's level.
+
+    How strong it has to be depends on the size of the grain as much as on its
+    level, so the strengths are tried where the network found grain. The one at
+    which more cleaning stops removing much is right. See NGHIEN-CUU.md.
+    """
+    from ffdnet import ffdnet_rgb
+    with aside():
+        squares = _squares(rgb)
+        level, fineness, (_, light, before, after, _) = _judge(squares)
+        grainy = (light > GRAIN_BANDS[0]) & (light < GRAIN_BANDS[-1]) & (after < .5*before)
+        if level < _WORTH or not grainy.any():
+            return 0., level
+        # Texture can keep the curve steep. Grain of this level and size never needed more.
+        most = min(level*(.12+.30*max(.9-fineness, 0)), _STRONGEST)
+        found, left = flat_from(lambda k: _roughness([ffdnet_rgb(a, k) for a in squares], grainy), _FLAT, most)
+        if found is None:
+            found = most if left < _LEFT else min(most, max(_CAREFUL, level/12))
+        return found, level
 
 
 def _match_input(big: np.ndarray, rgb: np.ndarray, scale: int, noise: float | None = None) -> np.ndarray:

@@ -4,13 +4,15 @@ from pathlib import Path
 import re
 import unittest
 
+import cv2 as cv
 import numpy as np
 from PIL import Image
 
 from app import app
 from area import blend_area, read_area
 from restore import METHODS, restore_image
-from runtime import only, tiles
+from runtime import Cancelled, cancel, job, only, progress, step, tiles
+from superres import grain_strength
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAMS = {'blur': 1.2, 'motion': 0., 'angle': 0.}
@@ -64,6 +66,20 @@ class AreaTests(unittest.TestCase):
                 np.testing.assert_array_equal(got, blend_area(self.photo, whole, self.mask))
                 np.testing.assert_array_equal(got[self.mask == 0], self.photo[self.mask == 0])
                 np.testing.assert_array_equal(got[self.mask == 255], whole[self.mask == 255])
+
+    def test_grain_is_judged_by_the_whole_photo_without_moving_the_progress_bar(self):
+        noise = cv.GaussianBlur(np.random.default_rng(3).normal(0, 1, (400, 700, 1)).astype(np.float32), (0, 0), .6)
+        film = np.clip(110+noise[..., None]/noise.std()*8+np.zeros(3, np.float32), 0, 255).astype(np.uint8)
+        needed, _ = grain_strength(film)
+        self.assertGreater(needed, .2)
+        with job('grain'), only(disc(400, 700, 30, 30, 10)):
+            step(3, 9)
+            self.assertEqual(grain_strength(film)[0], needed)
+            self.assertEqual(progress('grain'), (3, 9))
+            self.assertEqual(list(tiles(400, 700, 320)), [(0, 0)])
+            cancel('grain')
+            with self.assertRaises(Cancelled):
+                grain_strength(film)
 
     def test_only_nearby_tiles_run_and_the_limit_ends_with_the_block(self):
         small = disc(1000, 1000, 100, 100, 40)

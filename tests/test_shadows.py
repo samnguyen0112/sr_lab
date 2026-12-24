@@ -9,12 +9,15 @@ import numpy as np
 from PIL import Image
 
 import recommendations
+import superres
 from app import app
 from benchmark import _scores
 from deblur import make_psf
-from recommendations import analyze, grain_step
+from ffdnet import ffdnet_rgb
+from recommendations import analyze
 from restore import restore_image
-from shadows import lift_rgb, shadows_rgb
+from runtime import only
+from shadows import _parts, grain_step, lift_rgb, shadows_rgb
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -84,8 +87,8 @@ class ShadowTests(unittest.TestCase):
     def test_grain_is_cleaned_before_it_gets_brighter(self):
         dark = panels((50, 45, 40), (75, 70, 68), (100, 90, 84), (62, 66, 80))
         grainy = phone_grain(dark, 5)
-        self.assertEqual(grain_step(dark), 0)
-        self.assertGreaterEqual(grain_step(grainy), .2)
+        self.assertEqual(grain_step(dark, .55), 0)
+        self.assertGreaterEqual(grain_step(grainy, .55), .2)
         inside = np.s_[60:340, 260:340]
         cleaned, plain = shadows_rgb(grainy, .55)[inside], lift_rgb(grainy, .55)[inside]
         self.assertLess(cleaned.std(axis=(0, 1)).max(), .75*plain.std(axis=(0, 1)).max())
@@ -93,6 +96,71 @@ class ShadowTests(unittest.TestCase):
         np.testing.assert_array_equal(shadows_rgb(dark, .55), lift_rgb(dark, .55))
         self.assertIn('hạt', analyze(grainy)['reason'])
         self.assertNotIn('hạt', analyze(dark)['reason'])
+
+    def test_grain_is_measured_once(self):
+        grainy = phone_grain(under(self.photo[:300, 100:400], 2), 9)
+        with patch('superres._judge', wraps=superres._judge) as judge:
+            grain_step(grainy, .65)
+        judge.assert_called_once()
+        # Auto leaves it to the brightening itself; only Analyse needs it for the explanation.
+        with patch('shadows.grain_step', wraps=grain_step) as step:
+            auto = restore_image(grainy, 'auto')
+            step.assert_called_once()
+            got = analyze(grainy)
+            self.assertEqual(step.call_count, 2)
+        np.testing.assert_array_equal(auto, restore_image(grainy, 'shadows', got['strength']))
+
+    def test_light_brightening_cleans_all_the_grain_it_brings_out(self):
+        dark = under(self.photo, 2)
+        grainy = phone_grain(dark, 5)
+        for strength in (.25, .4):
+            with self.subTest(strength):
+                level = grain_step(grainy, strength)
+                self.assertGreater(level, 0)
+                out = shadows_rgb(grainy, strength)
+                np.testing.assert_array_equal(out, lift_rgb(grainy, strength, ffdnet_rgb(grainy, level)))
+                ref = lift_rgb(dark, strength)
+                half = lift_rgb(grainy, strength, ffdnet_rgb(grainy, level*strength/.55))
+                self.assertGreater(_scores(ref, out, 4)['psnr'], _scores(ref, half, 4)['psnr'])
+
+    def test_faint_grain_is_cleaned_only_as_far_as_it_shows(self):
+        dark = under(self.photo, 2)
+        ref = lift_rgb(dark, .65)
+
+        def score(rgb, clean):
+            return _scores(ref, clean, 4)['psnr']-_scores(ref, lift_rgb(rgb, .65), 4)['psnr']
+        self.assertLessEqual(grain_step(dark, .65), .15)
+        self.assertGreater(_scores(ref, shadows_rgb(dark, .65), 4)['ssim'], .97)
+        levels = []
+        for sigma in (3, 4, 9):  # faint, clear, and too strong for the trial to reach its end
+            grainy = phone_grain(dark, sigma)
+            levels.append(grain_step(grainy, .65))
+            with self.subTest(sigma):
+                self.assertGreater(score(grainy, shadows_rgb(grainy, .65)), .5)
+        self.assertEqual(levels, sorted(levels))
+        self.assertGreater(levels[-1], .5)
+        self.assertEqual(grain_step(phone_grain(dark, 7), 0), 0)
+        # Nothing gets brighter here, so there is nothing to bring out.
+        self.assertEqual(grain_step(phone_grain(np.full((300, 300, 3), 215, np.uint8), 5), .65), 0)
+
+    def test_grain_is_judged_where_it_gets_brighter(self):
+        self.assertEqual(_parts(np.zeros((600, 640))), [np.s_[:, :]])
+        lift = np.zeros((1300, 1000), np.float32)
+        lift[1000:, :300], lift[330:600, 700:] = .6, .3
+        parts = _parts(lift)
+        self.assertEqual(len(parts), 4)
+        self.assertIn(np.s_[960:1280, 0:320], parts)
+        self.assertIn(np.s_[320:640, 640:960], parts)
+        for h, w in ((3, 900), (900, 3), (321, 700)):
+            self.assertTrue(all(np.zeros((h, w))[p].size for p in _parts(np.zeros((h, w)))))
+
+    def test_a_marked_area_is_cleaned_as_the_whole_photo_is(self):
+        grainy = phone_grain(under(self.photo, 2), 5)
+        mask = np.zeros(grainy.shape[:2], bool)
+        mask[20:60, 20:60] = True
+        whole = grain_step(grainy, .65)
+        with only(mask):
+            self.assertEqual(grain_step(grainy, .65), whole)
 
     def test_auto_leaves_well_lit_photos_and_city_lights(self):
         night = np.full((640, 900, 3), 6, np.uint8)

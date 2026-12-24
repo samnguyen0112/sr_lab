@@ -84,7 +84,8 @@ def step(done: int = 0, total: int = 0) -> None:
     entry = getattr(_active, 'job', None)
     if entry is None:
         return
-    entry.done, entry.total = done, total
+    if not getattr(_active, 'aside', False):
+        entry.done, entry.total = done, total
     if entry.cancelled:
         raise Cancelled
 
@@ -97,6 +98,16 @@ def only(area):
         yield
     finally:
         _active.area = None
+
+
+@contextmanager
+def aside():
+    """For a look at parts of a photo: no limit to an area, and progress stays as it was."""
+    area, _active.area, _active.aside = getattr(_active, 'area', None), None, True
+    try:
+        yield
+    finally:
+        _active.area, _active.aside = area, False
 
 
 def tiles(h: int, w: int, size: int):

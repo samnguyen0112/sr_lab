@@ -1,6 +1,6 @@
 """Lightweight on-device routing. These are cues, not a diagnosis."""
 from __future__ import annotations
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 import cv2 as cv
@@ -38,10 +38,9 @@ MOTION_CLEAR, CLEAR_ASPECT = .90, 1.10
 NOISE_HEAVY = 9.
 NOISE_LIGHT = 3.8
 # Phones smooth their photos, which leaves coarse, weak grain that _noise reads as
-# almost nothing. _grain_level sees it; real grain also shows in the flattest places,
-# at GRAIN_FLAT of that level or more, while leaves and city lights do not.
+# almost nothing. _grain_level sees it, but it also sees leaves and city lights, so from
+# this level on superres.grain_strength decides.
 GRAIN_SEEN = 1.2
-GRAIN_FLAT = .35
 # Percent of 8 px grid positions with a jump that stands out by eye. Phone and chat
 # photos reach 9 without visible blocks; most JPEGs of quality 20 or less pass 14.
 BLOCKS_SEEN = 12.
@@ -276,18 +275,12 @@ def _dark_strength(gray: np.ndarray, faces: list | None) -> float:
     return lack
 
 
-def _grain_dose(noise: float, grain: float) -> float:
-    """FFDNet strength for the measured grain, 0 if there is none worth treating."""
-    if noise>=NOISE_LIGHT:
-        return _grain_strength(noise) if noise>=7.2 else .30
-    # Best strength in tests was about a tenth of the level. See NGHIEN-CUU.md.
-    return min(.35,max(.20,grain/10)) if grain>=GRAIN_SEEN and noise>=GRAIN_FLAT*grain else 0.
-
-
-def grain_step(rgb: np.ndarray) -> float:
-    """FFDNet strength to use before brightening, which would bring the grain out."""
-    gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
-    return _grain_dose(float(np.median([_noise(p) for p in _crops(gray)])),_grain_level(gray))
+def grain_dose(rgb: np.ndarray, gray: np.ndarray) -> tuple[float, float]:
+    """FFDNet strength for clear grain and its level, zeros if there is none. The quick test comes first."""
+    if _grain_level(gray)<GRAIN_SEEN:
+        return 0.,0.
+    from superres import grain_strength
+    return grain_strength(rgb)
 
 
 def _grainless(rgb: np.ndarray) -> bool:
@@ -304,23 +297,25 @@ def _blur_limit(gray: np.ndarray) -> float:
 def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict]:
     """Step worth running before enlarging: method ("" for none), strength, blur settings.
 
-    Only heavy grain and straight shake qualify. The enlarging network already
-    handles soft blur, JPEG marks and light grain, and treating those twice
-    scored worse than enlarging right away. See NGHIEN-CUU.md.
+    Only grain that shows and straight shake qualify. The enlarging network
+    already handles soft blur, JPEG marks and faint grain, and treating those
+    twice scored worse than enlarging right away. See NGHIEN-CUU.md.
 
     ai is the network's share in the enlarged photo (0 for bicubic, Lanczos). The
-    network removes grain too, so the larger its share, the lighter this step.
+    network removes some fine grain too, so heavy grain needs more here when that
+    share is small. Clear grain gets the strength that takes it away in any case.
     """
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     noise=float(np.median([_noise(p) for p in _crops(gray)]))
     if noise>=NOISE_HEAVY:
         if _grainless(rgb):
             return "",0.,{}
-        return "ml_denoise",min(1.,noise/30*(1.4-.8*ai)),{}
+        return "ml_denoise",max(min(1.,noise/30*(1.4-.8*ai)),grain_dose(rgb,gray)[0]),{}
     motion=_shake(gray,_blur_limit(gray)) if noise<NOISE_LIGHT else None
     if motion and motion["sure"]:
         return "deblur",SHAKE_STRENGTH,{"motion":float(motion["length"]),"angle":float(motion["angle"])}
-    return "",0.,{}
+    dose,_=grain_dose(rgb,gray)
+    return ("ml_denoise",dose,{}) if dose else ("",0.,{})
 
 
 def _busy_share(gray: np.ndarray, noise: float, size: int = 1200) -> float:
@@ -353,7 +348,8 @@ def denoise_level(rgb: np.ndarray, scale: float = 1) -> float:
     return float(np.clip(round(4*(LIGHTEST+(1-LIGHTEST)*need))/4,LIGHTEST,1.))
 
 
-def analyze(rgb: np.ndarray) -> dict:
+def analyze(rgb: np.ndarray, explain: bool = True) -> dict:
+    """The method to use and why. Without explain, the reason leaves out what takes extra time to find out."""
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     h,w=gray.shape
     patches=list(_crops(gray))
@@ -363,20 +359,24 @@ def analyze(rgb: np.ndarray) -> dict:
     faces=_faces(gray)
     face=None if faces is None else len(faces)
     dark=_dark_strength(gray,faces)
-    dose=_grain_dose(noise,grain)
+    @cache
+    def dose():  # takes a second or more, so only the branches that need it ask
+        return 0. if dark else grain_dose(rgb,gray)[0]
     blur=_blur(gray)
     limit=_blur_limit(gray)
     blurred=blur is not None and blur>=limit
     motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
     if dark and not blurred and not (motion and motion["sure"]):
+        from shadows import grain_step
+        grainy=explain and grain_step(rgb,dark)>=.15
         method,strength,reason="shadows",dark,(
             "Mặt hoặc phần lớn ảnh bị tối. Nâng sáng vùng tối, giữ vùng đang sáng."
-            +(" Ảnh có hạt nên được khử hạt trước, vì làm sáng sẽ khiến hạt lộ rõ." if dose else ""))
+            +(" Ảnh có hạt nên được khử hạt trước, vì làm sáng sẽ khiến hạt lộ rõ." if grainy else ""))
     elif noise>=7.2:
-        method,strength,reason="ml_denoise",_grain_strength(noise),(
+        method,strength,reason="ml_denoise",max(_grain_strength(noise),dose()),(
             "Một số vùng ít cạnh có hạt rõ. Thử khử nhiễu trước; kiểm tra tóc và chữ nhỏ ở 100%.")
-    elif noise>=NOISE_LIGHT:
+    elif noise>=NOISE_LIGHT and not dose():
         method,strength,reason="denoise",.40,(
             "Có dấu hiệu nhiễu nhẹ ở vùng phẳng. Bắt đầu nhẹ để tránh làm bệt kết cấu.")
     elif motion and motion["sure"]:
@@ -388,9 +388,9 @@ def analyze(rgb: np.ndarray) -> dict:
     elif block>=BLOCKS_SEEN:
         method,strength,reason="deblock",.50,(
             "Có dấu hiệu bước nhảy lặp lại theo lưới 8 px. Giảm lỗi JPEG trước khi tăng nét.")
-    elif dose:
-        method,strength,reason="ml_denoise",dose,(
-            "Có hạt nhẹ ở hầu hết các vùng sáng tối, thường gặp ở ảnh điện thoại chụp thiếu sáng. Khử nhẹ để giữ vân thật.")
+    elif dose():
+        method,strength,reason="ml_denoise",dose(),(
+            "Có hạt rõ ở hầu hết các vùng sáng tối, thường gặp ở ảnh chụp thiếu sáng. Mức khử được chọn vừa đủ để hạt mất đi; nếu da hoặc vải mịn quá, hãy giảm độ mạnh.")
     elif face:
         method,strength,reason="portrait",.45,(
             "Phát hiện vùng giống khuôn mặt. Chân dung chỉnh nhẹ tông và cạnh; không dựng lại mặt.")
@@ -407,7 +407,7 @@ def analyze(rgb: np.ndarray) -> dict:
 
 def resolve_auto(rgb: np.ndarray, strength: float, params: dict | None) -> tuple[str, float, dict]:
     """Turn "auto" into a concrete method, strength and blur settings."""
-    choice=analyze(rgb)
+    choice=analyze(rgb,explain=False)
     params=dict(params or {})
     if choice["method"]=="deblur":
         params.update(motion=float(choice["motion"]["length"]),angle=float(choice["motion"]["angle"]))
