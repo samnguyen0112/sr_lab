@@ -67,9 +67,31 @@ class SuperResTests(unittest.TestCase):
         np.testing.assert_allclose(phases + x[0], native(x)[0], atol=2e-5)
 
     def test_tiles_have_no_seams(self):
-        whole = superres._network(self.low, 4, 1., 320)
-        tiled = superres._network(self.low, 4, 1., 19)
+        whole = superres._network(self.low, 4, 1., tile=320)
+        tiled = superres._network(self.low, 4, 1., tile=19)
         self.assertLessEqual(cv.norm(whole, tiled, cv.NORM_INF), 1)
+
+    def test_mixed_weights_match_pytorch(self):
+        # Computed with PyTorch from the official checkpoints, mixed as in the
+        # authors' code: denoise × x4v3 + (1 − denoise) × wdn.
+        x = np.random.default_rng(3).random((1, 3, 64, 96), dtype=np.float32)
+        for denoise, want in zip((0., .3, 1.), [[-0.1467, -0.06157, 0.17897], [-0.18382, -0.36197, 0.2365], [-0.25418, -0.35963, 0.17872]]):
+            got = superres._load(denoise)(x)[0, (0, 17, 40), (5, 32, 60), (7, 48, 90)]
+            np.testing.assert_allclose(got, want, atol=1e-4)
+
+    def test_less_denoising_keeps_more_grain(self):
+        grain = np.random.default_rng(3).normal(128, 6, (48, 48, 1))
+        grain = np.clip(np.rint(grain), 0, 255).astype(np.uint8).repeat(3, axis=2)
+        left = [upscale_rgb(grain, 2, denoise=d)[16:-16, 16:-16].std() for d in (0., .5, 1.)]
+        self.assertGreater(left[0], left[1])
+        self.assertGreater(left[1], left[2])
+        np.testing.assert_array_equal(upscale_rgb(grain, 2, 'sr_text', .5, 0), upscale_rgb(grain, 2, 'sr_text', .5))
+
+    def test_default_needs_only_the_first_model(self):
+        with patch.object(superres, 'MILD_MODEL', ROOT/'missing.onnx'):
+            upscale_rgb(self.low, 2)
+            with self.assertRaisesRegex(RuntimeError, 'Thiếu mô hình'):
+                upscale_rgb(self.low, 2, denoise=.5)
 
     def test_ai_is_sharper_and_half_strength_beats_bicubic(self):
         cubic = upscale_rgb(self.low, 4, 'sr_bicubic')
@@ -131,11 +153,13 @@ class SuperResTests(unittest.TestCase):
     def test_limits_and_checksum(self):
         big = np.zeros((1600, 1600, 3), np.uint8)
         for args in ((self.low, 3), (self.low, 1), (self.low, 2, 'learned'), (self.low, 2, 'sr_ai', 1.1),
-                     (self.low, 2, 'sr_ai', float('nan')), (big, 4), (self.low.astype(float), 2)):
+                     (self.low, 2, 'sr_ai', float('nan')), (self.low, 2, 'sr_ai', 1., -.1),
+                     (self.low, 2, 'sr_ai', 1., float('nan')), (big, 4), (self.low.astype(float), 2)):
             with self.assertRaises(ValueError):
                 upscale_rgb(*args)
         with patch.object(Path, 'read_bytes', return_value=b'bad'), self.assertRaisesRegex(RuntimeError, 'SHA-256'):
             superres._load()
+        superres.model_bytes(superres.MILD_MODEL, superres.MILD_SHA256)
 
     def test_benchmark_keeps_bicubic_baseline(self):
         for kind in ('sr_clean', 'sr_phone'):
@@ -164,9 +188,19 @@ class UpscaleApiTests(unittest.TestCase):
     def test_invalid_requests(self):
         rgb = photo()[:30, :30]
         for args in ({}, {'scale': '1'}, {'scale': '3'}, {'scale': '2', 'method': 'learned'},
-                     {'scale': '2', 'strength': 'nan'}, {'scale': '2', 'strength': 'x'}):
+                     {'scale': '2', 'strength': 'nan'}, {'scale': '2', 'strength': 'x'}, {'scale': '2', 'denoise': '1.2'}, {'scale': '2', 'denoise': 'x'}):
             with self.subTest(args=args):
                 self.assertEqual(self.post('/api/upscale', rgb, **args).status_code, 400)
+
+    def test_denoise_reaches_the_network(self):
+        rgb = photo()[:40, :40]
+        images = [self.post('/api/upscale', rgb, scale='2', **f).data for f in ({}, {'denoise': '1'}, {'denoise': '0'})]
+        self.assertEqual(images[0], images[1])
+        self.assertNotEqual(images[0], images[2])
+        scores = [self.post('/api/benchmark', photo(), scale='2', methods='sr_ai', denoise=d).get_json()['items']
+                  for d in '10']
+        self.assertEqual(scores[0][0]['psnr'], scores[1][0]['psnr'])  # bicubic
+        self.assertNotEqual(scores[0][1]['psnr'], scores[1][1]['psnr'])
 
     def test_benchmark_route(self):
         r = self.post('/api/benchmark', photo(), scale='4', methods='sr_text,sr_lanczos', degradation='sr_phone')

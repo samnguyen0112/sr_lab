@@ -114,8 +114,10 @@ h2{font-size:18px;line-height:1.3;letter-spacing:-.42px;margin:0;font-weight:660
 .method[aria-pressed=true] .mark svg{visibility:visible}
 :is(#description,#vDescription){font-size:12px;color:var(--muted);min-height:35px;line-height:1.5;margin:10px 1px 0}
 :is(#strengthWrap,#vStrengthWrap){padding:12px 0 0;margin-top:12px;border-top:1px solid var(--line)}
-:is(#strengthValue,#vStrengthValue){color:var(--green);font-weight:650;font-size:13px}
-:is(#strength,#vStrength){width:100%;margin:8px 0 0;cursor:pointer;height:16px}
+#denoiseWrap{margin-top:10px}
+#denoiseNote{font-size:12px;color:var(--muted);line-height:1.45;margin:5px 0 0}
+:is(#strengthValue,#denoiseValue,#vStrengthValue){color:var(--green);font-weight:650;font-size:13px}
+:is(#strength,#denoise,#vStrength){width:100%;margin:8px 0 0;cursor:pointer;height:16px}
 :is(#run,#vRun),:is(#bench,#vBench){width:100%;font-size:14px}
 :is(#run,#vRun){background:var(--green);color:white;height:47px;margin-top:17px}
 :is(#run,#vRun):not(:disabled):hover{background:#034f42}
@@ -404,6 +406,7 @@ aside{padding:15px 17px}
 <div id="recommend" hidden><div class="between"><span>Gợi ý từ ảnh</span><button id="analyze" title="Phân tích tại chỗ, chưa chỉnh sửa ảnh">Phân tích</button></div><p id="analysis" role="status"></p></div>
 </div>
 <div id="strengthWrap"><div class="between"><label for="strength" class="label">Độ mạnh</label><output id="strengthValue" for="strength">55%</output></div><input id="strength" type="range" min="0" max="100" step="1" value="55"></div>
+<div id="denoiseWrap" hidden><div class="between"><label for="denoise" class="label">Mức khử nhiễu của AI</label><output id="denoiseValue" for="denoise">100%</output></div><input id="denoise" type="range" min="0" max="100" step="5" value="100" aria-describedby="denoiseNote"><p id="denoiseNote"></p></div>
 <div id="blurTools" hidden>
 <p class="label">Dạng mờ cần khử</p>
 <div id="blurMode" class="seg" role="group" aria-label="Dạng mờ cần khử"><button id="gaussian" aria-pressed="true">Mờ mềm</button><button id="directional" aria-pressed="false">Rung có hướng</button></div>
@@ -486,7 +489,7 @@ aside{padding:15px 17px}
 <li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Bấm <b>Ước lượng từ ảnh</b> để tool tự tìm góc và độ dài; cách này chỉ đúng khi tay rung gần như thẳng. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
 <li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
 <li><b>Tải PNG</b> để lưu phương pháp đang chọn trong mục Kết quả. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100% hay 200% không làm thay đổi tệp tải về.</li>
-<li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
+<li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> trộn hai bản huấn luyện của cùng mạng: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này chỉ dùng cho Phóng bằng AI. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
 </ol>
 <p><b>Đo PSNR và SSIM</b> trên ảnh sạch có tối đa 4 MP, không trong suốt. Ứng dụng tạo bản mô phỏng nhiễu, nén hoặc mờ, giữ nguyên kích thước rồi đối chiếu với ảnh sạch. Ảnh mẫu có sẵn bản tham chiếu sạch. Tự động, Tăng chi tiết 1× và các cách chỉnh theo loại ảnh không tham gia kiểm định.</p>
 <p><b>Giới hạn:</b> ảnh tĩnh PNG, JPEG, HEIC, BMP hoặc WebP, dưới 64 MiB. Ảnh trên 16 MP (tối đa 110 MP) được tự thu nhỏ về 16 MP khi mở. Ảnh sau khi phóng tối đa 40 MP: đầu vào tới 10 MP với ×2, 2,5 MP với ×4. Chi tiết hoàn toàn thiếu trong tệp nguồn không thể được xác minh hay khôi phục đúng nguyên trạng.</p>
@@ -553,7 +556,7 @@ const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur");
 const measuring=()=>state.chosen.filter(id=>!excludeBenchmark.has(id));
 const upscaling=()=>state.scale>1;
 const tooBig=()=>upscaling()&&!!state.source&&state.source.w*state.source.h*state.scale**2>MAX_OUTPUT;
-const settings=()=>({scale:state.scale,strength:+$("strength").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0});
+const settings=()=>({scale:state.scale,strength:+$("strength").value/100,denoise:+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0});
 const make=(tag,txt)=>{const node=document.createElement(tag);if(txt!=null)node.textContent=txt;return node};
 const dims=(w,h)=>w+" × "+h;
 const bytes=n=>n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB";
@@ -649,6 +652,8 @@ function update(){
  all("[data-scale]").forEach(b=>pressed(b,+b.dataset.scale===state.scale));
  $("methods").hidden=$("advanced").hidden=upscaling();$("srMethods").hidden=!upscaling();
  $("strengthWrap").hidden=upscaling()&&!["sr_ai","sr_text"].some(k=>state.chosen.includes(k));
+ $("denoiseNote").textContent=(state.multi?"Chỉ dùng cho Phóng bằng AI. ":"")+"Ảnh nhiều nhiễu: để 100%. Ảnh sạch mà lông, vải, cỏ bị mịn quá: kéo về 0–25%.";
+ $("denoiseWrap").hidden=!upscaling()||!state.chosen.includes("sr_ai");
  pressed($("single"),!state.multi);pressed($("multi"),state.multi);
  for(const area of ["methods","advancedMethods","srMethods"])$(area).classList.toggle("multi",state.multi);
  all("#photoTab .method").forEach(b=>pressed(b,state.chosen.includes(b.dataset.method)));
@@ -660,7 +665,7 @@ function update(){
  pressed($("gaussian"),!state.moving);pressed($("directional"),state.moving);
  $("gaussianParams").hidden=state.moving;$("motionParams").hidden=!state.moving;
  $("blurHelp").textContent=state.moving?"Đặt góc theo vệt nhòe: 0° ngang, 90° dọc. Thử vệt ngắn trước để hạn chế bóng đôi.":"Dùng khi cạnh mờ đều. Bắt đầu với 1,2 px. Nếu xuất hiện quầng sáng, giảm σ hoặc độ mạnh.";
- $("strengthValue").value=$("strength").value+"%";
+ for(const k of ["strength","denoise"])$(k+"Value").value=$(k).value+"%";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
  $("runLabel").textContent=state.multi?"So sánh "+n+" phương pháp":({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
@@ -765,11 +770,11 @@ function motionMode(moving){
 }
 $("gaussian").onclick=()=>motionMode(false);
 $("directional").onclick=()=>motionMode(true);
-for(const k of ["strength","angle","motion","blur"])$(k).oninput=parameterChange;
+for(const k of ["strength","denoise","angle","motion","blur"])$(k).oninput=parameterChange;
 $("reset").onclick=()=>{
  state.scale=1;fillDegradations();
  state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.analysis=state.srAnalysis=null;state.motionNote="";$("advanced").open=false;
- for(const [key,value] of Object.entries({strength:55,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
+ for(const [key,value] of Object.entries({strength:55,denoise:100,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
  notify();releaseResults();zoom(0);update();
 };
 function pair(a,b){
@@ -823,7 +828,7 @@ function showBenchmark(data){
  $("stats").textContent=data.scale?"Bicubic là mốc. PSNR đo độ khớp từng điểm ảnh, nên ảnh AI nhìn nét hơn vẫn có thể thấp điểm hơn.":"Dòng đầu là ảnh bị lỗi trước khi phục hồi. "+(data.protocol?.known_kernel?"Các cách khử mờ truyền thống được cấp thông số mờ mô phỏng. ":"")+"Không suy ra chất lượng trên ảnh thật khi chưa có ảnh chuẩn.";
  $("rows").replaceChildren();
  const options=settings(),kind=data.degradation||$("degradation").value;
- const csv=["method,scale,strength,degradation,blur_sigma,motion_length,angle,reference_w,reference_h,degraded_w,degraded_h,psnr_db,ssim,ms,border_px"];
+ const csv=["method,scale,strength,degradation,blur_sigma,motion_length,angle,reference_w,reference_h,degraded_w,degraded_h,psnr_db,ssim,ms,border_px,denoise"];
  const motionStep=steps.find(s=>s.type==="motion");
  const m=motionStep?.length_px??(["blur","mixed"].includes(kind)?0:options.motion),a=motionStep?.angle_deg??options.angle;
  const maxP=Math.max(...res.map(i=>i.psnr_infinite?Infinity:i.psnr??-Infinity)),maxS=Math.max(...res.map(i=>i.ssim??-Infinity));
@@ -834,7 +839,7 @@ function showBenchmark(data){
   if(res.length>1&&item.ssim===maxS)std.className="best";
   tr.append(make("td",item.method==="input"?"Trước xử lý":(methods[item.method]?.[0]||item.method)),ptd,std,make("td",item.method==="input"?"—":item.ms.toFixed(1)));
   $("rows").append(tr);
-  csv.push([item.method,data.scale||1,options.strength,kind,options.blur,m,a,data.reference.width,data.reference.height,data.degraded.width,data.degraded.height,psnr,item.ssim,item.ms,data.protocol?.border_px].join(","));
+  csv.push([item.method,data.scale||1,options.strength,kind,options.blur,m,a,data.reference.width,data.reference.height,data.degraded.width,data.degraded.height,psnr,item.ssim,item.ms,data.protocol?.border_px,item.method==="sr_ai"?options.denoise:""].join(","));
  }
  if(reportUrl)URL.revokeObjectURL(reportUrl);
  reportUrl=URL.createObjectURL(new Blob([csv.join("\r\n")],{type:"text/csv;charset=utf-8"}));$("csv").href=reportUrl;

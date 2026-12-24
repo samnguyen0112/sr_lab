@@ -54,9 +54,13 @@ Kiểm thử từ thư mục app: `python -m unittest discover -s tests -p test_
 | File | Kích thước | SHA-256 |
 |---|---:|---|
 | realesrgan-x4v3-phases.onnx | 4.860.448 byte | `8b0aeecc789485dfd3b1f41ab0534d867ff666c9dbb82b53e78a43e42233544f` |
+| realesrgan-wdn-x4v3-phases.onnx | 4.860.448 byte | `4640daf960d3a95c47548366541f75c4db33b11f71352bc0399b0bc477a6019e` |
+
+File thứ hai chuyển từ checkpoint [`realesr-general-wdn-x4v3.pth`](https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-wdn-x4v3.pth) (4.885.111 byte, SHA-256 `1641f8c4464b9f097c9fdda5589273713f67cf59f3d909e0bd688f0cee269dca`), cùng bản phát hành v0.2.5.0 và cùng giấy phép. Hai file có cùng kiến trúc, chỉ khác trọng số: bản này khử nhiễu nhẹ. `engine.py` trộn trọng số của hai file theo thanh **Mức khử nhiễu của AI**.
 
 Tái tạo bằng cùng môi trường ở mục trên:
 
 ```text
 python convert_realesr_x4.py realesr-general-x4v3.pth --output rebuilt-x4.onnx
+python convert_realesr_x4.py realesr-general-wdn-x4v3.pth --wdn --output rebuilt-wdn-x4.onnx
 ```

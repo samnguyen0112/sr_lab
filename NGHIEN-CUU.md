@@ -55,6 +55,39 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 
 **Giới hạn.** Chữ nhỏ có thể bị vẽ thành ký tự khác, lông và vân mịn bị làm phẳng. Bộ thử chỉ có 5 ảnh suy giảm mô phỏng, chưa có ảnh điện thoại thật và chưa đo LPIPS. Nên bổ sung Set5, Set14 hoặc DIV2K nếu cần so với các bài báo.
 
+### Mức khử nhiễu của AI
+
+**Vấn đề.** Bản general-x4v3 luôn khử nhiễu mạnh. Trên ảnh sạch, nó coi lông, hạt phim và vân mịn là nhiễu rồi làm phẳng.
+
+**Cách làm** (`engine._mix`). Tác giả Real-ESRGAN công bố hai bản huấn luyện của cùng một mạng: `x4v3` khử nhiễu mạnh, `wdn-x4v3` khử nhẹ. Trộn **trọng số** của hai mạng, không phải trộn hai ảnh kết quả:
+
+`W = d × W_x4v3 + (1 − d) × W_wdn`, với d là mức khử nhiễu.
+
+Đây là nội suy mạng ([Deep Network Interpolation, Wang và cộng sự, CVPR 2019](https://arxiv.org/abs/1811.10515)), cũng là cách tùy chọn `--denoise_strength` của tác giả hoạt động. Ưu điểm: mức nào cũng chỉ chạy mạng một lần, nên không chậm hơn; mỗi mức mới chỉ cần khoảng 1 giây chuẩn bị trên GPU. So với PyTorch dùng hai checkpoint gốc ở năm mức d, sai khác tuyệt đối tối đa là 2,4 × 10⁻⁵.
+
+**Kết quả** trên 15 ảnh: 5 ảnh ở bảng đầu mục 5, thêm 6 ảnh của scikit-image và scikit-learn (grass, gravel, brick, camera, china, flower) và 4 ảnh nền Windows. Cắt giữa tối đa 384 px. "Nhiễu" là mờ + thu nhỏ + nhiễu σ + JPEG Q90. PSNR trung bình (dB) ở Độ mạnh 100%:
+
+| Phép thử | Bicubic | Khử nhiễu 0% | 50% | 100% (mặc định) | Số ảnh mà 0% hơn 100% |
+|---|---|---|---|---|---|
+| ×2, chỉ thu nhỏ | 32,09 | **30,56** | 29,76 | 29,28 | 12/15 |
+| ×2, nhiễu σ = 6 | 28,51 | 28,66 | **29,34** | 29,19 | 7/15 |
+| ×2, nhiễu σ = 12 | 26,47 | 26,84 | 28,37 | **28,52** | 3/15 |
+| ×4, chỉ thu nhỏ | 27,92 | **26,59** | 26,06 | 25,88 | 10/15 |
+| ×4, nhiễu σ = 6 | 25,52 | 25,13 | **25,93** | 25,88 | 6/15 |
+| ×4, nhiễu σ = 12 | 24,18 | 23,58 | 25,23 | **25,55** | 1/15 |
+
+(Chữ đậm là mức khử nhiễu tốt nhất, không tính bicubic.)
+
+**Đọc kết quả.**
+- Ảnh sạch hợp với khử nhẹ, ảnh nhiễu cần khử mạnh. Vì vậy đây là thanh trượt chứ không phải một con số cố định. Tác giả đặt mặc định 50%; SR Lab để 100% cho khớp với các bảng số liệu khác trong tài liệu này.
+- Ở ảnh sạch, bản khử mạnh vẽ cạnh gắt hơn ảnh gốc: năng lượng tần số cao bằng 1,16 lần ảnh gốc (×2), còn bản khử nhẹ là 1,02 lần. Điều này phù hợp với việc PSNR ở 0% cao hơn.
+- SSIM ở ảnh sạch gần như không đổi (0,891 so với 0,887 ở ×2), ở ảnh nhiễu σ = 12 thì 0% kém hẳn (0,694 so với 0,839).
+- Ở Độ mạnh 50%, khác biệt nhỏ hơn: với ảnh sạch ×2, 0% chỉ hơn 100% ở 6/15 ảnh.
+
+**Vân giữ lại không có nghĩa là vân đúng.** Trên vùng vân mịn của 7 ảnh (28 phép thử), độ tương quan với ảnh gốc ở 0% thấp hơn ở 100% trong 21 phép thử. Ảnh nhìn tự nhiên hơn vì còn hạt và lông, nhưng từng sợi vẫn là phỏng đoán.
+
+**Không dùng cho Chữ & tài liệu.** Trên 4 trang chữ tiếng Việt, 100% cho PSNR cao nhất ở cả bốn phép thử (×2/×4, sạch/điện thoại), nên chế độ đó luôn dùng 100%. Tab Video và Phục hồi AI ở 1× cũng chưa có thanh này.
+
 ### Chế độ Chữ & tài liệu
 
 **Vấn đề.** AI 100% vẽ nét chữ sắc nhưng sai: dấu chấm của chữ i biến mất, dấu ngã thành dấu ngang. Mạng không bị buộc phải khớp với ảnh nhỏ đã cho.

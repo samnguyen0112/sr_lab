@@ -4,13 +4,16 @@ convert_realesr.py averages the 16 subpixel phases of the last convolution and
 so stays on the input grid. This script keeps all of them: the graph returns
 48 = 3 colours × 16 phases per input pixel. superres.py arranges those phases
 into new pixels (PixelShuffle) and adds the enlarged input.
+
+With --wdn it converts realesr-general-wdn-x4v3 instead: the same network,
+trained to keep more grain. The app mixes the weights of both.
 """
 from __future__ import annotations
 from pathlib import Path
 import argparse, hashlib
 from onnx import TensorProto, helper as H, checker, numpy_helper as N
 
-from convert_realesr import SOURCE_SHA, load
+from convert_realesr import SOURCE_SHA, WDN_SHA, load
 
 
 def build(p):
@@ -41,8 +44,9 @@ def build(p):
 if __name__ == '__main__':
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument('source', type=Path)
+    a.add_argument('--wdn', action='store_true')
     a.add_argument('--output', type=Path, default=Path('realesrgan-x4v3-phases.onnx'))
     args = a.parse_args()
-    raw = build(load(args.source, SOURCE_SHA))
+    raw = build(load(args.source, WDN_SHA if args.wdn else SOURCE_SHA))
     args.output.write_bytes(raw)
     print(args.output, len(raw), hashlib.sha256(raw).hexdigest())

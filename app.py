@@ -1,5 +1,6 @@
 """SR Lab v4: photo restoration at 1×, photo and video super resolution at ×2/×4. Localhost only."""
 from contextlib import contextmanager
+from functools import partial
 from io import BytesIO
 from pathlib import Path
 from time import perf_counter
@@ -126,14 +127,18 @@ def sr_scale():
     return int(scale)
 
 
-def sr_strength():
+def sr_share(name,label):
     try:
-        strength = float(request.form.get('strength','1'))
+        share = float(request.form.get(name,'1'))
     except ValueError:
-        strength = math.nan
-    if not 0 <= strength <= 1:
-        raise ValueError('Độ mạnh phải trong khoảng 0–100%.')
-    return strength
+        share = math.nan
+    if not 0 <= share <= 1:
+        raise ValueError(f'{label} phải trong khoảng 0–100%.')
+    return share
+
+
+def sr_settings():
+    return sr_scale(), sr_share('strength','Độ mạnh'), sr_share('denoise','Mức khử nhiễu')
 
 
 def parameters():
@@ -188,14 +193,14 @@ def analyze_endpoint():
 
 @app.post('/api/upscale')
 def upscale_endpoint():
-    scale, strength = sr_scale(), sr_strength()
+    scale, strength, denoise = sr_settings()
     method = request.form.get('method','sr_ai')
     if method not in SR_METHODS:
         raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
     rgb,alpha,profile = read_image()
     with work():
         t = perf_counter()
-        result = upscale_rgb(rgb,scale,method,strength)
+        result = upscale_rgb(rgb,scale,method,strength,denoise)
         elapsed = (perf_counter()-t)*1000
         if alpha is not None:
             alpha = interpolate(alpha,scale)
@@ -234,7 +239,7 @@ def restore_endpoint():
 def benchmark_endpoint():
     upscaling = request.form.get('scale','1') != '1'
     if upscaling:
-        scale, strength = sr_scale(), sr_strength()
+        scale, strength, denoise = sr_settings()
         default, allowed, kinds = 'sr_ai,sr_lanczos', SR_METHODS, SR_DEGRADATIONS
     else:
         strength, params = parameters()
@@ -253,7 +258,7 @@ def benchmark_endpoint():
         raise ValueError('Benchmark cần ảnh tham chiếu đục, không có vùng trong suốt.')
     with work():
         if upscaling:
-            report = benchmark_sr(rgb,methods,scale,strength,degradation,upscale_rgb)
+            report = benchmark_sr(rgb,methods,scale,strength,degradation,partial(upscale_rgb,denoise=denoise))
         else:
             report = benchmark_restore(rgb,methods,strength,degradation,params,restore_image)
     return jsonify(report)
