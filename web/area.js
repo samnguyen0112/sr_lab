@@ -116,11 +116,11 @@ function areaView(){
  if(editing)areaPrepare();else $("areaRing").hidden=true;
 }
 function areaUpdate(){
- const ready=areaReady(),marked=area.share>0,shown=areaActive()&&!!state.outputs.size,paused=area.on&&marked&&upscaling()&&!batch.items.length;
- $("areaWrap").hidden=!ready&&!paused;$("areaSeg").hidden=paused;
- pressed($("areaOff"),!area.on);pressed($("areaOn"),area.on);
- $("areaNote").hidden=!area.on;$("areaEdit").hidden=!shown;
- $("areaNote").textContent=paused?"Khi phóng, cả ảnh được xử lý. Muốn phóng ảnh đã chỉnh theo vùng: ở Giữ 1×, xử lý xong thì bấm Chỉnh tiếp từ ảnh này rồi mới phóng.":marked?"Đã chọn khoảng "+(area.share<.01?"dưới 1":Math.round(100*area.share))+"% ảnh. Phần còn lại giữ nguyên.":"Chưa chọn chỗ nào. Hãy chạm hoặc tô lên ảnh.";
+ const marked=area.share>0,cut=cropActive(),shown=(areaActive()||cut)&&!!state.outputs.size,paused=area.on&&marked&&upscaling()&&!batch.items.length;
+ $("areaWrap").hidden=!cropReady();$("areaOn").hidden=upscaling();
+ pressed($("areaOff"),!areaActive()&&!cut);pressed($("areaOn"),areaActive());pressed($("cropOn"),cut);
+ $("areaNote").hidden=!areaActive()&&!paused&&!cut;$("areaEdit").hidden=!shown;$("areaEdit").textContent=cut?"Sửa khung cắt":"Sửa vùng chọn";
+ $("areaNote").textContent=cut?"Chỉ lấy phần trong khung: "+dims(crop.box.w,crop.box.h)+" px. Phần ngoài khung bị bỏ khỏi ảnh kết quả, tệp gốc giữ nguyên.":paused?"Khi phóng, cả ảnh được xử lý. Muốn phóng ảnh đã chỉnh theo vùng: ở Giữ 1×, xử lý xong thì bấm Chỉnh tiếp từ ảnh này rồi mới phóng.":marked?"Đã chọn khoảng "+(area.share<.01?"dưới 1":Math.round(100*area.share))+"% ảnh. Phần còn lại giữ nguyên.":"Chưa chọn chỗ nào. Hãy chạm hoặc tô lên ảnh.";
  for(const b of all("[data-tool]"))if(b.tagName==="BUTTON")pressed(b,b.dataset.tool===area.tool);
  const [min,max]=areaLimits[area.tool];
  Object.assign($("areaSize"),{min,max});$("areaSize").value=area.size[area.tool];$("areaSizeValue").value=area.size[area.tool]+"%";
@@ -176,8 +176,8 @@ function areaMode(on){
  area.on=on;if(on)$("advanced").open=true;
  parameterChange();
 }
-$("areaOff").onclick=()=>areaMode(false);
-$("areaOn").onclick=()=>areaMode(true);
+$("areaOff").onclick=()=>{cropMode(false);areaMode(false)};
+$("areaOn").onclick=()=>{cropMode(false);areaMode(true)};
 $("areaEdit").onclick=()=>{parameterChange();$("stage").scrollIntoView({block:"nearest"})};
 for(const b of all("#areaBar [data-tool]"))b.onclick=()=>{area.tool=b.dataset.tool;update()};
 $("areaSize").oninput=()=>{area.size[area.tool]=+$("areaSize").value;update()};

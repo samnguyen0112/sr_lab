@@ -289,9 +289,9 @@ def _grainless(rgb: np.ndarray) -> bool:
     return bool(lit.any()) and float(np.mean(np.all(left==right,axis=2)[lit]))>=ALIKE_CLEAN
 
 
-def _blur_limit(gray: np.ndarray) -> float:
+def _blur_limit(gray: np.ndarray, full: int = 0) -> float:
     # Full-size phone photos are always a little soft at pixel level.
-    return BLUR_SIGMA if gray.size<=4_000_000 else BLUR_SIGMA_LARGE
+    return BLUR_SIGMA if max(gray.size,full)<=4_000_000 else BLUR_SIGMA_LARGE
 
 
 def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict]:
@@ -348,8 +348,11 @@ def denoise_level(rgb: np.ndarray, scale: float = 1) -> float:
     return float(np.clip(round(4*(LIGHTEST+(1-LIGHTEST)*need))/4,LIGHTEST,1.))
 
 
-def analyze(rgb: np.ndarray, explain: bool = True) -> dict:
-    """The method to use and why. Without explain, the reason leaves out what takes extra time to find out."""
+def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
+    """The method to use and why. Without explain, the reason leaves out what takes extra time to find out.
+
+    full is the pixel count of the photo that rgb was cut from, if it was.
+    """
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     h,w=gray.shape
     patches=list(_crops(gray))
@@ -365,9 +368,12 @@ def analyze(rgb: np.ndarray, explain: bool = True) -> dict:
     blur=_blur(gray)
     limit=_blur_limit(gray)
     blurred=blur is not None and blur>=limit
+    # A dark part of a large photo is brightened like the whole one. Other soft
+    # cuts keep the stricter limit: the network cleans them better.
+    too_soft=blurred and blur>=_blur_limit(gray,full)
     motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
-    if dark and not blurred and not (motion and motion["sure"]):
+    if dark and not too_soft and not (motion and motion["sure"]):
         from shadows import grain_step
         grainy=explain and grain_step(rgb,dark)>=.15
         method,strength,reason="shadows",dark,(
@@ -405,9 +411,9 @@ def analyze(rgb: np.ndarray, explain: bool = True) -> dict:
             "face_count":face,"softness":None if blur is None else round(blur,2),"contrast":round(contrast,2)}}
 
 
-def resolve_auto(rgb: np.ndarray, strength: float, params: dict | None) -> tuple[str, float, dict]:
+def resolve_auto(rgb: np.ndarray, strength: float, params: dict | None, full: int = 0) -> tuple[str, float, dict]:
     """Turn "auto" into a concrete method, strength and blur settings."""
-    choice=analyze(rgb,explain=False)
+    choice=analyze(rgb,explain=False,full=full)
     params=dict(params or {})
     if choice["method"]=="deblur":
         params.update(motion=float(choice["motion"]["length"]),angle=float(choice["motion"]["angle"]))

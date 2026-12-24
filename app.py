@@ -18,6 +18,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from area import blend_area, read_area
 from batch import SaveError, photos, save, set_output_root
+from crop import read_crop
 from engine import InferenceError
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
@@ -67,7 +68,7 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/<any(video,batch,area):name>.js')
+@app.get('/<any(video,batch,area,crop):name>.js')
 def script(name):
     return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
 
@@ -113,8 +114,15 @@ def capture_date(src):
 
 
 def read_image(shrink=False):
-    """Pixels, transparency, and what the result keeps from the file: colour profile and capture date."""
+    """Pixels, transparency, and what the result keeps from the file: colour profile and capture date.
+
+    With the form field "crop", only that part of the photo. g.full is then
+    the pixel count of the whole photo, otherwise 0.
+    """
     file = request.files.get('image')
+    crop = request.form.get('crop')
+    if crop is not None and shrink:
+        raise ValueError('Cắt vùng chỉ dùng cho từng ảnh, không dùng cho danh sách.')
     if file is None:
         raise ValueError('Hãy chọn một ảnh PNG, JPG, HEIC, WebP hoặc BMP.')
     with Image.open(file.stream) as src:
@@ -128,8 +136,11 @@ def read_image(shrink=False):
         if fit < 1 and not shrink:
             raise ValueError('Ảnh vượt giới hạn 16 megapixel hoặc 16.000 px mỗi chiều.')
         g.shrunk = fit < 1
+        g.full = 0 if crop is None else w*h
         meta = capture_date(src)
         src = ImageOps.exif_transpose(src)
+        if crop is not None:
+            src = src.crop(read_crop(crop,src.height,src.width))  # keeps src.info
         if src.mode in ('RGB','RGBA') and src.info.get('icc_profile'):
             meta['icc_profile'] = src.info['icc_profile']
         alpha = None
@@ -277,7 +288,7 @@ def analyze_endpoint():
     parameters()
     rgb,_,_=read_image()
     with WORK:
-        return jsonify(analyze(rgb))
+        return jsonify(analyze(rgb,full=g.full))
 
 
 @app.post('/api/upscale')
@@ -333,13 +344,15 @@ def restore_endpoint():
     marked = request.files.get('area')
     if marked and batch_id():
         raise ValueError('Vùng chọn chỉ dùng cho từng ảnh, không dùng cho danh sách.')
+    if marked and 'crop' in request.form:
+        raise ValueError('Chỉ dùng một trong hai: Vùng chọn hoặc Cắt vùng.')
     area = read_area(marked,*rgb.shape[:2]) if marked else None
     with work(), only(area):
         t = perf_counter()
         actual, applied_strength = method, strength
         if method=='auto' and strength:
             from recommendations import resolve_auto
-            actual,applied_strength,params=resolve_auto(rgb,strength,params)
+            actual,applied_strength,params=resolve_auto(rgb,strength,params,g.full)
             denoise = 1.
         picked = None
         if denoise is None:

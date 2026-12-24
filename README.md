@@ -44,7 +44,7 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
   - **Khử nhiễu AI** hợp với ảnh nhiều hạt, **Giảm nén AI** hợp với ảnh nén nặng nhưng cải thiện ít. Ảnh sạch thì chọn **Phóng luôn**: phục hồi thừa làm mất chi tiết.
   - Với danh sách nhiều ảnh, hãy để **Tự động**, vì góc rung chọn tay sẽ áp dụng cho mọi ảnh.
   - Không có **Phục hồi AI** ở đây: nó dùng cùng mạng với bước phóng, chạy hai lần cho kết quả kém hơn.
-- Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2, 4,4 MP với ×3 và 2,5 MP với ×4; ×1,5 nhận mọi ảnh mở được. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×1,5 và ×2, 3–4 giây với ×3 và ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
+- Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2, 4,4 MP với ×3 và 2,5 MP với ×4; ×1,5 nhận mọi ảnh mở được. Ảnh lớn hơn (điện thoại thường chụp 12 MP) thì dùng [Cắt vùng](#cắt-một-vùng) để phóng riêng một phần. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×1,5 và ×2, 3–4 giây với ×3 và ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
 - **Mức khử nhiễu của AI** (cho Phóng bằng AI và Phục hồi AI 1×) mặc định **Tự động**: tool đo hạt, độ mờ và vân của từng ảnh rồi chọn 25, 50, 75 hoặc 100%; phóng trên ×2 thì luôn chọn 100%. Mức đã chọn hiện ở dòng Kết quả. Kéo thanh để tự chỉnh, bấm **Tự động** để quay lại: 0–25% giữ lông, vải, cỏ; 100% cho ảnh nhiều hạt hoặc mờ. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
 - **Gợi ý phóng to:** ở Giữ 1×, ảnh có cạnh dài từ 1280 px trở xuống có nút phóng nhanh ngay dưới kích thước: ×4 nếu tới 640 px, ×2 nếu lớn hơn.
 - Mức xem **400%** để soi từng điểm ảnh. Đổi mức xem vẫn giữ chỗ đang nhìn ở giữa khung.
@@ -69,6 +69,20 @@ Dùng khi chỉ một phần ảnh cần sửa, ví dụ khử hạt bầu trờ
 - **Muốn phóng ảnh đã chỉnh:** bấm **Chỉnh tiếp từ ảnh này** trước, rồi mới chọn mức phóng.
 - **Chạm chọn dựa vào màu, không nhận ra vật thể.** Tường cùng màu với da có thể bị chọn lẫn; dùng **Tẩy** để bỏ ra.
 - Chỉ dùng cho từng ảnh ở 1×, không dùng cho danh sách nhiều ảnh hay video. Phép đo PSNR & SSIM vẫn tính trên cả ảnh.
+
+## Cắt một vùng
+
+Dùng khi chỉ cần một người, một vật hay một chi tiết ở xa: tool cắt đúng phần đó từ ảnh gốc rồi phục hồi hoặc phóng, nên nhanh hơn và không vướng giới hạn 40 MP. Ví dụ, một vùng 1081 × 658 px trong ảnh 12 MP phóng ×4 mất khoảng 4–6 giây trên máy đã thử.
+
+1. Chọn **Áp dụng cho: Cắt vùng**, ở **Giữ 1×** hay mức phóng nào cũng được. Khung cắt hiện trên ảnh.
+2. Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ, kéo ngoài khung để vẽ khung mới. Phím mũi tên dời từng điểm ảnh, giữ thêm **Shift** thì dời 10 điểm. **Đặt lại khung** đưa khung về giữa ảnh, **Hủy cắt** trở lại cả ảnh.
+3. **Vùng cắt** ghi kích thước khung, **Kích thước ảnh ra** ghi kích thước kết quả: khung 600 × 800 phóng ×2 thành 1200 × 1600. Chạy xong, bấm **Sửa khung cắt** để chỉnh lại.
+
+- **Mọi bước chỉ thấy phần trong khung:** Phân tích, Tự động, Trước khi phóng và phép đo PSNR & SSIM. Vì vậy gợi ý có thể khác với khi chạy cả ảnh: vùng cắt tối được nâng sáng dù cả ảnh không tối, vùng cắt hơi mềm thường được chuyển sang Phục hồi AI.
+- **Khác với Vùng chọn:** Vùng chọn giữ cả ảnh và chỉ sửa phần được tô; Cắt vùng bỏ hẳn phần ngoài khung. Mỗi lần chỉ dùng một trong hai. Muốn dùng cả hai, cắt trước, bấm **Chỉnh tiếp từ ảnh này**, rồi tô vùng chọn.
+- Mỗi cạnh khung cần ít nhất 16 px. Mở ảnh khác hoặc bấm **Chỉnh tiếp từ ảnh này** thì khung được bỏ. Tệp gốc không đổi; kết quả giữ độ trong suốt, hồ sơ màu và ngày chụp.
+- Khi xem 100% trở lên, kéo ngoài khung là di chuyển ảnh. Trên màn hình cảm ứng, chỉnh bằng góc và cạnh khung.
+- Chỉ dùng cho từng ảnh, không dùng cho danh sách nhiều ảnh hay video. Ảnh trên 16 MP được thu nhỏ khi mở, trước khi cắt.
 
 ## Xử lý nhiều ảnh cùng lúc
 

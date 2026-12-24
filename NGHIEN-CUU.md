@@ -514,6 +514,12 @@ Mỗi ô ghi PSNR / SSIM / nhấp nháy:
 
 **Giới hạn.** Chạm chọn không nhận ra vật thể. Tự động và Mức khử nhiễu Tự động đo trên cả ảnh, không riêng vùng chọn.
 
+**Cắt vùng** (`crop.py`, `web/crop.js`). Trang chỉ gửi bốn tọa độ theo điểm ảnh của ảnh đã xoay đúng chiều; máy chủ cắt ngay sau khi giải mã, trước mọi phép đo. Vì vậy kết quả giống hệt khi đưa vào ảnh đã cắt sẵn (có test so từng điểm ảnh), và ảnh không bị nén lại lần nào. Ngoại lệ duy nhất là Tự động ở 1× với vùng tối, xem dưới đây.
+
+*Tự động trên vùng cắt.* Thử 52 vùng 1200 × 900 px từ 13 ảnh gốc điện thoại: không vùng nào bị nhầm là rung. Khoảng một phần năm, đều là vùng hơi mềm, được chuyển sang Phục hồi AI ở 1×, vì ngưỡng độ mờ của ảnh nhỏ (0,8 px) chặt hơn ảnh trên 4 MP (1,1 px). Ở ảnh sân khấu 05, điều này từng chặn luôn bước nâng vùng tối.
+
+*Vùng cắt tối.* Máy chủ báo cho Tự động biết cỡ ảnh gốc, và riêng quyết định nâng vùng tối dùng ngưỡng theo cỡ đó. Thử lại trên 62 vùng (thêm 10 vùng từ 5 ảnh qua Zalo trên 4 MP), đúng ba vùng đổi, đều từ Phục hồi AI sang Nâng vùng tối: hai vùng của ảnh 05 và một vùng có mặt người bị khuất nắng. Đã thử nới ngưỡng cho mọi bước nhưng bỏ: tám vùng không tối khi đó chuyển sang Ảnh điện thoại hoặc Chân dung, nhìn bằng mắt thì còn nhiều hạt hơn và chữ kém nét hơn Phục hồi AI. Sau khi bấm Chỉnh tiếp từ ảnh này, vùng cắt được coi như một ảnh nhỏ bình thường.
+
 ## 10. Hạt ảnh điện thoại và vết nén trong chế độ Tự động
 
 **Vấn đề.** Trên 17 ảnh thật (JPEG, 2–5 MP), Tự động 1× chọn Giảm lỗi JPEG cho cả 17 và ảnh ra gần như y hệt ảnh vào. Có hai nguyên nhân:
