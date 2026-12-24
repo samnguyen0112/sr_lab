@@ -113,13 +113,17 @@ addEventListener("popstate",()=>document.documentElement.classList.remove("full"
 
 // --- Photo list as a strip of thumbnails -----------------------------------
 let thumbs=Promise.resolve();
+async function drawable(file){
+ const img=new Image(),url=URL.createObjectURL(file);img.src=url;
+ try{await img.decode();return img}finally{URL.revokeObjectURL(url)}
+}
 function thumb(item){
  // One after another: reading a 12 MP photo takes tens of MB of memory for a moment.
  if(item.thumb||!phone.matches)return;
  const c=item.thumb=make("canvas");c.width=c.height=168;item.open.prepend(c);
  thumbs=thumbs.then(async()=>{
-  const pic=await createImageBitmap(item.file),k=168/Math.min(pic.width,pic.height),w=pic.width*k,h=pic.height*k,x=c.getContext("2d");
-  x.imageSmoothingQuality="high";x.drawImage(pic,(168-w)/2,(168-h)/2,w,h);pic.close();
+  const pic=await createImageBitmap(item.file).catch(()=>drawable(item.file)),k=168/Math.min(pic.width,pic.height),w=pic.width*k,h=pic.height*k,x=c.getContext("2d");
+  x.imageSmoothingQuality="high";x.drawImage(pic,(168-w)/2,(168-h)/2,w,h);pic.close?.();
  }).catch(()=>{c.hidden=true}); // the row then shows its number
 }
 

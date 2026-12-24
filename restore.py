@@ -7,7 +7,7 @@ import numpy as np
 from photo import finish_photo
 
 RESTORATION_METHODS = ("denoise", "ml_denoise", "deblock", "jpeg_ai", "deblur", "restore", "learned")
-METHODS = (*RESTORATION_METHODS, "photo", "portrait", "landscape", "phone", "shadows", "tone", "auto", "detail")
+METHODS = (*RESTORATION_METHODS, "photo", "portrait", "landscape", "phone", "shadows", "tone", "letters", "auto", "detail")
 MAX_PIXELS = 16_000_000
 MAX_SIDE = 16_000
 DEFAULTS = {"blur": 1.2, "motion": 0.0, "angle": 0.0}
@@ -122,6 +122,9 @@ def restore_image(rgb: np.ndarray, method: str, strength: float = .55,
     if method=="tone":
         from tone import tone_rgb
         return tone_rgb(rgb,strength)
+    if method=="letters":
+        from letters import letters_rgb
+        return letters_rgb(rgb,strength)
     if method=="photo":
         return finish_photo(rgb,strength)
     if method=="denoise":

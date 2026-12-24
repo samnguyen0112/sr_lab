@@ -66,6 +66,7 @@ nav{gap:14px}
 :is(#board,#vBoard){position:relative;margin:auto;flex:none;box-shadow:0 5px 28px #04181042;user-select:none;-webkit-user-select:none;--at:50%}
 .layer,.slide{position:absolute;inset:0;background-color:#f8f8f8;background-image:conic-gradient(#ddd 0 25%,transparent 0 50%,#ddd 0 75%,transparent 0);background-size:20px 20px;overflow:hidden}
 .layer :is(img,video){display:block;width:100%;height:100%;pointer-events:none}
+.layer img{dynamic-range-limit:standard} /* an HDR original would outshine every result */
 /* Dragging the divider only moves two layers against each other, so the photo is never drawn again. */
 :is(#front,#vFront){background:none;will-change:transform;transform:translateX(calc(var(--at) - 100%))}
 .slide{will-change:transform;transform:translateX(calc(100% - var(--at)))}
@@ -644,7 +645,7 @@ aside{padding:15px 17px}
 <div id="tabs" role="tablist" aria-label="Loại tệp"><button id="tabPhoto" role="tab" aria-selected="true" aria-controls="photoTab"><svg><use href="#picture"/></svg>Ảnh</button><button id="tabVideo" role="tab" aria-selected="false" aria-controls="videoTab" tabindex="-1"><svg><use href="#film"/></svg><span>Video<span id="vTabNote"></span></span></button></div></div>
 <nav><span class="local"><i></i>Xử lý trên máy</span>
 <button id="help" class="icon" title="Hướng dẫn" aria-label="Hướng dẫn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1.1-2 2.5M12 17h.01"/></svg></button>
-<button class="btn dark" id="open" aria-label="Chọn ảnh"><svg><use href="#upload"/></svg><span>Chọn ảnh</span></button><button class="btn dark" id="vOpen" hidden aria-label="Chọn video"><svg><use href="#upload"/></svg><span>Chọn video</span></button><input id="vFile" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.3gp,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg" hidden><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" multiple hidden></nav>
+<button class="btn dark" id="open" aria-label="Chọn ảnh"><svg><use href="#upload"/></svg><span>Chọn ảnh</span></button><button class="btn dark" id="vOpen" hidden aria-label="Chọn video"><svg><use href="#upload"/></svg><span>Chọn video</span></button><input id="vFile" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.3gp,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg" hidden><input id="file" type="file" accept="image/*,image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" multiple hidden></nav>
 </div></header>
 <main>
 <div id="photoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabPhoto">
@@ -838,6 +839,7 @@ const methods={
  phone:["Ảnh điện thoại","Nhiễu & nén","Giảm nhiễu và vết nén nhẹ. Hữu ích khi ảnh đã qua xử lý hoặc lưu qua ứng dụng chat."],
  shadows:["Nâng vùng tối","Mặt & vùng tối","Làm sáng mặt và chỗ tối, giữ nguyên vùng đang sáng. Nếu ảnh có hạt thì khử hạt trước, vừa đủ để hạt không lộ ra. Giảm độ mạnh nếu ảnh nhạt đi."],
  tone:["Sáng & màu","Ảnh sáng, tươi hơn","Chỉnh sáng, tương phản và màu theo từng ảnh, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên."],
+ letters:["Làm rõ chữ mờ","Màn hình, bảng, giấy","Dùng cho ảnh chụp chữ bị mờ hoặc phóng số. Tách các nét dính nhau, bỏ quầng sáng. Không dùng cho ảnh người, cảnh. Nét đã dính hẳn thì không lấy lại được: đừng dựa vào kết quả để đọc số hay tên."],
  denoise:["Khử nhiễu","Non-local Means","Làm dịu hạt và đốm màu bằng các vùng ảnh tương tự. Giảm độ mạnh nếu mất kết cấu nhỏ."],
  ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu."],
  deblock:["Giảm lỗi JPEG","Vết ô vuông","Xử lý ranh giới khối nén. Khi không phát hiện lưới JPEG rõ ràng, kết quả có thể không đổi."],
@@ -856,8 +858,8 @@ const degradations={
  restore:[["noise","Nhiễu hạt"],["jpeg","Nén JPEG"],["blur","Mờ mềm"],["motion","Rung có hướng"],["mixed","Hỗn hợp"]],
  upscale:[["sr_clean","Chỉ thu nhỏ"],["sr_phone","Thu nhỏ + mờ, nhiễu, JPEG"]]
 };
-const presets=new Set(["auto","learned","shadows","tone","portrait","landscape","phone"]);
-const excludeBenchmark=new Set(["auto","shadows","tone","portrait","landscape","phone","photo","detail"]);
+const presets=new Set(["auto","learned","shadows","tone","letters","portrait","landscape","phone"]);
+const excludeBenchmark=new Set(["auto","shadows","tone","letters","portrait","landscape","phone","photo","detail"]);
 const defaults=["learned","deblur","restore"];
 const useCaseDefault=["auto"];
 const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,denoiseAuto:true,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,srAnalysis:null,motionNote:"",active:null};
@@ -1059,6 +1061,8 @@ function update(){
  batchUpdate();areaUpdate();cropView();viewUpdate(views.photo);
  $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":problem?problem:upscaling()?"Ở 0%, AI không được dùng. Phóng bằng AI cho kết quả như bicubic, Chữ & tài liệu chỉ nội suy rồi đối chiếu ảnh gốc.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
 }
+// What read_image in app.py makes of a photo above the limit.
+function sizeFor(w,h){const fit=Math.min(1,Math.sqrt(16000000/(w*h)),16000/Math.max(w,h));return [w,h].map(n=>Math.max(1,Math.trunc(n*fit)))}
 async function load(file,force,from){
  if(!file||(busy()&&!force))return;
  notify();state.reading=true;update();
@@ -1067,24 +1071,26 @@ async function load(file,force,from){
   if(file.size>=64*1024*1024)throw Error("Tệp quá lớn. Mỗi yêu cầu phải dưới 64 MiB.");
   // Browsers cannot show HEIC, and Windows often reports no type for it.
   const heic=/^image\/hei[cf]/.test(file.type)||/\.hei[cf]$/i.test(file.name);
+  if(/dng/i.test(file.type)||/\.dng$/i.test(file.name))throw Error("Chưa mở được ảnh RAW (DNG). Khi chọn ảnh trên iPhone, đổi Định dạng trong mục Tùy chọn thành Tương thích nhất.");
   if(!heic&&file.type&&!["image/jpeg","image/png","image/webp","image/bmp","image/x-ms-bmp"].includes(file.type))throw Error("Hãy chọn ảnh PNG, JPG, HEIC, WebP hoặc BMP tĩnh.");
-  const show=async()=>{url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();return [img.naturalWidth,img.naturalHeight]};
-  const convert=async()=>{
-   $("fileMeta").textContent="Đang mở ảnh…";
-   const body=new FormData();body.append("image",file);
+  const show=async pic=>{if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(pic);const img=new Image();img.src=url;await img.decode();return [img.naturalWidth,img.naturalHeight]};
+  // A copy for the screen only. What gets processed is always the file itself, so that a phone
+  // sends the 2 MB it has and not the 14 MB that the same photo takes as PNG.
+  const preview=async()=>{
+   $("fileMeta").textContent="Đang mở ảnh…";shrink=true;
+   const body=new FormData();body.append("image",file);body.append("format","jpg");
    const resp=await fetch("/api/open",{method:"POST",body});
    if(!resp.ok)throw Error((await resp.json().catch(()=>null))?.error||"Không mở được ảnh này.");
-   if(url)URL.revokeObjectURL(url);
-   file=new File([await resp.blob()],file.name,{type:"image/png"});
-   return show();
+   return show(await resp.blob());
   };
-  let [w,h]=heic?await convert():await show();
+  let shrink=false,[w,h]=await show(file).catch(e=>{if(!heic)throw e;return preview()}); // Safari shows HEIC by itself
   if(w*h>16000000||Math.max(w,h)>16000){
-   const before=dims(w,h);[w,h]=await convert();
+   const before=dims(w,h);shrink=true;
+   [w,h]=w*h>25000000?await preview():sizeFor(w,h); // the screen copy also spares the phone's memory
    notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.");
   }
   if(state.source)URL.revokeObjectURL(state.source.url);
-  state.source={file,url,w,h,...from};if(from&&!cropActive())area.image=area.loading=null;else areaClear();cropClear();url=null;batch.shown=null;state.analysis=state.srAnalysis=null;state.motionNote="";
+  state.source={file,url,w,h,shrink,...from};if(from&&!cropActive())area.image=area.loading=null;else areaClear();cropClear();url=null;batch.shown=null;state.analysis=state.srAnalysis=null;state.motionNote="";
   $("fileName").textContent=file===sample?"NASA · Mẫu có nhiễu":file===cleanSample?"NASA · Mẫu sạch":file.name;
   $("fileMeta").textContent=dims(w,h)+" px · "+bytes(file.size)+(from?" · đã chỉnh "+from.steps+" bước":"");
   releaseResults();zoom(0);
@@ -1113,7 +1119,7 @@ for(const [id,[name,family]] of Object.entries(methods)){
  b.append(make("span",name),make("b",family));
  b.onclick=()=>{
   if(state.multi)state.chosen=state.chosen.includes(id)?state.chosen.filter(m=>m!==id):[...state.chosen,id];else state.chosen=[id];
-  if(!state.multi&&!upscaling())$("degradation").value=({auto:"noise",learned:"mixed",portrait:"noise",shadows:"noise",tone:"noise",landscape:"blur",phone:"jpeg",jpeg_ai:"jpeg",denoise:"noise",ml_denoise:"noise",deblock:"jpeg",deblur:state.moving?"motion":"blur",restore:"mixed",photo:"noise"})[id];
+  if(!state.multi&&!upscaling())$("degradation").value=({auto:"noise",learned:"mixed",portrait:"noise",shadows:"noise",tone:"noise",letters:"blur",landscape:"blur",phone:"jpeg",jpeg_ai:"jpeg",denoise:"noise",ml_denoise:"noise",deblock:"jpeg",deblur:state.moving?"motion":"blur",restore:"mixed",photo:"noise"})[id];
   update();
  };
  $(srMethods.includes(id)?"srMethods":presets.has(id)?"methods":"advancedMethods").append(b);
@@ -1254,6 +1260,7 @@ async function request(path,values,signal,file){
  body.append("image",file||(path==="benchmark"&&isDemo()?cleanSample:state.source.file));
  if(state.job)body.append("job",state.job.id);
  for(const [key,value] of Object.entries({...settings(),...values}))body.append(key,value);
+ if(!file&&state.source.shrink)body.append("shrink","1");
  if(!file&&cropActive())body.append("crop",cropField());
  if(path==="restore"&&areaActive())body.append("area",await areaFile(),"area.png");
  const resp=await fetch("/api/"+path,{method:"POST",body,signal});

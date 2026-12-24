@@ -4,6 +4,8 @@ from __future__ import annotations
 import cv2 as cv
 import numpy as np
 
+from runtime import step
+
 # Oklab (Ottosson 2020): lightness and colour can be changed there without shifting the hue,
 # which matters for blue skies. Lightness is 0-1, black to white.
 _TO_CONE = np.array([[.4122214708, .5363325363, .0514459929],
@@ -22,6 +24,8 @@ STRETCH = .26            # and how much steeper that may make the photo at most
 MIDDLE = .62             # brightness that the middle of a dull photo moves toward
 NIGHT = .30, .50         # middle brightness from which a scene is meant to be dark, or is not
 _LIFT = .046             # added to every photo that is neither dark nor very bright
+_QUIET = .02             # detail fainter than this may be grain, so in dark places it must not grow
+_DARK = .45, .65         # brightness up to which that holds fully, and from which not at all
 _STRIPE = 512
 
 
@@ -98,9 +102,11 @@ def tone_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
     h, w = rgb.shape[:2]
     small = _lab(cv.pyrDown(cv.pyrDown(rgb)))[..., 0]  # a quarter of the size, only to measure
     x, y = _curve(small, strength)
+    steeper = np.maximum(np.gradient(y, x)-1, 0).astype(np.float32)  # what the curve adds to contrast
     slope, offset = _local(small)
     out = np.empty_like(rgb)
     for top in range(0, h, _STRIPE):
+        step(top, h)  # a large photo takes seconds; Stop works here too
         lab = _lab(rgb[top:top+_STRIPE])
         light = lab[..., 0]
         # The same rows of the small maps, enlarged.
@@ -109,7 +115,10 @@ def tone_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
                               borderMode=cv.BORDER_REPLICATE) for m in (slope, offset))
         lit = _ramp(light, .15, .40)  # grain and colour specks in dark places stay as they are
         new = np.interp(light, x, y).astype(np.float32)
-        new = np.clip(new+.35*strength*lit*np.clip(light-(a*light+b), -.06, .06), 0, 1)
+        detail = light-(a*light+b)
+        quiet = np.clip(detail, -_QUIET, _QUIET)*(1-_ramp(light, *_DARK))
+        new += .35*strength*lit*(np.clip(detail, -.06, .06)-quiet)-np.interp(light, x, steeper).astype(np.float32)*quiet
+        new = np.clip(new, 0, 1)
         chroma = np.hypot(lab[..., 1], lab[..., 2])
         hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1]))
         skin = _ramp(hue, -35, -5)*(1-_ramp(hue, 75, 95))*_ramp(chroma, .006, .02)*(1-_ramp(chroma, .10, .15))
@@ -122,4 +131,5 @@ def tone_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
         p = _into_range(lab)
         p = np.where(p <= .0031308, 12.92*p, 1.055*cv.pow(p, 1/2.4)-.055)
         out[top:top+_STRIPE] = np.rint(p*255).astype(np.uint8)
+    step(h, h)
     return out

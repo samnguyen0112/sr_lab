@@ -38,9 +38,10 @@ class RestoreApiTest(TestCase):
         rgb=_image()
         def forbidden(*args,**kwargs):
             raise AssertionError("Resampling is forbidden.")
-        # Judging the grain shrinks a copy inside; the photo itself must keep its pixels.
+        # Judging the grain, or how blurred letters are, shrinks a copy inside; the photo itself must keep its pixels.
         judged=patch('superres.grain_strength',return_value=(.4,3.))
-        with judged,patch.object(cv,'resize',forbidden),patch.object(Image.Image,'resize',forbidden):
+        judged_text=patch.multiple('letters',measure=lambda gray:(3.,30.),_ground=lambda gray,reach:np.full(gray.shape,.5,np.float32))
+        with judged,judged_text,patch.object(cv,'resize',forbidden),patch.object(Image.Image,'resize',forbidden):
             for method in METHODS:
                 with self.subTest(method=method):
                     resp=self.post('/api/restore',rgb,method=method,strength='.55',scale='1')

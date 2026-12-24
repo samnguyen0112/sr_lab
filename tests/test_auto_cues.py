@@ -11,8 +11,8 @@ from PIL import Image
 from app import app
 from benchmark import _scores
 from deblur import make_psf
-from recommendations import BLOCKS_SEEN, _grain_level, analyze
-from restore import restore_image
+from recommendations import BLOCKS_SEEN, BLOCKS_STRENGTH, LABELS, _grain_level, analyze
+from restore import METHODS, deblock_rgb, restore_image
 
 
 def scene():
@@ -92,7 +92,28 @@ class AutoCueTests(unittest.TestCase):
             with self.subTest(quality):
                 got = analyze(jpeg(photo, quality))
                 self.assertEqual(got['signals']['blockiness'] >= BLOCKS_SEEN, seen)
-                self.assertEqual(got['method'] == 'deblock', seen)
+                self.assertEqual(got['method'] == 'jpeg_ai', seen)
+
+    def test_visible_blocks_get_the_repair_that_scores_best(self):
+        with Image.open(Path(__file__).resolve().parents[1]/'examples/nasa-astronaut.png') as im:
+            photo = np.array(im.convert('RGB'))
+        for quality in (10, 15):
+            blocky, f = jpeg(photo, quality), BytesIO()
+            got = analyze(blocky)
+            self.assertEqual((got['method'], got['label'], got['strength']), ('jpeg_ai', 'Giảm nén AI', BLOCKS_STRENGTH))
+            Image.fromarray(blocky).save(f, 'PNG')
+            sent = app.test_client().post('/api/restore', data={'image': (BytesIO(f.getvalue()), 'a.png'), 'method': 'auto', 'strength': '.55'})
+            self.assertEqual(sent.headers['X-Applied-Method'], 'jpeg_ai')
+            with Image.open(BytesIO(sent.data)) as im:
+                auto = _scores(photo, np.array(im), 8)
+            classic = _scores(photo, deblock_rgb(blocky, .5), 8)
+            with self.subTest(quality=quality):
+                self.assertGreater(auto['psnr'], classic['psnr']+.7)
+                self.assertGreater(auto['ssim'], classic['ssim']+.005)
+
+    def test_every_choice_has_a_name(self):
+        self.assertLessEqual(set(LABELS), set(METHODS))
+        self.assertLessEqual(set(METHODS)-{'auto', 'restore', 'photo'}, set(LABELS))
 
     def test_the_slow_grain_trial_runs_once_and_only_when_it_decides(self):
         with Image.open(Path(__file__).resolve().parents[1]/'examples/nasa-astronaut.png') as im:
@@ -101,7 +122,7 @@ class AutoCueTests(unittest.TestCase):
         shaken = cv.filter2D(small, -1, make_psf(0, 9, 30), borderType=cv.BORDER_REFLECT_101)
         soft, blocky = cv.GaussianBlur(photo, (0, 0), 2), jpeg(photo, 12)
         with patch('recommendations.grain_dose', return_value=(.4, 3.)) as trial:
-            for name, rgb, method in (('soft', soft, 'learned'), ('shaken', shaken, 'deblur'), ('blocky', blocky, 'deblock')):
+            for name, rgb, method in (('soft', soft, 'learned'), ('shaken', shaken, 'deblur'), ('blocky', blocky, 'jpeg_ai')):
                 with self.subTest(name):
                     self.assertEqual(analyze(rgb)['method'], method)
                     trial.assert_not_called()
@@ -116,7 +137,7 @@ class AutoCueTests(unittest.TestCase):
             with self.subTest(shape):
                 got = analyze(np.full(shape, value, np.uint8))
                 self.assertEqual((got['signals']['grain'], got['signals']['blockiness']), (0., 0.))
-                self.assertNotIn(got['method'], ('denoise', 'ml_denoise', 'deblock'))
+                self.assertNotIn(got['method'], ('denoise', 'ml_denoise', 'deblock', 'jpeg_ai'))
 
     def test_auto_applies_what_it_announces(self):
         f = BytesIO()

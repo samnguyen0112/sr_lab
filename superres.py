@@ -48,6 +48,9 @@ _SOFTNESS = .4     # blur of a typical photo, in input pixels
 _NOISE_LEVEL = 12.  # sr_text, grey levels; smaller differences are mostly grain and JPEG
 _CALMEST = 10       # sr_ai: percent of each brightness that shows how large its grain is
 _MARGIN = 1.2       # and how far above that grain a difference has to be
+# Grey levels per percent of blockiness (how common visible 8 px jumps are). The two units
+# differ, so this is a measured match: less brought JPEG marks back, more gained nothing.
+_BLOCK_LEVELS = 1.
 # Share of the fine texture that the network left in those places. It kept .47-.80 of
 # grain, but .84-.97 of real detail such as fields of small lights.
 _KEPT = .83
@@ -220,7 +223,7 @@ def _noise_floor(big: np.ndarray, rgb: np.ndarray, scale: int) -> float:
     """
     spots = _spots(big, rgb, scale)
     typical = max(_grain(spots)[0], np.percentile(spots[0], _CALMEST))
-    return _MARGIN*math.sqrt(typical)+blockiness(cv.cvtColor(rgb, cv.COLOR_RGB2GRAY))
+    return _MARGIN*math.sqrt(typical)+_BLOCK_LEVELS*blockiness(cv.cvtColor(rgb, cv.COLOR_RGB2GRAY))
 
 
 def _skewness(rgb: np.ndarray) -> np.ndarray:

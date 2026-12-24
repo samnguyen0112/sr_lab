@@ -1,6 +1,7 @@
 """Phone photos: blur-aware Auto, HEIC/MPO/oversized input, progress and Stop."""
 from io import BytesIO
 from pathlib import Path
+import re
 from threading import Event, Thread
 import unittest
 from unittest.mock import patch
@@ -99,6 +100,37 @@ class OpenTests(unittest.TestCase):
         self.assertLessEqual(w*h, MAX_PIXELS)
         self.assertGreater(w*h, .99*MAX_PIXELS)
         self.assertAlmostEqual(w/h, 8064/6048, places=3)
+
+    def test_large_photo_is_shrunk_on_the_way_in_when_the_page_asks(self):
+        # The page sends the file it was given, so the result must match the smaller photo it shows.
+        tall = cv.resize(photo(), (4300, 5700), interpolation=cv.INTER_CUBIC)
+        data = encoded(Image.fromarray(tall), 'JPEG', quality=90)
+        self.assertEqual(post('/api/restore', data, 'a.jpg', method='deblock', strength='0').status_code, 400)
+        with Image.open(BytesIO(post('/api/open', data, 'a.jpg').data)) as im:
+            small = np.array(im)
+        self.assertEqual(small.shape[:2], (4605, 3474))  # sizeFor(4300, 5700) in index.html gives the same
+        box = (300, 500, 900, 1100)
+        for fields, want in (({}, small), ({'crop': ','.join(map(str, box))}, small[500:1100, 300:900])):
+            with self.subTest(fields):
+                r = post('/api/restore', data, 'a.jpg', method='deblock', strength='0', shrink='1', **fields)
+                self.assertEqual(r.status_code, 200, r.data[:200])
+                with Image.open(BytesIO(r.data)) as im:
+                    np.testing.assert_array_equal(np.array(im), want)
+
+    def test_copy_for_the_screen_is_light_unless_transparent(self):
+        rgb = Image.fromarray(photo())
+        clear = rgb.copy()
+        clear.putalpha(Image.linear_gradient('L').resize(rgb.size))
+        for image, want in ((rgb, 'JPEG'), (clear, 'PNG')):
+            r = post('/api/open', encoded(image, 'HEIF', quality=90), format='jpg')
+            with self.subTest(want), Image.open(BytesIO(r.data)) as im:
+                self.assertEqual((im.format, im.size), (want, rgb.size))
+
+    def test_iphone_hands_over_the_original_photo(self):
+        # Without image/* Safari re-encodes every HEIC as JPEG; without the names, older ones re-encode JPEG as HEIC.
+        page = app.test_client().get('/').get_data(as_text=True)
+        accept = re.search(r'id="file"[^>]*accept="([^"]*)"', page).group(1).split(',')
+        self.assertLessEqual({'image/*', 'image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/heic', 'image/heif'}, set(accept))
 
     def test_normal_photo_keeps_every_pixel(self):
         r = post('/api/open', encoded(Image.fromarray(photo()), 'PNG'), 'a.png')

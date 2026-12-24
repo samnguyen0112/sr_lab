@@ -290,6 +290,17 @@ Hạt phim giả lập (thô, một màu, không có ở vùng đen), ×2, Độ
 
 **Khử nhiễu khi phóng trên ×2.** Đo lại trên 15 ảnh kiểm tra ở ×4: mức 100% hơn mức tự chọn cũ 0,06–0,09 dB và SSIM cao hơn 0,002–0,006 ở cả tám loại lỗi. Trên ảnh thật, mức 25% để lại vân ô lưới trên tường và da. Vì vậy trên ×2, Tự động luôn chọn 100%.
 
+**Hệ số của chỉ số ô vuông** (`_BLOCK_LEVELS`). Chỉ số này là phần trăm, còn T là mức xám, nên phép cộng ngầm coi 1% bằng 1 mức xám. Đã đo lại hệ số đó trên 32 ảnh sạch và 4 trang chữ, nén rồi phóng ×2 ở Độ mạnh 55%. Bảng ghi PSNR trung bình trên 32 ảnh so với hệ số 1 (dB):
+
+| Ảnh vào | Hệ số 0 | 0,5 | 1,5 |
+|---|---|---|---|
+| Sạch | +0,01 | 0,00 | 0,00 |
+| JPEG Q75 | −0,20 | −0,06 | +0,02 |
+| JPEG Q50 | −0,33 | −0,07 | +0,01 |
+| JPEG Q30 | −0,42 | −0,07 | +0,01 |
+
+Giảm hệ số không giữ thêm chi tiết thật mà chép vết nén trở lại, kể cả ở ảnh nén vừa. Tăng lên 1,5 gần như không lợi thêm, có ảnh kém đi 0,33 dB, và ở ×4 trung bình kém đi 0,01–0,02 dB. Trang chữ lệch không quá 0,03 dB. Vì vậy giữ hệ số 1, chỉ ghi rõ thành hằng số.
+
 **Chi phí:** thêm khoảng 1–2 giây cho ảnh 5 MP ở ×2. Tab Video không dùng bước này.
 
 ### Kích thước ngoài ×2 và ×4
@@ -543,6 +554,19 @@ Mỗi ô ghi PSNR / SSIM / nhấp nháy:
 
 **Vết nén** (`_blocks`). Phần trăm vị trí trên lưới 8 px có bước nhảy từ 5 mức xám giữa hai bên phẳng, trừ đi mức thường gặp ở các vị trí khác. 17 ảnh thật đạt 0,3–9,4; JPEG Q30 thường dưới 10; phần lớn JPEG từ Q20 trở xuống trên 14. Ngưỡng là 12.
 
+**Cách xử lý khi vượt ngưỡng.** Trước đây là Giảm lỗi JPEG cổ điển ở 50%, giờ là Giảm nén AI (DnCNN-3) ở 80%. Đo trên 28 ảnh nén Q10, Q15 và Q20, lấy 75 ca vượt ngưỡng; thay đổi so với ảnh JPEG:
+
+| Cách | PSNR trung bình | PSNR thấp nhất | SSIM trung bình |
+|---|---|---|---|
+| Cổ điển 50% | +0,27 dB | +0,11 dB | +0,012 |
+| AI 50% | +1,29 dB | +0,59 dB | +0,027 |
+| **AI 80%** | **+1,76 dB** | **+0,75 dB** | **+0,035** |
+| AI 100% | +1,85 dB | +0,75 dB | +0,036 |
+
+AI từ 50% trở lên hơn cách cổ điển ở cả 75 ca, cả PSNR lẫn SSIM. Mức 100% chỉ hơn 80% chưa tới 0,1 dB nên chọn 80%. Nhìn bằng mắt, cách cổ điển còn để lại ô vuông, AI xóa gần hết. Mảng màu vỡ ô vẫn còn vì DnCNN-3 chỉ sửa độ sáng. Ảnh 12 MP mất khoảng 9 giây thay vì 0,5 giây.
+
+Ngưỡng 12 không đổi: 18 ảnh sạch được thử và các ảnh từ Q30 trở lên đều không vượt; 34 ảnh thật cao nhất 9,4 nên không ảnh nào đi đường này. Trang chữ nén nặng cũng chỉ đạt 0,1–3,7 nên không được nhận ra; với chúng, hãy tự chọn Giảm nén AI.
+
 **Kiểm tra** quy tắc 20–35% trên 28 ảnh, hạt mô phỏng rồi lưu JPEG Q95. PSNR chỉ tính các ảnh được chọn khử hạt:
 
 | Hạt (độ to / σ) | Được chọn | PSNR trung bình | Thấp nhất | SSIM |
@@ -636,4 +660,53 @@ Trên 17 ảnh thật, Tự động chọn chế độ này cho bốn ảnh (01,
 
 Bản dùng ngừng nâng điểm giữa khi nó tối hơn 0,30 (thang 0–1 của Oklab), nâng đủ từ 0,50, và nâng ít dần khi ảnh đã sáng. Vùng gần đen không được tăng màu hay tương phản, để hạt và đốm màu không nổi lên. 12 ảnh còn lại vẫn đi đúng hướng cũ.
 
-**Giới hạn.** Ở vùng phẳng, hạt sẵn có rõ hơn khoảng 0–60% ở chỗ tối và 5–30% ở tông giữa; soi 100% tám ảnh thì chưa thấy thành vệt. Màu da được nhận theo sắc nên đồ vật cùng màu cũng được tăng ít hơn. Ảnh 12 megapixel mất thêm khoảng 5–6 giây.
+**Hạt ở vùng tối** (`_QUIET`, `_DARK`). Đường cong dốc lên và tương phản cục bộ cùng khuếch đại hạt có sẵn. Giờ chi tiết yếu hơn 0,02 (thang Oklab) ở chỗ tối được nâng sáng theo nền mà không tăng biên độ; chi tiết mạnh hơn vẫn được tăng phần vượt quá. Quy tắc áp dụng đủ dưới độ sáng 0,45 và tắt hẳn từ 0,65. Thử trên 14 ảnh làm tối 0,7 khẩu, thêm hạt kiểu điện thoại rồi lưu JPEG Q92:
+
+| Cách | Hạt chỗ tối, σ = 1,5 | Hạt chỗ tối, σ = 3 | Sáng thêm (L*) | PSNR so với bản sạch, σ = 3 |
+|---|---|---|---|---|
+| Trước đây | ×1,48 | ×1,46 | +8,6 | 34,70 |
+| Giảm độ mạnh còn 50% | ×1,34 | ×1,33 | +6,2 | 29,67 |
+| **Giữ yên chi tiết yếu** | **×1,13** | **×1,17** | **+8,7** | **35,20** |
+
+Giảm độ mạnh bị bỏ vì làm xỉn cả ảnh mà hạt vẫn nổi. Trên tám ảnh thật, hạt ở chỗ tối (L* 12–25) trước tăng 13–69%, nay 2–13%. Hai ảnh người dùng đã duyệt chỉ lệch trung bình 0,8 và 0,2 mức xám so với trước, độ sáng gần như nguyên.
+
+**Giới hạn.** Hạt sẵn có vẫn rõ hơn một chút: tới 21% ở tông giữa, và tới 44% ở chỗ gần đen của một ảnh. Vân thật rất mờ ở chỗ tối cũng được giữ yên như hạt, nên tăng tương phản ít hơn trước. Màu da được nhận theo sắc nên đồ vật cùng màu cũng được tăng ít hơn. Ảnh 12 megapixel mất thêm khoảng 5–6 giây; bấm Dừng thì ngắt trong chưa tới 1 giây.
+
+## 13. Làm rõ chữ mờ
+
+**Vấn đề.** Người dùng gửi ảnh chụp màn hình bằng phóng số của điện thoại: chữ sáng bị nhòe, phồng lên và dính nhau. Tự động đọc độ mờ là 0,70 (tức là nét) vì điện thoại đã tăng nét các cạnh, nên chỉ chỉnh Sáng & màu. Phục hồi AI, Khử mờ ở mức tối đa 2,8 px và cách thu nhỏ rồi phóng lại bằng AI đều không tách được chữ.
+
+**Cách làm** (`letters.py`):
+1. *Đổi độ sáng về lượng ánh sáng*, vì mờ xảy ra trên ánh sáng, trước khi điện thoại làm sáng ảnh. Chữ sáng dùng số mũ 4 (điện thoại nén mạnh vùng sáng), chữ tối dùng 2,2.
+2. *Tách nền*, rồi khử mờ riêng phần sáng hơn và phần tối hơn nền bằng Richardson–Lucy 30 vòng. Mỗi phần không xuống dưới nền được, nên không có viền tối quanh chữ.
+3. *Độ mờ tự đo:* lấy mức mờ lớn nhất còn giải thích được ảnh (sai số dưới 9%). Điện thoại tăng nét làm số đo thấp hơn thật, nên khi chữ mờ rõ thì dùng ít nhất 9% chiều cao chữ, nhiều nhất 14%.
+4. *Chống rỗng nét:* chỗ nét đều thì giữ nguyên, và nét của chữ còn nét không được đậm hơn nét đậm nhất gần đó.
+
+Chỉ phần đo và tìm nền dùng bản thu nhỏ; ảnh được khử mờ thẳng trên lưới gốc. Làm trên bản thu nhỏ rồi phóng lại cho kết quả ngang nhau và nhanh hơn, nhưng trái với cam kết không lấy mẫu lại ở 1×. Ảnh 3,7 MP mất khoảng 3 giây, 16 MP khoảng 13 giây.
+
+**Đo.** Tesseract đọc 24 trang giả lập (ba phông, có mờ, cháy sáng, nhiễu, tăng nét và JPEG), rồi đếm tỉ lệ ký tự sai, bỏ dấu tiếng Việt:
+
+| Cách | Chữ sáng, mờ 2,5 / 4 / 5,5 / 7 px | Chữ tối, mờ 2,5 / 4 / 5,5 / 7 px | Trung bình | Ảnh của người dùng |
+|---|---|---|---|---|
+| Không làm gì | 0,08 / 0,11 / 0,13 / 0,57 | 0,06 / 0,09 / 0,19 / 0,62 | 0,232 | 0,465 |
+| Phục hồi AI 80% | 0,08 / 0,11 / 0,15 / 0,55 | 0,05 / 0,09 / 0,19 / 0,66 | 0,235 | 0,498 |
+| **Làm rõ chữ mờ 55%** | 0,06 / 0,11 / 0,13 / **0,33** | 0,06 / 0,07 / 0,12 / **0,35** | **0,153** | **0,405** |
+
+Ảnh của người dùng được đọc ở hai cỡ rồi lấy trung bình. Mức 80% giúp chữ tối mờ nặng nhưng làm chữ sáng kém đi, nên mặc định là 55%.
+
+**Khi nào Tự động chọn.** Ảnh phải có ít nhất 12 từ xếp thành hàng trên nền đều, chiếm ít nhất 75% diện tích các nét tìm thấy, và độ mờ từ 3,5% chiều cao chữ. Ảnh chữ thử đạt 92–100%, ảnh thường cao nhất 50%. Trang nét đo được 1,2–2,0%, ảnh của người dùng 4,0%. Trong 34 ảnh thật, chỉ một ảnh được nhận là chữ (ảnh chụp màn chiếu) và nó đủ nét nên được để yên.
+
+**Ảnh phóng số không có chữ** vẫn dùng Phục hồi AI như trước. Trên năm ảnh giả lập phóng số ×3, Tự động chọn đúng cách này và tăng 0,2–0,6 dB. Thu nhỏ rồi phóng lại bằng AI hơn thêm 0,1–0,6 dB nhưng nhìn không khác rõ, nên không thêm.
+
+**Giới hạn.** Nét đã dính hẳn vẫn dính, và dấu tiếng Việt dễ sai nhất. Tool không đoán chữ. Trang chữ còn nét mà tự chọn cách này thì có thể khó đọc hơn một chút, vì vậy Tự động không chọn. Nền có vân hoặc ô sáng bên cạnh có thể bị lốm đốm. Mới thử với một ảnh thật.
+
+## 14. Mở ảnh HEIC và ảnh lớn
+
+Trước đây trang nhờ máy tính đổi HEIC sang PNG rồi gửi lại chính PNG đó mỗi lần xử lý. Giờ trang giữ tệp gốc và gửi tệp gốc; bản JPG chỉ để hiện lên màn hình khi trình duyệt không mở được HEIC.
+
+| Ảnh HEIC iPhone 12 MP, 2,2 MB | Trước | Nay |
+|---|---|---|
+| Tải về khi mở | 13,8 MB | 4,7 MB, hoặc 0 nếu trình duyệt xem được HEIC |
+| Gửi lên mỗi lần xử lý | 13,8 MB | 2,2 MB |
+
+Ô chọn ảnh có thêm `image/*`: theo mã nguồn WebKit, thiếu nó thì iPhone đưa bản JPG đã nén lại thay cho tệp gốc. Chưa kiểm chứng trên iPhone thật.

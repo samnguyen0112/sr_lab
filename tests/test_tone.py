@@ -8,6 +8,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
+import runtime
 import tone
 from app import app
 from recommendations import TONE_STRENGTH, analyze
@@ -100,6 +101,43 @@ class ToneTests(unittest.TestCase):
         with patch.object(tone, '_STRIPE', 4096):
             whole = tone_rgb(a, .7).astype(int)
         self.assertLessEqual(abs(tone_rgb(a, .7).astype(int)-whole).max(), 1)
+
+    def test_grain_in_dark_places_does_not_grow_with_the_light(self):
+        clean = ramp(0, 210, h=600, w=600)
+        clean[:, 60:220] = 48  # a dark wall in a photo that also has real black
+        z = cv.GaussianBlur(np.random.default_rng(4).normal(0, 1, (600, 600)).astype(np.float32), (0, 0), .9)
+        for sigma in (1.5, 3):
+            grainy = np.uint8(np.clip(np.rint(clean+(z*sigma/z.std())[..., None]), 0, 255))
+            wall = np.s_[100:500, 100:180]
+            before = lab(grainy)[wall][..., 0]
+            now = lab(tone_rgb(grainy, .7))[wall][..., 0]
+            with patch.object(tone, '_QUIET', 0.):
+                was = lab(tone_rgb(grainy, .7))[wall][..., 0]
+            with self.subTest(sigma=sigma):
+                self.assertGreater(was.std(), 1.35*before.std())
+                self.assertLess(now.std(), 1.15*before.std())
+                self.assertGreater(now.mean(), before.mean()+2)      # still brightened
+                self.assertLess(abs(now.mean()-was.mean()), .3)     # and as much as before
+
+    def test_holding_grain_back_does_not_dull_a_clean_photo(self):
+        with patch.object(tone, '_QUIET', 0.):
+            free = tone_rgb(self.photo, .7).astype(int)
+        now = tone_rgb(self.photo, .7).astype(int)
+        self.assertLess(abs(now-free).mean(), 1)
+        self.assertLess(abs(now.mean()-free.mean()), .5)
+        self.assertGreater(now.std(), .99*free.std())
+
+    def test_can_be_stopped_between_stripes(self):
+        a, real, seen = np.vstack([self.photo]*4), tone._into_range, []
+
+        def then_stop(part):
+            seen.append(runtime.progress('tone'))
+            runtime.cancel('tone')
+            return real(part)
+        with patch.object(tone, '_into_range', then_stop):
+            with self.assertRaises(runtime.Cancelled), runtime.job('tone'):
+                tone_rgb(a, .7)
+        self.assertEqual(seen, [(0, 2048)])  # the first of four stripes, and no more
 
     def test_auto_uses_it_when_nothing_is_wrong(self):
         info = analyze(self.photo)

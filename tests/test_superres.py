@@ -252,6 +252,23 @@ class SuperResTests(unittest.TestCase):
         clean, blocky = (superres._noise_floor(superres.interpolate(a, 2), a, 2) for a in (low, marked))
         self.assertGreater(blocky, clean+1)
 
+    def test_block_measure_is_weighted_right(self):
+        # It counts percent, the noise floor grey levels. Taking less of it lets JPEG marks back in.
+        low = shrink(self.ref, 2, 'sr_clean')[0]
+        for quality in (None, 50, 30):
+            seen = low if quality is None else cv.imdecode(cv.imencode('.jpg', low, [cv.IMWRITE_JPEG_QUALITY, quality])[1], 1)
+            big, psnr = superres._network(seen, 2, .55), []
+            for weight in (0., .3, superres._BLOCK_LEVELS):
+                with patch.object(superres, '_BLOCK_LEVELS', weight):
+                    fixed = superres._match_input(big, seen, 2, superres._noise_floor(big, seen, 2))
+                psnr.append(_scores(self.ref, fixed, 8)['psnr'])
+            with self.subTest(quality=quality):
+                if quality is None:  # and a clean photo hardly loses detail to it
+                    self.assertGreater(psnr[2], max(psnr)-.1)
+                else:
+                    self.assertGreater(psnr[2], psnr[0]+.05)
+                    self.assertGreaterEqual(psnr[2], psnr[1])
+
     def test_ai_keeps_the_colours_and_detail_of_a_clean_photo(self):
         # Before the matching step the network alone lost to this by about 1 dB.
         for scale in (1.5, 2, 4):

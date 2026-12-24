@@ -7,6 +7,7 @@ import cv2 as cv
 import numpy as np
 
 from deblur import deblur_rgb
+from letters import needs_letters
 from motion import MAX_LENGTH, echo, estimate_motion
 
 LABELS = {
@@ -15,11 +16,13 @@ LABELS = {
     "denoise": "Khử nhiễu",
     "ml_denoise": "Khử nhiễu AI",
     "deblock": "Giảm lỗi JPEG",
+    "jpeg_ai": "Giảm nén AI",
     "portrait": "Chân dung",
     "landscape": "Phong cảnh",
     "phone": "Ảnh điện thoại",
     "shadows": "Nâng vùng tối",
     "tone": "Sáng & màu",
+    "letters": "Làm rõ chữ mờ",
     "detail": "Tăng chi tiết 1×",
 }
 
@@ -47,6 +50,8 @@ GRAIN_SEEN = 1.2
 # Percent of 8 px grid positions with a jump that stands out by eye. Phone and chat
 # photos reach 9 without visible blocks; most JPEGs of quality 20 or less pass 14.
 BLOCKS_SEEN = 12.
+# There DnCNN-3 beat the classic filter on every test photo, by about 1.5 dB at this strength.
+BLOCKS_STRENGTH = .80
 GRAIN_BANDS = 14, 45, 75, 105, 140, 180, 239  # brightness, crushed blacks and whites left out
 # A dark face: median and brightest tenth. Backlit and night faces scored 60-89 and
 # 90-124, well lit ones 103-146 and 125-224. DIM_HIGHLIGHT: photos taken two
@@ -377,7 +382,10 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
     document=is_document(gray)
-    if dark and not too_soft and not (motion and motion["sure"]):
+    if noise<7.2 and not (motion and motion["sure"]) and needs_letters(gray):
+        method,strength,reason="letters",.55,(
+            "Ảnh chụp chữ bị mờ. Tách các nét chữ dính nhau và bỏ quầng sáng; nét đã dính hẳn thì không lấy lại được, nên đừng dựa vào kết quả để đọc số hay tên.")
+    elif dark and not too_soft and not (motion and motion["sure"]):
         from shadows import grain_step
         grainy=explain and grain_step(rgb,dark)>=.15
         method,strength,reason="shadows",dark,(
@@ -396,8 +404,8 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
         method,strength,reason="learned",.80,(
             "Các cạnh đều mềm, ảnh có vẻ bị mờ. Nếu vệt mờ kéo dài theo một hướng, hãy thử Khử mờ với Rung có hướng.")
     elif block>=BLOCKS_SEEN:
-        method,strength,reason="deblock",.50,(
-            "Có dấu hiệu bước nhảy lặp lại theo lưới 8 px. Giảm lỗi JPEG trước khi tăng nét.")
+        method,strength,reason="jpeg_ai",BLOCKS_STRENGTH,(
+            "Ảnh bị vỡ ô vuông do nén JPEG mạnh. Giảm nén AI làm mờ các ô và viền nhiễu; chi tiết đã mất khi nén thì không lấy lại được.")
     elif dose():
         method,strength,reason="ml_denoise",dose(),(
             "Có hạt rõ ở hầu hết các vùng sáng tối, thường gặp ở ảnh chụp thiếu sáng. Mức khử được chọn vừa đủ để hạt mất đi; nếu da hoặc vải mịn quá, hãy giảm độ mạnh.")

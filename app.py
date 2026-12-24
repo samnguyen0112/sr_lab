@@ -121,8 +121,9 @@ def capture_date(src):
 def read_image(shrink=False):
     """Pixels, transparency, and what the result keeps from the file: colour profile and capture date.
 
-    With the form field "crop", only that part of the photo. g.full is then
-    the pixel count of the whole photo, otherwise 0.
+    With the form field "shrink", a photo above the size limit is made smaller
+    instead of refused. With "crop", only that part of the (smaller) photo;
+    g.full is then the pixel count of the whole photo, otherwise 0.
     """
     file = request.files.get('image')
     crop = request.form.get('crop')
@@ -130,6 +131,7 @@ def read_image(shrink=False):
         raise ValueError('Cắt vùng chỉ dùng cho từng ảnh, không dùng cho danh sách.')
     if file is None:
         raise ValueError('Hãy chọn một ảnh PNG, JPG, HEIC, WebP hoặc BMP.')
+    shrink = shrink or request.form.get('shrink') == '1'
     with Image.open(file.stream) as src:
         if (src.format not in FORMATS or
                 getattr(src,'is_animated',False) and src.format not in MAIN_FRAME_ONLY):
@@ -141,11 +143,13 @@ def read_image(shrink=False):
         if fit < 1 and not shrink:
             raise ValueError('Ảnh vượt giới hạn 16 megapixel hoặc 16.000 px mỗi chiều.')
         g.shrunk = fit < 1
-        g.full = 0 if crop is None else w*h
         meta = capture_date(src)
         src = ImageOps.exif_transpose(src)
-        if crop is not None:
-            src = src.crop(read_crop(crop,src.height,src.width))  # keeps src.info
+        w,h = [max(1,int(n*fit)) for n in src.size] if fit < 1 else src.size  # sizeFor in index.html
+        g.full = 0 if crop is None else w*h
+        part = None if crop is None else read_crop(crop,h,w)
+        if part and fit == 1:  # before the conversions below, which then have less to do
+            src,part = src.crop(part),None  # keeps src.info
         if src.mode in ('RGB','RGBA') and src.info.get('icc_profile'):
             meta['icc_profile'] = src.info['icc_profile']
         alpha = None
@@ -154,7 +158,9 @@ def read_image(shrink=False):
         else:
             src = src.convert('RGB')
         if fit < 1:
-            src = src.resize([max(1,int(n*fit)) for n in src.size],Image.Resampling.LANCZOS)
+            src = src.resize((w,h),Image.Resampling.LANCZOS)
+        if part:
+            src = src.crop(part)
         if src.mode == 'RGBA':
             alpha = np.array(src.getchannel('A'))
         return np.array(src.convert('RGB')), alpha, meta
@@ -275,11 +281,14 @@ def blur_settings():
 
 @app.post('/api/open')
 def open_endpoint():
-    """Turn HEIC or oversized photos into a PNG the page can show and process."""
+    """A copy the page can show, of a photo that the browser cannot open or that is very large.
+
+    Only for the screen: later requests send the photo itself again.
+    """
     # No WORK lock: opening a photo should not wait for a video to finish.
     t = perf_counter()
     rgb,alpha,meta = read_image(shrink=True)
-    return image_response(rgb,alpha,meta,'photo',(perf_counter()-t)*1000)
+    return image_response(rgb,alpha,meta,'photo',(perf_counter()-t)*1000,request.form.get('format') == 'jpg')
 
 
 @app.get('/api/progress/<job_id>')
