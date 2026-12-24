@@ -13,6 +13,7 @@ from threading import Lock, local
 
 import cv2 as cv
 
+REACH = 64  # pixels around a marked area that later filters may still read
 THREADS = min(8, os.cpu_count() or 2)
 _MAX_JOBS = 64
 _lock = Lock()
@@ -86,9 +87,23 @@ def step(done: int = 0, total: int = 0) -> None:
         raise Cancelled
 
 
+@contextmanager
+def only(area):
+    """Let tiles() skip what lies outside this weight map; None means the whole photo."""
+    _active.area = area
+    try:
+        yield
+    finally:
+        _active.area = None
+
+
 def tiles(h: int, w: int, size: int):
     """Yield the top-left corner of every tile, row by row."""
     corners = [(y, x) for y in range(0, h, size) for x in range(0, w, size)]
+    area = getattr(_active, 'area', None)
+    if area is not None:
+        corners = [(y, x) for y, x in corners
+                   if area[max(0, y-REACH):y+size+REACH, max(0, x-REACH):x+size+REACH].any()]
     for n, corner in enumerate(corners):
         step(n, len(corners))
         yield corner

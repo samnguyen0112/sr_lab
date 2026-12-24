@@ -82,7 +82,7 @@ function vFit(){
  if(!v.clip)return;
  const el=$("vScroll"),pad=parseFloat(getComputedStyle(el).paddingLeft);if(!el.clientWidth)return;
  const [w,h]=showing()?[v.outputs.width,v.outputs.height]:[v.clip.width,v.clip.height];
- const z=v.zoom||Math.min((el.clientWidth-2*pad)/w,(el.clientHeight-2*pad)/h);
+ const z=v.zoom||Math.min((el.clientWidth-2*pad-1)/w,(el.clientHeight-2*pad-1)/h);
  $("vBoard").style.width=Math.max(1,Math.round(w*z))+"px";$("vBoard").style.height=Math.max(1,Math.round(h*z))+"px";
  el.classList.toggle("pannable",el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight);vSplit();
 }

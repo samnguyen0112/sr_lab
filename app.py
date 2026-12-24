@@ -1,6 +1,5 @@
 """SR Lab v4: photo restoration at 1×, photo and video super resolution at ×2/×4. Localhost only."""
 from contextlib import contextmanager
-from functools import partial
 from io import BytesIO
 from pathlib import Path
 from time import perf_counter
@@ -17,11 +16,12 @@ from pillow_heif import register_heif_opener
 from waitress import serve
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from area import blend_area, read_area
 from batch import SaveError, photos, save, set_output_root
 from engine import InferenceError
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
-from runtime import WORK, Cancelled, cancel, current_stage, job, progress, stage, step
+from runtime import WORK, Cancelled, cancel, current_stage, job, only, progress, stage, step
 from superres import SCALES, SR_METHODS, check_size, interpolate, upscale_rgb
 from superres_bench import SR_DEGRADATIONS, benchmark_sr
 from video_api import MAX_UPLOAD as MAX_VIDEO_UPLOAD, video
@@ -67,7 +67,7 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/<any(video,batch):name>.js')
+@app.get('/<any(video,batch,area):name>.js')
 def script(name):
     return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
 
@@ -204,7 +204,8 @@ def share_field(name,label):
 
 
 def ai_denoise():
-    return share_field('denoise','Mức khử nhiễu')
+    """Share from 0 to 1, or None to pick one for each photo."""
+    return None if request.form.get('denoise') == 'auto' else share_field('denoise','Mức khử nhiễu')
 
 
 def sr_settings():
@@ -287,6 +288,12 @@ def upscale_endpoint():
         if first == 'auto':
             from recommendations import before_upscaling
             first,first_strength,params = before_upscaling(rgb,strength if method in ('sr_ai','sr_text') else 0.)
+        picked = None
+        if denoise is None:
+            denoise = 1.  # also right after a first step, which leaves clean or uneven grain
+            if method == 'sr_ai' and strength and not (first and first_strength):
+                from recommendations import denoise_level
+                denoise = picked = denoise_level(rgb)
         if first and first_strength:
             stage(1,2)
             rgb = restore_image(rgb,first,first_strength,params)
@@ -301,6 +308,8 @@ def upscale_endpoint():
         response.headers['X-Applied-First'] = first
         if first == 'deblur' and params['motion']:
             response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"
+    if picked is not None:
+        response.headers['X-Auto-Denoise'] = f'{picked:g}'
     response.headers['X-Applied-Strength'] = f'{strength:.3f}'
     return response
 
@@ -313,21 +322,35 @@ def restore_endpoint():
     if method not in METHODS:
         raise ValueError('Phương pháp phục hồi không hợp lệ.')
     rgb,alpha,meta = read_image(shrink=bool(batch_id()))
-    with work():
+    marked = request.files.get('area')
+    if marked and batch_id():
+        raise ValueError('Vùng chọn chỉ dùng cho từng ảnh, không dùng cho danh sách.')
+    area = read_area(marked,*rgb.shape[:2]) if marked else None
+    with work(), only(area):
         t = perf_counter()
         actual, applied_strength = method, strength
         if method=='auto' and strength:
             from recommendations import resolve_auto
             actual,applied_strength,params=resolve_auto(rgb,strength,params)
             denoise = 1.
+        picked = None
+        if denoise is None:
+            denoise = 1.
+            if method == 'learned' and strength:
+                from recommendations import denoise_level
+                denoise = picked = denoise_level(rgb)
         result = restore_image(rgb,actual,applied_strength,params,denoise)
-        elapsed = (perf_counter()-t)*1000
         if result.shape != rgb.shape:
             raise RuntimeError('Native-only invariant failed.')
+        if area is not None:
+            result = blend_area(rgb,result,area)
+        elapsed = (perf_counter()-t)*1000
         response = result_response(result,alpha,meta,f'{method}-1x',elapsed)
     response.headers['X-Applied-Method'] = actual
     if actual in ('deblur','restore') and params['motion']:
         response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"
+    if picked is not None:
+        response.headers['X-Auto-Denoise'] = f'{picked:g}'
     response.headers['X-Applied-Strength'] = f'{applied_strength:.3f}'
     return response
 
@@ -354,12 +377,22 @@ def benchmark_endpoint():
         raise ValueError('Benchmark giới hạn 4 megapixel. Hãy dùng ảnh mẫu hoặc crop ảnh tham chiếu.')
     if alpha is not None and np.any(alpha != 255):
         raise ValueError('Benchmark cần ảnh tham chiếu đục, không có vùng trong suốt.')
+    used = denoise
+    def level(source,method):
+        """The same choice as for a real photo, made from the damaged copy."""
+        nonlocal used
+        if denoise is None and method in ('sr_ai','learned'):
+            from recommendations import denoise_level
+            used = denoise_level(source)
+        return 1. if used is None else used
     with work():
         if upscaling:
-            report = benchmark_sr(rgb,methods,scale,strength,degradation,partial(upscale_rgb,denoise=denoise))
+            report = benchmark_sr(rgb,methods,scale,strength,degradation,
+                                  lambda low,k,method,share: upscale_rgb(low,k,method,share,level(low,method)))
         else:
-            report = benchmark_restore(rgb,methods,strength,degradation,params,partial(restore_image,denoise=denoise))
-    return jsonify(report)
+            report = benchmark_restore(rgb,methods,strength,degradation,params,
+                                       lambda low,method,share,p: restore_image(low,method,share,p,level(low,method)))
+    return jsonify(**report,denoise=used)
 
 
 @app.errorhandler(Cancelled)

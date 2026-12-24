@@ -62,7 +62,7 @@ class V4Tests(unittest.TestCase):
 
     def test_aesthetic_modes_do_not_enter_restoration_ranking(self):
         image=sample()[20:75,100:180]
-        for method in ('portrait','landscape','phone','auto','detail','photo'):
+        for method in ('portrait','landscape','phone','shadows','auto','detail','photo'):
             with self.subTest(method=method):
                 result=self.post('/api/benchmark',image,methods=method,scale='1')
                 self.assertEqual(result.status_code,400)

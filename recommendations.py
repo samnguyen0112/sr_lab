@@ -17,6 +17,7 @@ LABELS = {
     "portrait": "Chân dung",
     "landscape": "Phong cảnh",
     "phone": "Ảnh điện thoại",
+    "shadows": "Nâng vùng tối",
     "detail": "Tăng chi tiết 1×",
 }
 
@@ -35,6 +36,25 @@ MOTION_CLEAR, CLEAR_ASPECT = .90, 1.10
 # Before enlarging: below this grain level the network does better on its own.
 NOISE_HEAVY = 9.
 NOISE_LIGHT = 3.8
+# Phones smooth their photos, which leaves coarse, weak grain that _noise reads as
+# almost nothing. _grain_level sees it; real grain also shows in the flattest places,
+# at GRAIN_FLAT of that level or more, while leaves and city lights do not.
+GRAIN_SEEN = 1.2
+GRAIN_FLAT = .35
+# Percent of 8 px grid positions with a jump that stands out by eye. Phone and chat
+# photos reach 9 without visible blocks; most JPEGs of quality 20 or less pass 14.
+BLOCKS_SEEN = 12.
+GRAIN_BANDS = 14, 45, 75, 105, 140, 180, 239  # brightness, crushed blacks and whites left out
+# A dark face: median and brightest tenth. Backlit and night faces scored 60-89 and
+# 90-124, well lit ones 103-146 and 125-224. DIM_HIGHLIGHT: photos taken two
+# stops too dark have no place brighter than this; properly lit ones started at 163.
+DARK_FACE = 95, 125
+DIM_HIGHLIGHT = 130
+# Where the network's own denoising goes from light to full: edge sigma, grain.
+SOFT_RANGE = .65, .85
+GRAIN_RANGE = 2., 10.
+LIGHTEST = .25  # 0 kept more texture but also more JPEG marks (lower SSIM)
+BUSY_SHARE = .15  # of the photo with texture that stands out from the grain
 # Grain leaves almost no two neighbours alike (.00-.03). Clean pages of small text
 # can fool the grain estimate, but .13 or more of their neighbours are identical.
 ALIKE_CLEAN = .10
@@ -63,6 +83,29 @@ def _noise(patch: np.ndarray) -> float:
     if vals.size<36:
         return 0.
     return float(np.median(np.abs(vals-np.median(vals)))/.67449)
+
+
+def _grain_level(gray: np.ndarray, cell: int = 24) -> float:
+    """Fine-detail deviation left in the plainest places at nearly every brightness.
+
+    Texture is strong in some tones and absent in others; grain is in all of them.
+    One brightness band may be clean, because phones often smooth the sky fully.
+    """
+    rows,cols=(n//cell for n in gray.shape)
+    if not rows or not cols:
+        return 0.
+    a=gray.astype(np.float32)
+    def cells(x):
+        return x[:rows*cell,:cols*cell].reshape(rows,cell,cols,cell).swapaxes(1,2).reshape(-1,cell*cell)
+    level=cells(a).mean(axis=1)
+    spread=cells(a-cv.GaussianBlur(a,(0,0),1.)).std(axis=1)
+    lit=int(((level>14)&(level<239)).sum())
+    found=[]
+    for lo,hi in zip(GRAIN_BANDS,GRAIN_BANDS[1:]):
+        band=spread[(level>lo)&(level<=hi)]
+        if band.size>=max(12,.03*lit):
+            found.append(float(np.quantile(band,.10)))
+    return sorted(found)[min(1,len(found)-1)] if found else 0.
 
 
 def _edge_sigma(patch: np.ndarray, angle: float | None = None) -> float | None:
@@ -125,22 +168,22 @@ def _grain_strength(noise: float) -> float:
     return min(.70,max(.35,noise/30))
 
 
-def _grid(patch: np.ndarray) -> float:
-    h,w=patch.shape
-    if min(h,w)<64:
+def _blocks(patch: np.ndarray) -> float:
+    """Percent of 8 px grid positions with a clear jump between two flat sides.
+
+    The share at the strongest phase, less the usual share at the others. It looks
+    at the size of the jump: nearly every JPEG has a grid, few have a visible one.
+    """
+    if min(patch.shape)<64:
         return 0.
-    energies=[]
+    found=[]
     for p in (patch,patch.T):
         a=p.astype(np.float32)
         d=np.abs(a[:,1:]-a[:,:-1])
-        # Look at repeated moderate jumps in otherwise locally flat rows.
-        e=np.maximum(d[:,1:-1]-.50*(d[:,:-2]+d[:,2:]),0)
-        e=np.where((d[:,1:-1]<32) & (np.maximum(d[:,:-2],d[:,2:])<11),e,0.)
-        candidates=np.array([e[:,k::8].mean() for k in range(8)])
-        mid=float(np.median(candidates))
-        top=float(candidates.max())
-        energies.append((top-mid)/(mid+.5))
-    return max(energies)
+        jump=(d[:,1:-1]>=5) & (np.maximum(d[:,:-2],d[:,2:])<=5/3)
+        share=np.array([jump[:,k::8].mean() for k in range(8)])
+        found.append(share.max()-np.median(share))
+    return 100*float(max(found))
 
 
 def is_document(gray: np.ndarray, cell: int = 32, side: int = 1600) -> bool:
@@ -178,19 +221,54 @@ def _detector():
     return None if cascade is None or cascade.empty() else cascade
 
 
-def _face_count(gray: np.ndarray) -> int | None:
-    # Search a bounded central region at native input pitch. May miss small,
-    # off-center, side-facing or masked faces. Not recognition.
+def _faces(gray: np.ndarray, side: int = 1200) -> list | None:
+    """Brightness of each face-like place, as (median, brightest tenth).
+
+    Searches a small copy of the whole photo. May miss side-facing or masked
+    faces and take a statue for one. Not recognition. None: no detector.
+    """
     detector=_detector()
     if detector is None:
         return None
-    h,w=gray.shape
-    ph,pw=min(h,720),min(w,720)
-    y,x=(h-ph)//2,(w-pw)//2
-    if min(ph,pw)<48:
-        return 0
-    central=np.ascontiguousarray(gray[y:y+ph,x:x+pw])
-    return len(detector.detectMultiScale(central,scaleFactor=1.18,minNeighbors=5,minSize=(36,36)))
+    k=min(1.,side/max(gray.shape))
+    if min(gray.shape)*k<48:
+        return []
+    small=cv.resize(gray,None,fx=k,fy=k,interpolation=cv.INTER_AREA) if k<1 else np.ascontiguousarray(gray)
+    found=[]
+    for x,y,w,h in detector.detectMultiScale(small,scaleFactor=1.12,minNeighbors=6,minSize=(30,30)):
+        middle=small[y+h//5:y+4*h//5,x+w//4:x+3*w//4]  # skin, without hair and background
+        found.append((float(np.median(middle)),float(np.quantile(middle,.90))))
+    return found
+
+
+def _dark_strength(gray: np.ndarray, faces: list | None) -> float:
+    """Strength for raising the shadows, 0 if the photo is not too dark.
+
+    A face counts as dark only if its highlights are dark too: dark skin in good
+    light still has bright spots. Without one, the whole photo must lack bright
+    places. City lights on a black sky are meant to look dark.
+    """
+    lack=0.
+    bright,middle=np.quantile(gray,(.97,.50))
+    if bright<=DIM_HIGHLIGHT and middle<=110 and float(np.mean(gray<=20))<.50:
+        lack=min(.90,.65+(DIM_HIGHLIGHT-float(bright))/100)
+    if any(mid<=DARK_FACE[0] and top<=DARK_FACE[1] for mid,top in faces or ()):
+        lack=max(lack,.55)
+    return lack
+
+
+def _grain_dose(noise: float, grain: float) -> float:
+    """FFDNet strength for the measured grain, 0 if there is none worth treating."""
+    if noise>=NOISE_LIGHT:
+        return _grain_strength(noise) if noise>=7.2 else .30
+    # Best strength in tests was about a tenth of the level. See NGHIEN-CUU.md.
+    return min(.35,max(.20,grain/10)) if grain>=GRAIN_SEEN and noise>=GRAIN_FLAT*grain else 0.
+
+
+def grain_step(rgb: np.ndarray) -> float:
+    """FFDNet strength to use before brightening, which would bring the grain out."""
+    gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
+    return _grain_dose(float(np.median([_noise(p) for p in _crops(gray)])),_grain_level(gray))
 
 
 def _grainless(rgb: np.ndarray) -> bool:
@@ -226,19 +304,54 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
     return "",0.,{}
 
 
+def _busy_share(gray: np.ndarray, noise: float, size: int = 1200) -> float:
+    """Share of the photo whose fine texture is stronger than its grain."""
+    h,w=gray.shape
+    y,x=max(0,(h-size)//2),max(0,(w-size)//2)
+    a=gray[y:y+size,x:x+size].astype(np.float32)
+    detail=a-cv.GaussianBlur(a,(0,0),1.)
+    return float(np.mean(cv.blur(detail*detail,(9,9))>(2+noise)**2))
+
+
+def denoise_level(rgb: np.ndarray) -> float:
+    """How strongly Real-ESRGAN should denoise this photo: .25, .5, .75 or 1.
+
+    Sharp, clean photos keep their fur, cloth and grass with the light training.
+    Soft or grainy ones need the strong one, and so do photos too smooth to have
+    any texture worth keeping. Few levels, because each has to be prepared once.
+    """
+    gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
+    blur=_blur(gray)
+    if blur is None:
+        return 1.
+    noise=float(np.median([_noise(p) for p in _crops(gray)]))
+    if _busy_share(gray,noise)<BUSY_SHARE:
+        return 1.
+    need=max((x-low)/(high-low) for x,(low,high) in ((blur,SOFT_RANGE),(noise,GRAIN_RANGE)))
+    return float(np.clip(round(4*(LIGHTEST+(1-LIGHTEST)*need))/4,LIGHTEST,1.))
+
+
 def analyze(rgb: np.ndarray) -> dict:
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     h,w=gray.shape
     patches=list(_crops(gray))
     noise=float(np.median([_noise(p) for p in patches]))
-    block=float(np.median([_grid(p) for p in patches]))
-    face=_face_count(gray)
+    grain=_grain_level(gray)
+    block=float(np.median([_blocks(p) for p in patches]))
+    faces=_faces(gray)
+    face=None if faces is None else len(faces)
+    dark=_dark_strength(gray,faces)
+    dose=_grain_dose(noise,grain)
     blur=_blur(gray)
     limit=_blur_limit(gray)
     blurred=blur is not None and blur>=limit
     motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
-    if noise>=7.2:
+    if dark and not blurred and not (motion and motion["sure"]):
+        method,strength,reason="shadows",dark,(
+            "Mặt hoặc phần lớn ảnh bị tối. Nâng sáng vùng tối, giữ vùng đang sáng."
+            +(" Ảnh có hạt nên được khử hạt trước, vì làm sáng sẽ khiến hạt lộ rõ." if dose else ""))
+    elif noise>=7.2:
         method,strength,reason="ml_denoise",_grain_strength(noise),(
             "Một số vùng ít cạnh có hạt rõ. Thử khử nhiễu trước; kiểm tra tóc và chữ nhỏ ở 100%.")
     elif noise>=NOISE_LIGHT:
@@ -250,12 +363,15 @@ def analyze(rgb: np.ndarray) -> dict:
     elif blurred:
         method,strength,reason="learned",.80,(
             "Các cạnh đều mềm, ảnh có vẻ bị mờ. Nếu vệt mờ kéo dài theo một hướng, hãy thử Khử mờ với Rung có hướng.")
-    elif block>=.40:
+    elif block>=BLOCKS_SEEN:
         method,strength,reason="deblock",.50,(
             "Có dấu hiệu bước nhảy lặp lại theo lưới 8 px. Giảm lỗi JPEG trước khi tăng nét.")
+    elif dose:
+        method,strength,reason="ml_denoise",dose,(
+            "Có hạt nhẹ ở hầu hết các vùng sáng tối, thường gặp ở ảnh điện thoại chụp thiếu sáng. Khử nhẹ để giữ vân thật.")
     elif face:
         method,strength,reason="portrait",.45,(
-            "Phát hiện vùng giống khuôn mặt ở gần trung tâm. Chân dung chỉnh nhẹ tông và cạnh; không dựng lại mặt.")
+            "Phát hiện vùng giống khuôn mặt. Chân dung chỉnh nhẹ tông và cạnh; không dựng lại mặt.")
     elif min(h,w)<500:
         method,strength,reason="detail",.42,(
             "Ảnh nhỏ nhưng không thấy dấu hiệu nhiễu hay khối mạnh. Thử tăng rõ các cạnh sẵn có ở nguyên kích thước.")
@@ -263,7 +379,7 @@ def analyze(rgb: np.ndarray) -> dict:
         method,strength,reason="phone",.40,(
             "Không thấy một lỗi nổi trội qua các vùng lấy mẫu. Thử chỉnh ảnh điện thoại nhẹ, hoặc giữ gốc nếu ảnh đã ổn.")
     return {"method":method,"label":LABELS[method],"strength":round(strength,2),"reason":reason,
-            "motion":motion,"document":is_document(gray),"width":w,"height":h,"signals":{"noise":round(noise,2),"blockiness":round(block,2),
+            "motion":motion,"document":is_document(gray),"width":w,"height":h,"signals":{"noise":round(noise,2),"grain":round(grain,2),"blockiness":round(block,2),
             "face_count":face,"softness":None if blur is None else round(blur,2),"contrast":round(contrast,2)}}
 
 

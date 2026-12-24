@@ -28,7 +28,7 @@ def deblock_ai_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
     ycc=cv.cvtColor(rgb,cv.COLOR_RGB2YCrCb)
     source=ycc[:,:,0].astype(np.float32)
     native=(16.+(219./255.)*source)/255.
-    restored=np.empty_like(source)
+    restored=native.copy()
     for tile,block,inside in blocks(h,w,_TILE,_HALO):
         restored[tile]=net(native[block][None,None])[0,0][inside]
     clean=np.clip(((restored*255.-16.)/219.)*255.,0,255)

@@ -14,7 +14,7 @@ Một ảnh rất nhỏ không đủ thông tin để xác nhận lông mi, ch�
 - **Giữ thuật toán chuyên biệt:** Non-local Means cho nhiễu, phát hiện pha lưới JPEG để làm mềm ranh giới khối vừa phải, Wiener điều chuẩn cho mờ Gaussian/vệt chuyển động nếu đoán được kernel. Phục hồi kết hợp v3 dùng ba bước giảm lỗi với cường độ hạ bớt; không mặc định tốt nhất. [OpenCV Motion Deblur](https://docs.opencv.org/4.x/d1/dfd/tutorial_motion_deblur_filter.html).
 - **Chân dung/Phong cảnh/Ảnh điện thoại:** áp dụng các lớp cơ sở giữ cạnh ở các mức khác nhau. Chân dung giảm tác động ở vùng màu gần da (không phải mask khuôn mặt chính xác), phong cảnh ưu tiên tương phản kết cấu có sẵn, điện thoại nâng tối và kiểm soát nhiễu tần số cao. Không đổi hình học mặt hay sinh thêm mắt/tóc. [He, Sun & Tang: Guided Image Filtering](https://people.csail.mit.edu/kaiming/eccv10/index.html).
 - **Tăng chi tiết 1×:** dùng độ nhất quán hướng của cạnh để hạn chế tăng hạt đơn lẻ, chặn quầng sáng/tối bằng giới hạn lân cận. Không chạy dịch vụ bên ngoài.
-- **Gợi ý tự động:** lấy vài crop native; đo dấu hiệu hạt trên vùng phẳng, độ mờ của cạnh (mục 6), vệt rung thẳng (mục 7), bước nhảy lặp chu kỳ 8, kiểm tra vùng giống khuôn mặt ở trung tâm. Số lượng khuôn mặt chỉ là dấu hiệu hướng dẫn bộ lọc, không nhận diện danh tính. Đây không phải bộ chẩn đoán loại mờ.
+- **Gợi ý tự động:** lấy vài crop native; đo dấu hiệu hạt trên vùng phẳng, độ mờ của cạnh (mục 6), vệt rung thẳng (mục 7), bước nhảy đủ rõ lặp chu kỳ 8 (mục 10), kiểm tra vùng giống khuôn mặt trên cả ảnh, mặt hoặc ảnh bị tối (mục 11). Số lượng khuôn mặt chỉ là dấu hiệu hướng dẫn bộ lọc, không nhận diện danh tính. Đây không phải bộ chẩn đoán loại mờ.
 
 ## 3. Cách đo
 
@@ -44,7 +44,7 @@ Bộ lọc cổ điển dùng sai hướng rung có thể làm kém hơn cả đ
 
 **Kết quả** trên 15 ảnh của mục 5, cắt giữa tối đa 320 px, Độ mạnh 55%, PSNR trung bình (dB):
 
-| Ảnh vào | Trước xử lý | Khử nhiễu 0% | 50% | 100% (mặc định) | Số ảnh mà 0% hơn 100% |
+| Ảnh vào | Trước xử lý | Khử nhiễu 0% | 50% | 100% | Số ảnh mà 0% hơn 100% |
 |---|---|---|---|---|---|
 | Sạch | – | **42,39** | 41,38 | 39,85 | 15/15 |
 | JPEG Q85 | 40,39 | **39,29** | 38,68 | 37,70 | 15/15 |
@@ -59,7 +59,7 @@ Bộ lọc cổ điển dùng sai hướng rung có thể làm kém hơn cả đ
 **Đọc kết quả.**
 - Ảnh khá sạch hoặc chỉ bị nén JPEG: để 0–25%. Ảnh mờ, hoặc nhiều lỗi cùng lúc: để 100%.
 - Với ảnh sạch và JPEG Q85, mọi mức đều kém ảnh vào. Khử nhiễu nhẹ chỉ bớt hại; tốt nhất là không chạy Phục hồi AI trên ảnh vốn đã đẹp.
-- Tự động chỉ chọn Phục hồi AI khi ảnh mờ, nên luôn dùng 100% và bỏ qua thanh này.
+- Mặc định của thanh này là **Tự động**, xem mục 5. Riêng cách xử lý **Tự động** ở 1× chỉ chọn Phục hồi AI khi ảnh mờ, nên luôn dùng 100% và bỏ qua thanh này.
 
 ## 5. Super Resolution ×2/×4
 
@@ -92,7 +92,7 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 
 **Kết quả** trên 15 ảnh: 5 ảnh ở bảng đầu mục 5, thêm 6 ảnh của scikit-image và scikit-learn (grass, gravel, brick, camera, china, flower) và 4 ảnh nền Windows. Cắt giữa tối đa 384 px. "Nhiễu" là mờ + thu nhỏ + nhiễu σ + JPEG Q90. PSNR trung bình (dB) ở Độ mạnh 100%:
 
-| Phép thử | Bicubic | Khử nhiễu 0% | 50% | 100% (mặc định) | Số ảnh mà 0% hơn 100% |
+| Phép thử | Bicubic | Khử nhiễu 0% | 50% | 100% | Số ảnh mà 0% hơn 100% |
 |---|---|---|---|---|---|
 | ×2, chỉ thu nhỏ | 32,09 | **30,56** | 29,76 | 29,28 | 12/15 |
 | ×2, nhiễu σ = 6 | 28,51 | 28,66 | **29,34** | 29,19 | 7/15 |
@@ -104,7 +104,7 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 (Chữ đậm là mức khử nhiễu tốt nhất, không tính bicubic.)
 
 **Đọc kết quả.**
-- Ảnh sạch hợp với khử nhẹ, ảnh nhiễu cần khử mạnh. Vì vậy đây là thanh trượt chứ không phải một con số cố định. Tác giả đặt mặc định 50%; SR Lab để 100% cho khớp với các bảng số liệu khác trong tài liệu này.
+- Ảnh sạch hợp với khử nhẹ, ảnh nhiễu cần khử mạnh. Vì vậy đây là thanh trượt chứ không phải một con số cố định. Tác giả đặt mặc định 50%; giao diện SR Lab để **Tự động** (phần dưới), còn API và các bảng số liệu khác trong tài liệu này dùng 100%.
 - Ở ảnh sạch, bản khử mạnh vẽ cạnh gắt hơn ảnh gốc: năng lượng tần số cao bằng 1,16 lần ảnh gốc (×2), còn bản khử nhẹ là 1,02 lần. Điều này phù hợp với việc PSNR ở 0% cao hơn.
 - SSIM ở ảnh sạch gần như không đổi (0,891 so với 0,887 ở ×2), ở ảnh nhiễu σ = 12 thì 0% kém hẳn (0,694 so với 0,839).
 - Ở Độ mạnh 50%, khác biệt nhỏ hơn: với ảnh sạch ×2, 0% chỉ hơn 100% ở 6/15 ảnh.
@@ -112,6 +112,28 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 **Vân giữ lại không có nghĩa là vân đúng.** Trên vùng vân mịn của 7 ảnh (28 phép thử), độ tương quan với ảnh gốc ở 0% thấp hơn ở 100% trong 21 phép thử. Ảnh nhìn tự nhiên hơn vì còn hạt và lông, nhưng từng sợi vẫn là phỏng đoán.
 
 **Không dùng cho Chữ & tài liệu.** Trên 4 trang chữ tiếng Việt, 100% cho PSNR cao nhất ở cả bốn phép thử (×2/×4, sạch/điện thoại), nên chế độ đó luôn dùng 100%. Phục hồi AI ở 1× có thanh tương tự (mục 4), tab Video thì chưa.
+
+### Tự chọn mức khử nhiễu
+
+**Quy tắc** (`recommendations.denoise_level`), đo trên ảnh vào:
+1. **Vân:** tỉ lệ diện tích có vân mịn nổi rõ hơn hạt nhiễu. Dưới 15% thì dùng 100%, vì ảnh toàn mảng mịn không có gì để giữ, còn khử nhẹ thì để lại hạt.
+2. Còn lại, mức tăng dần từ 25% tới 100% khi độ mờ của cạnh (mục 6) đi từ σ = 0,65 tới 0,85, hoặc nhiễu ước lượng đi từ 2 tới 10 mức xám, lấy cái cao hơn. Làm tròn về 25, 50, 75 hoặc 100%, vì mỗi mức mới mất khoảng 1 giây chuẩn bị.
+3. Không đo được độ mờ, hoặc vừa chạy một bước trước khi phóng: 100%. Sau khử rung, mức 25% kém 100% trung bình 1,1 dB (24 ảnh, Độ mạnh 55%).
+
+Bản đầu chưa có điều kiện 1. Nó tốt trên 15 ảnh dùng để chọn ngưỡng nhưng làm ảnh nền mịn có hạt kém đi tới 3,5 dB trên 13 ảnh khác, nên điều kiện này được thêm và ngưỡng được chọn lại trên cả 28 ảnh.
+
+**Kiểm tra** trên 24 ảnh của scikit-image và Windows. Nhiều ảnh trùng với bộ 28 ảnh, nhưng cắt ở vị trí và tỉ lệ khác. Mỗi ảnh có 10 kiểu lỗi (sạch, JPEG Q85 và Q50, nhiễu σ = 3, 6, 10, 20, mờ σ = 1 và 2, hỗn hợp), tức 240 phép thử mỗi dòng. Thay đổi so với luôn dùng 100%:
+
+| Chế độ | Độ mạnh | PSNR trung bình | SSIM trung bình | Tốt hơn / kém hơn quá 0,1 dB | Kém nhất |
+|---|---|---|---|---|---|
+| Phục hồi AI 1× | 55% | +0,16 | 0,000 | 40 / 2 | −0,11 |
+| Phục hồi AI 1× | 100% | +0,24 | +0,001 | 47 / 1 | −0,16 |
+| ×2 | 55% | +0,02 | −0,001 | 18 / 4 | −0,31 |
+| ×2 | 100% | +0,13 | 0,000 | 39 / 4 | −0,26 |
+| ×4 | 55% | 0,00 | −0,001 | 12 / 18 | −0,43 |
+| ×4 | 100% | +0,09 | −0,002 | 48 / 5 | −0,41 |
+
+**Đọc kết quả.** Phần lớn ảnh vẫn được chọn 100% nên trung bình thay đổi ít. Lợi nhất là Phục hồi AI 1× trên ảnh sạch (+0,56 dB) và JPEG Q85 (+0,32 dB) ở Độ mạnh 55%. Khi phóng ×4 ở 55%, tự chọn không hơn 100% theo số đo. Mọi lỗi đều là mô phỏng.
 
 ### Bước trước khi phóng
 
@@ -333,3 +355,80 @@ Mỗi ô ghi PSNR / SSIM / nhấp nháy:
 **Đọc kết quả.** Theo số đo, mạng này không hơn cách đang dùng; thêm bước ghép khung phía sau thì hai bên ngang nhau. Nhìn bằng mắt trên hai clip thật phóng ×4 từ kích thước gốc, nó nhiều chi tiết hơn: một clip có chữ nhỏ và tán lá rõ hơn, clip kia vừa rõ hơn vừa có gợn sóng bịa trên mảng tường. Tốc độ khoảng 1 giây mỗi khung 640×360, so với 0,6 giây của cách đang dùng ở ×4 khi đó (nay khoảng 0,4 giây).
 
 **Giới hạn của phép thử.** Khung vào khi đo số chỉ từ 96×64 đến 320×176, nhỏ hơn video thường gặp. Hai clip thật là clip demo của chính tác giả RealBasicVSR, nên có thể thiên vị cho mạng này; bản dùng làm chuẩn của clip thật cũng không hoàn toàn nét.
+
+## 9. Chỉnh theo vùng
+
+**Cách làm.** Trang web giữ một mặt nạ xám cạnh dài tối đa 1024 px (0 = giữ nguyên, 255 = áp dụng hết) và gửi kèm ảnh. Máy chủ (`area.py`) phóng mặt nạ lên cỡ ảnh bằng nội suy tuyến tính rồi trộn: `ảnh ra = gốc + mặt_nạ × (kết quả − gốc)`. Đã thử phóng mặt nạ có bám cạnh (guided filter nhanh) trên 17 vùng của ảnh nền Windows: sai khác quanh mép cao hơn nội suy tuyến tính ở cả 9 cấu hình, nên không dùng.
+
+**Chạm chọn** (`web/area.js`) dựa trên ý tưởng điểm điều khiển của Snapseed, tự viết lại: đổi ảnh sang OKLab, làm mịn nhẹ, lấy màu trung vị 7×7 quanh chỗ chạm, rồi chọn các điểm có màu gần đó trong bán kính, mờ dần ra ngoài. Độ sáng được tính nhẹ hơn sắc màu (0,6 so với 2,5) để phần sáng và phần tối của cùng một vật vẫn được chọn chung. Các trọng số này được chọn bằng mắt trên 10 chỗ chạm, chưa đo bằng bộ dữ liệu phân vùng.
+
+**Chỉ chạy chỗ cần.** Các mạng AI và bước khử mờ bỏ qua những ô cách vùng chọn hơn 64 px (`runtime.only`). Kiểm tra trên cả 13 cách xử lý: trong vùng, kết quả trùng từng điểm ảnh với việc chạy cả ảnh rồi trộn; ngoài vùng, ảnh trùng từng điểm ảnh với ảnh gốc. Phục hồi AI trên ảnh 1,2 MP với một vùng nhỏ mất 0,6 giây thay vì 2,4 giây. Các bộ lọc cổ điển vẫn chạy cả ảnh nên không nhanh hơn.
+
+**Giới hạn.** Chạm chọn không nhận ra vật thể. Tự động và Mức khử nhiễu Tự động đo trên cả ảnh, không riêng vùng chọn.
+
+## 10. Hạt ảnh điện thoại và vết nén trong chế độ Tự động
+
+**Vấn đề.** Trên 17 ảnh thật (JPEG, 2–5 MP), Tự động 1× chọn Giảm lỗi JPEG cho cả 17 và ảnh ra gần như y hệt ảnh vào. Có hai nguyên nhân:
+- Phép đo cũ chỉ xét lưới 8 px **có đều không**, không xét bước nhảy **lớn bao nhiêu**. Gần như JPEG nào cũng có lưới.
+- Phép đo hạt so các điểm ảnh sát nhau. Điện thoại đã làm mịn ảnh nên hạt còn lại to và yếu: hạt mô phỏng σ = 6 chỉ đọc thành 1,5.
+
+**Đo hạt** (`_grain_level`). Chia ảnh thành ô 24 px, tính độ lệch chuẩn của chi tiết nhỏ trong từng ô, xếp ô theo 6 dải độ sáng rồi lấy 10% ô phẳng nhất của mỗi dải. Kết quả là giá trị nhỏ thứ hai trong các dải: vân chỉ có ở vài tông sáng, còn hạt có ở mọi tông. Một dải được phép sạch, vì điện thoại hay làm mịn hẳn bầu trời. Được coi là hạt khi mức này từ 1,2 và phép đo cũ đạt ít nhất 35% của nó; điều kiện sau loại cảnh đèn đêm.
+
+**Độ mạnh.** FFDNet, 12 ảnh sạch thêm hạt, thay đổi PSNR trung vị (dB):
+
+| Mức hạt đo được | 10% | 20% | 30% | 35% |
+|---|---|---|---|---|
+| 1,1 | **+1,09** | −0,17 | −1,85 | −2,61 |
+| 1,5 | **+1,43** | +0,79 | −0,76 | −1,43 |
+| 2,2 | +1,39 | **+2,68** | +1,97 | +1,42 |
+| 2,9 | +1,05 | +2,97 | **+3,71** | +3,49 |
+
+Độ mạnh tốt nhất vào khoảng một phần mười mức hạt. Tool dùng tỉ lệ này trong khoảng 20–35%. Mức thấp nhất là 20% thay vì 12–15% vì nhìn trên ảnh thật, 15% còn để lại hạt.
+
+**Vết nén** (`_blocks`). Phần trăm vị trí trên lưới 8 px có bước nhảy từ 5 mức xám giữa hai bên phẳng, trừ đi mức thường gặp ở các vị trí khác. 17 ảnh thật đạt 0,3–9,4; JPEG Q30 thường dưới 10; phần lớn JPEG từ Q20 trở xuống trên 14. Ngưỡng là 12.
+
+**Kiểm tra** quy tắc cuối trên 28 ảnh, hạt mô phỏng rồi lưu JPEG Q95. PSNR chỉ tính các ảnh được chọn khử hạt:
+
+| Hạt (độ to / σ) | Được chọn | PSNR trung bình | Thấp nhất | SSIM |
+|---|---|---|---|---|
+| 0,6 px / 3 | 24/28 | +3,73 | +1,05 | +0,067 |
+| 0,6 px / 5 | 25/28 | +5,11 | +1,62 | +0,164 |
+| 1 px / 3 | 19/28 | +1,74 | +0,28 | +0,040 |
+| 1 px / 5 | 24/28 | +1,23 | +0,63 | +0,058 |
+| 1 px / 8 | 25/28 | +1,23 | +0,73 | +0,087 |
+
+Trên 17 ảnh thật, chỉ hai ảnh đêm có hạt được nhận là có hạt (mức khử 20%). Hai ảnh này cũng tối nên giờ đi qua Nâng vùng tối, chế độ tự khử hạt trước (mục 11).
+
+**Giới hạn.** Ngưỡng được chọn trên chính phần lớn các ảnh này, và 17 ảnh thật đều có vẻ đã qua ứng dụng chat. Ảnh kín cỏ, sỏi vẫn bị coi là có hạt. Ảnh điện thoại và Chân dung ở độ mạnh mặc định chỉ đổi tối đa 4 mức xám trên 17 ảnh, nên ảnh không có lỗi rõ vẫn ra gần như cũ. Mức khử nhiễu và bước trước khi phóng (mục 5) vẫn dùng phép đo hạt cũ.
+
+## 11. Nâng vùng tối
+
+**Vấn đề.** Mặt tối là lỗi dễ thấy nhất trên 17 ảnh thật, mà không chế độ nào sửa được: Ảnh điện thoại ở 100% chỉ tăng độ sáng mặt khoảng 5 mức.
+
+**Cách làm** (`shadows.py`):
+1. Tính độ sáng từng vùng bằng bộ lọc dẫn hướng ([He và cộng sự, 2013](https://doi.org/10.1109/TPAMI.2012.213)), bán kính 1/40 cạnh dài. Bộ lọc bám theo cạnh thật nên quanh người không có quầng sáng: cạnh gắt 60/220 chỉ lệch tối đa 5 mức. Bản đồ này tính ở kích thước gốc, không thu phóng ảnh.
+2. Vùng dưới mức sáng 0,6 được nhân sáng theo hàm mũ. Hệ số về 1 ở vùng sáng và ở màu đen, để áo đen và trời đêm không bị xám.
+3. Màu tăng chậm hơn độ sáng một chút, để da và đốm màu không bị gắt.
+4. Nếu ảnh có hạt (mục 10), FFDNet chạy trước, vì làm sáng cũng làm hạt lộ rõ hơn.
+
+**Khi nào Tự động chọn.** Ảnh không bị mờ hay rung, và có một trong hai dấu hiệu:
+- **Mặt tối:** trung vị vùng giữa mặt từ 95 trở xuống và 10% sáng nhất từ 125 trở xuống. Điều kiện thứ hai để da sẫm màu trong ánh sáng tốt không bị coi là tối, vì vẫn có chỗ bắt sáng. Độ mạnh 55%.
+- **Cả ảnh thiếu sáng:** 3% sáng nhất không quá 130, trung vị không quá 110 và dưới một nửa ảnh là gần đen. Điều kiện cuối loại cảnh đèn đêm. Độ mạnh 65–90%.
+
+Việc dò mặt giờ chạy trên cả ảnh (thu nhỏ còn 1200 px chỉ để dò) thay vì 720 px ở giữa.
+
+**Kiểm tra.** 26 ảnh được giảm sáng như máy ảnh thu thiếu sáng, rồi so với bản gốc. PSNR chỉ tính ảnh được chọn:
+
+| Thiếu sáng | Được chọn | PSNR trung bình | Thấp nhất | SSIM |
+|---|---|---|---|---|
+| 1 khẩu | 10/26 | +0,5 | −6,7 | −0,003 |
+| 1,5 khẩu | 15/26 | +4,7 | +1,2 | +0,065 |
+| 2 khẩu | 24/26 | +7,0 | +3,5 | +0,145 |
+| 2 khẩu + hạt | 24/26 | +6,9 | +3,4 | +0,144 |
+| 3 khẩu | 25/26 | +7,5 | +3,1 | +0,269 |
+
+Khi không giảm sáng, 5/26 ảnh vẫn được chọn: ba ảnh có người và hai ảnh nền vải tối màu. Ảnh tệ nhất ở mức 1 khẩu là một trong hai ảnh vải đó: nó vốn đã tối nên bị làm sáng quá bản gốc.
+
+Trên 17 ảnh thật, Tự động chọn chế độ này cho bốn ảnh (01, 02, 05, 06), đều có mặt tối, và để yên bốn cảnh đèn đêm.
+
+**Giới hạn.** Không phân biệt được ảnh thiếu sáng với ảnh cố ý chụp tối không có vùng sáng. Ngưỡng mặt tối chọn từ bảy ảnh có người, chưa thử với nhiều tông da. Bộ dò mặt có lúc nhận nhầm tượng hoặc tòa nhà, và bỏ sót mặt nghiêng. Vùng đã đen hẳn không có gì để cứu.

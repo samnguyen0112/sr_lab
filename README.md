@@ -15,13 +15,14 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 
 | Ảnh có dấu hiệu… | Bắt đầu với… |
 |---|---|
-| Ảnh nhỏ, hơi mềm, có cả nhiễu/nén vừa phải | **Phục hồi AI 1×, 45–55%**. Mô hình học sâu xử lý ngay trên lưới gốc. Kéo thấp hơn nếu da, chữ hoặc lá cây trông giả/bệt. Nếu ảnh khá sạch hoặc chỉ bị nén JPEG, kéo thêm **Mức khử nhiễu của AI** về 0–25% để ít mất vân mờ; ảnh mờ thì để 100%. |
+| Ảnh nhỏ, hơi mềm, có cả nhiễu/nén vừa phải | **Phục hồi AI 1×, 45–55%**. Mô hình học sâu xử lý ngay trên lưới gốc. Kéo thấp hơn nếu da, chữ hoặc lá cây trông giả/bệt. **Mức khử nhiễu của AI** để **Tự động** là được: nhẹ với ảnh sạch nhiều vân, mạnh với ảnh mờ hoặc nhiều hạt. |
 | Ảnh chat/JPEG bị khối vuông, viền răng bất thường | **Giảm nén AI (DnCNN-3), 50–65%**; so với Giảm lỗi JPEG cổ điển. Không phải cứ đuôi JPG là cần dùng. |
 | Ảnh đêm có hạt, cạnh vẫn rõ | **Khử nhiễu AI (FFDNet)** hoặc cổ điển, khoảng 35–55%. Bắt đầu nhẹ nếu muốn giữ hạt ảnh và tóc. |
 | Rung một hướng rõ hoặc mờ mềm đều | **Khử mờ** với đúng kiểu và mức vừa phải. Sai hướng độ dài có thể làm ảnh tệ hơn. Bấm **Ước lượng từ ảnh** để tool tự tìm góc và độ dài vệt rung thẳng. Nếu không đoán được kiểu lỗi, thử **Phục hồi AI** rồi kiểm tra trước/sau, không mặc định sẽ thành công. |
 | Ảnh nhỏ nhưng đã sạch, chỉ muốn cạnh rõ hơn | **Tăng chi tiết 1×, 35–50%**. Chỉ tăng tương phản quanh cấu trúc đang có; không phải khôi phục chi tiết biến mất. |
 | Ảnh người | **Chân dung**, ưu tiên chuyển tông nhẹ, giữ vân da. Không dựng lại hay thay hình học khuôn mặt. |
 | Ảnh hồ, cây cối, kiến trúc | **Phong cảnh**, cho tương phản cục bộ rõ hơn mà vẫn giới hạn quầng ở cạnh lớn. |
+| Mặt bị tối vì ngược sáng hoặc chụp đêm, cả ảnh thiếu sáng | **Nâng vùng tối, 45–70%**. Làm sáng chỗ tối, giữ vùng đang sáng và màu đen; ảnh có hạt thì tự khử nhẹ trước. Giảm xuống nếu áo tối bị xám hoặc ảnh nhạt đi. |
 | Ảnh điện thoại thiếu sáng, nhiều nhiễu nhẹ ở vùng tối | **Ảnh điện thoại** cân sáng và giảm hạt nhẹ; với nhiễu mạnh, dùng chế độ khử nhiễu riêng. |
 
 ## Phóng ảnh ×2 / ×4 (Super Resolution)
@@ -42,12 +43,29 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
   - Với danh sách nhiều ảnh, hãy để **Tự động**, vì góc rung chọn tay sẽ áp dụng cho mọi ảnh.
   - Không có **Phục hồi AI** ở đây: nó dùng cùng mạng với bước phóng, chạy hai lần cho kết quả kém hơn.
 - Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×2 và 2,5 giây với ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
-- **Mức khử nhiễu của AI** (chỉ cho Phóng bằng AI; Phục hồi AI 1× có thanh tương tự) mặc định 100%, hợp với ảnh có nhiễu. Với ảnh sạch mà lông, vải, cỏ bị mịn quá, kéo về 0–25% để giữ hạt và vân. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
+- **Mức khử nhiễu của AI** (cho Phóng bằng AI và Phục hồi AI 1×) mặc định **Tự động**: tool đo hạt, độ mờ và vân của từng ảnh rồi chọn 25, 50, 75 hoặc 100%. Mức đã chọn hiện ở dòng Kết quả. Kéo thanh để tự chỉnh, bấm **Tự động** để quay lại: 0–25% giữ lông, vải, cỏ; 100% cho ảnh nhiều hạt hoặc mờ. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
+- **Gợi ý phóng to:** ở Giữ 1×, ảnh có cạnh dài từ 1280 px trở xuống có nút phóng nhanh ngay dưới kích thước: ×4 nếu tới 640 px, ×2 nếu lớn hơn.
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
 
-**Gợi ý tự động** xét dấu hiệu hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
+**Gợi ý tự động** xét dấu hiệu thiếu sáng, hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh có mặt tối, hoặc cả ảnh thiếu sáng, được chuyển sang Nâng vùng tối; cảnh đèn đêm trên nền trời đen thì giữ nguyên độ sáng. Ảnh có hạt nhẹ kiểu điện thoại được chuyển sang Khử nhiễu AI ở mức 20–35%. Vết nén chỉ được xử lý khi ô vuông đủ rõ để nhìn thấy; hầu hết ảnh điện thoại và ảnh chat không tới mức đó. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
 
 **Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 1,5 giây mỗi megapixel, tức khoảng 18 giây cho ảnh 12 MP (chỉ dùng CPU: khoảng 5,5 giây mỗi megapixel); giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
+
+## Chỉnh theo vùng
+
+Dùng khi chỉ một phần ảnh cần sửa, ví dụ khử hạt bầu trời mà giữ nguyên người, hoặc làm rõ một vật.
+
+1. Ở **Giữ 1×**, chọn **Áp dụng cho: Vùng chọn**. Thanh công cụ hiện ngay dưới ảnh, phần đã chọn được tô hồng.
+2. Đánh dấu vùng:
+   - **Chạm chọn:** chạm một chỗ, tool tự lấy những phần cùng màu quanh đó. Chạm thêm để chọn rộng hơn.
+   - **Cọ tô** và **Tẩy:** thêm hoặc bỏ bằng tay. **Cỡ** chỉnh độ rộng.
+   - **Hoàn tác** (Ctrl + Z), **Đảo vùng** (chọn phần còn lại), **Xóa vùng**.
+3. Chọn cách xử lý rồi chạy. Ngoài vùng tô, ảnh giữ nguyên từng điểm ảnh; mép vùng chuyển dần nên không có đường viền cứng.
+
+- **Chỉnh nhiều vùng khác nhau:** sau khi có kết quả, bấm **Chỉnh tiếp từ ảnh này**. Kết quả thành ảnh gốc cho bước sau và vùng cũ vẫn còn, nên có thể bấm **Đảo vùng** để xử lý phần còn lại theo cách khác. **Về ảnh gốc ban đầu** bỏ mọi bước đã chỉnh.
+- **Muốn phóng ảnh đã chỉnh:** bấm **Chỉnh tiếp từ ảnh này** trước, rồi mới chọn ×2/×4.
+- **Chạm chọn dựa vào màu, không nhận ra vật thể.** Tường cùng màu với da có thể bị chọn lẫn; dùng **Tẩy** để bỏ ra.
+- Chỉ dùng cho từng ảnh ở 1×, không dùng cho danh sách nhiều ảnh hay video. Phép đo PSNR & SSIM vẫn tính trên cả ảnh.
 
 ## Xử lý nhiều ảnh cùng lúc
 
