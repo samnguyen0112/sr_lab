@@ -51,7 +51,7 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 3. Bấm **Xử lý cả … ảnh**. Mọi ảnh dùng chung một thiết lập; riêng **Tự động** vẫn chọn cách phù hợp cho từng ảnh.
 
 - **Nơi lưu:** thư mục `SR Lab` trong Tải xuống (Downloads) của Windows, mỗi lượt chạy một thư mục con đặt tên theo ngày giờ. Ảnh gốc giữ nguyên. Muốn lưu chỗ khác: `.venv\Scripts\python.exe app.py --output D:\Anh-da-xu-ly`.
-- **Dạng tệp:** PNG giữ nguyên chất lượng, JPG (chất lượng 95) nhẹ hơn nhiều. Ảnh có vùng trong suốt luôn lưu PNG. Tệp kết quả không mang theo ngày chụp và vị trí của ảnh gốc.
+- **Dạng tệp:** PNG giữ nguyên chất lượng, JPG (chất lượng 95) nhẹ hơn nhiều. Ảnh có vùng trong suốt luôn lưu PNG. Tệp kết quả giữ ngày chụp của ảnh gốc, nhưng bỏ vị trí GPS và thông tin máy ảnh. Ảnh gốc không ghi ngày chụp (thường gặp ở ảnh tải từ ứng dụng chat) thì kết quả cũng không có.
 - **Khi đang chạy**, bấm tên ảnh đã xong để so Trước/Sau. **Dừng** giữ lại các ảnh đã lưu; bấm **Xử lý nốt** để chạy tiếp vào cùng thư mục.
 - **Ảnh lỗi hoặc quá lớn để phóng** được ghi rõ lý do rồi bỏ qua, các ảnh khác vẫn chạy. Hết dung lượng ổ đĩa thì cả lượt dừng lại.
 - Đổi thiết lập thì cả danh sách trở lại trạng thái chờ, vì kết quả cũ không còn khớp. Tệp đã lưu không bị xóa.

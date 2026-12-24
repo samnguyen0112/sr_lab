@@ -6,11 +6,13 @@ from pathlib import Path
 from time import perf_counter
 import argparse
 import math
+import re
 
 import cv2 as cv
 import numpy as np
 from flask import Flask, g, jsonify, render_template, request, send_file
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
+from PIL.PngImagePlugin import PngInfo
 from pillow_heif import register_heif_opener
 from waitress import serve
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -82,7 +84,35 @@ def work():
         yield
 
 
+def capture_date(src):
+    """EXIF with only the time the photo was taken: no location, camera or owner."""
+    try:
+        exif = src.getexif()
+        details = exif.get_ifd(ExifTags.IFD.Exif)
+    except Exception:  # damaged metadata must not stop the photo from opening
+        return {}
+    def pick(source,tags,pattern):
+        found = {tag:str(source.get(tag,'')).strip(' \0') for tag in tags}
+        return {tag:value for tag,value in found.items() if re.fullmatch(pattern,value)}
+    moment, zone = r'[12]\d{3}:\d\d:\d\d \d\d:\d\d:\d\d', r'[+-]\d\d:\d\d'
+    base = ExifTags.Base
+    main = pick(exif,[base.DateTime],moment)
+    taken = pick(details,[base.DateTimeOriginal,base.DateTimeDigitized],moment)
+    if taken:
+        taken |= pick(details,[base.OffsetTimeOriginal,base.OffsetTimeDigitized],zone)
+    if not main and not taken:
+        return {}
+    kept = Image.Exif()
+    kept.update(main)
+    if taken:
+        kept[ExifTags.IFD.Exif] = taken
+    moments = {**main,**taken}
+    return {'exif':kept.tobytes(),
+            'taken':next(moments[tag] for tag in (base.DateTimeOriginal,base.DateTimeDigitized,base.DateTime) if tag in moments)}
+
+
 def read_image(shrink=False):
+    """Pixels, transparency, and what the result keeps from the file: colour profile and capture date."""
     file = request.files.get('image')
     if file is None:
         raise ValueError('Hãy chọn một ảnh PNG, JPG, HEIC, WebP hoặc BMP.')
@@ -97,8 +127,10 @@ def read_image(shrink=False):
         if fit < 1 and not shrink:
             raise ValueError('Ảnh vượt giới hạn 16 megapixel hoặc 16.000 px mỗi chiều.')
         g.shrunk = fit < 1
+        meta = capture_date(src)
         src = ImageOps.exif_transpose(src)
-        profile = src.info.get('icc_profile') if src.mode in ('RGB','RGBA') else None
+        if src.mode in ('RGB','RGBA') and src.info.get('icc_profile'):
+            meta['icc_profile'] = src.info['icc_profile']
         alpha = None
         if 'A' in src.getbands() or 'transparency' in src.info:
             src = src.convert('RGBA')
@@ -108,24 +140,28 @@ def read_image(shrink=False):
             src = src.resize([max(1,int(n*fit)) for n in src.size],Image.Resampling.LANCZOS)
         if src.mode == 'RGBA':
             alpha = np.array(src.getchannel('A'))
-        return np.array(src.convert('RGB')), alpha, profile
+        return np.array(src.convert('RGB')), alpha, meta
 
 
-def encode(rgb,alpha,profile,jpeg=False):
+def encode(rgb,alpha,meta,jpeg=False):
     """File contents and extension. A transparent photo stays PNG, which JPEG cannot hold."""
     image = Image.fromarray(rgb)
     handle = BytesIO()
+    kept = {key:meta[key] for key in ('exif','icc_profile') if key in meta}
     if jpeg and (alpha is None or alpha.min() == 255):
-        image.save(handle,'JPEG',quality=95,subsampling=0,icc_profile=profile)
+        image.save(handle,'JPEG',quality=95,subsampling=0,**kept)
         return handle,'jpg'
     if alpha is not None:
         image.putalpha(Image.fromarray(alpha))
-    image.save(handle,'PNG',compress_level=3,icc_profile=profile)
+    info = PngInfo()
+    if 'taken' in meta:
+        info.add_text('Creation Time',meta['taken'])  # Windows ignores EXIF in PNG files
+    image.save(handle,'PNG',compress_level=3,pnginfo=info,**kept)
     return handle,'png'
 
 
-def png_response(rgb,alpha,profile,name,elapsed):
-    handle,_ = encode(rgb,alpha,profile)
+def png_response(rgb,alpha,meta,name,elapsed):
+    handle,_ = encode(rgb,alpha,meta)
     handle.seek(0)
     response = send_file(handle,mimetype='image/png',download_name=name)
     response.headers['X-Elapsed-Ms'] = f'{elapsed:.2f}'
@@ -136,11 +172,11 @@ def batch_id():
     return request.form.get('batch','')[:64]
 
 
-def result_response(rgb,alpha,profile,name,elapsed):
+def result_response(rgb,alpha,meta,name,elapsed):
     """The photo itself or, for a photo list, where it was saved."""
     if not batch_id():
-        return png_response(rgb,alpha,profile,f'sr-lab-{name}.png',elapsed)
-    handle,extension = encode(rgb,alpha,profile,request.form.get('format')=='jpg')
+        return png_response(rgb,alpha,meta,f'sr-lab-{name}.png',elapsed)
+    handle,extension = encode(rgb,alpha,meta,request.form.get('format')=='jpg')
     step()  # Stop may have been pressed during the encoding.
     saved = save(batch_id(),request.form.get('item','')[:64],request.files['image'].filename or '',
                  f'-{name}.{extension}',handle.getvalue())
@@ -196,8 +232,8 @@ def open_endpoint():
     """Turn HEIC or oversized photos into a PNG the page can show and process."""
     # No WORK lock: opening a photo should not wait for a video to finish.
     t = perf_counter()
-    rgb,alpha,profile = read_image(shrink=True)
-    return png_response(rgb,alpha,profile,'photo.png',(perf_counter()-t)*1000)
+    rgb,alpha,meta = read_image(shrink=True)
+    return png_response(rgb,alpha,meta,'photo.png',(perf_counter()-t)*1000)
 
 
 @app.get('/api/progress/<job_id>')
@@ -230,14 +266,14 @@ def upscale_endpoint():
     method = request.form.get('method','sr_ai')
     if method not in SR_METHODS:
         raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
-    rgb,alpha,profile = read_image(shrink=bool(batch_id()))
+    rgb,alpha,meta = read_image(shrink=bool(batch_id()))
     with work():
         t = perf_counter()
         result = upscale_rgb(rgb,scale,method,strength,denoise)
         elapsed = (perf_counter()-t)*1000
         if alpha is not None:
             alpha = interpolate(alpha,scale)
-        response = result_response(result,alpha,profile,f'{method}-{scale}x',elapsed)
+        response = result_response(result,alpha,meta,f'{method}-{scale}x',elapsed)
     response.headers['X-Applied-Method'] = method
     response.headers['X-Applied-Strength'] = f'{strength:.3f}'
     return response
@@ -250,7 +286,7 @@ def restore_endpoint():
     method = request.form.get('method','denoise')
     if method not in METHODS:
         raise ValueError('Phương pháp phục hồi không hợp lệ.')
-    rgb,alpha,profile = read_image(shrink=bool(batch_id()))
+    rgb,alpha,meta = read_image(shrink=bool(batch_id()))
     with work():
         t = perf_counter()
         actual, applied_strength = method, strength
@@ -262,7 +298,7 @@ def restore_endpoint():
         elapsed = (perf_counter()-t)*1000
         if result.shape != rgb.shape:
             raise RuntimeError('Native-only invariant failed.')
-        response = result_response(result,alpha,profile,f'{method}-1x',elapsed)
+        response = result_response(result,alpha,meta,f'{method}-1x',elapsed)
     response.headers['X-Applied-Method'] = actual
     if actual in ('deblur','restore') and params['motion']:
         response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"

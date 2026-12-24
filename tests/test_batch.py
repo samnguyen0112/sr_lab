@@ -75,6 +75,17 @@ class BatchTests(unittest.TestCase):
         with Image.open(Path(info['folder'])/info['name']) as im:
             self.assertEqual((im.format, im.size), ('JPEG', (120, 80)))
 
+    def test_saved_jpeg_keeps_the_capture_date_without_location(self):
+        exif = Image.Exif()
+        exif[0x8769] = {0x9003: '2019:05:04 08:07:06'}
+        exif[0x8825] = {1: 'N', 2: (10., 46., 0.)}
+        f = BytesIO()
+        Image.new('RGB', (60, 40)).save(f, 'JPEG', exif=exif)
+        info = self.send(data=f.getvalue(), format='jpg').get_json()
+        with Image.open(Path(info['folder'])/info['name']) as im:
+            self.assertEqual(im.getexif().get_ifd(0x8769), {0x9003: '2019:05:04 08:07:06'})
+            self.assertEqual(im.getexif().get_ifd(0x8825), {})
+
     def test_transparent_photo_stays_png(self):
         for alpha, ending in ((128, 'png'), (255, 'jpg')):
             info = self.send('logo.png', picture(mode='RGBA', alpha=alpha), item=str(alpha), format='jpg').get_json()
