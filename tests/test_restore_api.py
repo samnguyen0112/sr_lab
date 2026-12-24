@@ -66,11 +66,28 @@ class RestoreApiTest(TestCase):
 
     def test_rejects_scaling_and_bad_parameters(self):
         for args in ({'scale':'2'},{'scale':'4'},{'method':'lanczos'},{'blur':'nan'},
-                     {'angle':'181'},{'strength':'inf'},{'motion':'0.3'}):
+                     {'angle':'181'},{'strength':'inf'},{'motion':'0.3'},{'denoise':'-1'},{'denoise':'x'}):
             with self.subTest(args=args):
                 self.assertEqual(self.post('/api/restore',**args).status_code,400)
         self.assertEqual(self.post('/api/benchmark',scale='2',methods='denoise').status_code,400)
         self.assertEqual(self.post('/api/benchmark',methods='photo').status_code,400)
+
+    def test_denoise_level_only_affects_ai_restoration_chosen_by_hand(self):
+        clean=_fixture()[16:176,160:320]
+        soft=cv.GaussianBlur(_fixture()[:400,:400],(0,0),1.8)
+        def run(rgb,**fields):
+            resp=self.post('/api/restore',rgb,strength='.55',**fields)
+            self.assertEqual(resp.status_code,200,resp.data[:500])
+            return resp
+        self.assertNotEqual(run(clean,method='learned').data,run(clean,method='learned',denoise='0').data)
+        self.assertEqual(run(clean,method='learned').data,run(clean,method='learned',denoise='1').data)
+        auto=run(soft,method='auto',denoise='0')
+        self.assertEqual(auto.headers['X-Applied-Method'],'learned')
+        self.assertEqual(auto.data,run(soft,method='auto').data)
+        scores=[self.post('/api/benchmark',clean,methods='learned,deblock',degradation='jpeg',denoise=d).get_json()['items']
+                for d in '10']
+        self.assertNotEqual(scores[0][1]['psnr'],scores[1][1]['psnr'])
+        self.assertEqual(scores[0][2]['psnr'],scores[1][2]['psnr'])
 
     def test_sample_served_and_external_origin_rejected(self):
         with self.client.get('/api/sample') as response:

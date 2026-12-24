@@ -127,7 +127,7 @@ def sr_scale():
     return int(scale)
 
 
-def sr_share(name,label):
+def share_field(name,label):
     try:
         share = float(request.form.get(name,'1'))
     except ValueError:
@@ -137,8 +137,12 @@ def sr_share(name,label):
     return share
 
 
+def ai_denoise():
+    return share_field('denoise','Mức khử nhiễu')
+
+
 def sr_settings():
-    return sr_scale(), sr_share('strength','Độ mạnh'), sr_share('denoise','Mức khử nhiễu')
+    return sr_scale(), share_field('strength','Độ mạnh'), ai_denoise()
 
 
 def parameters():
@@ -213,6 +217,7 @@ def upscale_endpoint():
 @app.post('/api/restore')
 def restore_endpoint():
     strength, params = parameters()
+    denoise = ai_denoise()
     method = request.form.get('method','denoise')
     if method not in METHODS:
         raise ValueError('Phương pháp phục hồi không hợp lệ.')
@@ -223,7 +228,8 @@ def restore_endpoint():
         if method=='auto' and strength:
             from recommendations import resolve_auto
             actual,applied_strength,params=resolve_auto(rgb,strength,params)
-        result = restore_image(rgb,actual,applied_strength,params)
+            denoise = 1.
+        result = restore_image(rgb,actual,applied_strength,params,denoise)
         elapsed = (perf_counter()-t)*1000
         if result.shape != rgb.shape:
             raise RuntimeError('Native-only invariant failed.')
@@ -243,6 +249,7 @@ def benchmark_endpoint():
         default, allowed, kinds = 'sr_ai,sr_lanczos', SR_METHODS, SR_DEGRADATIONS
     else:
         strength, params = parameters()
+        denoise = ai_denoise()
         default, allowed, kinds = 'denoise,deblur,restore', RESTORATION_METHODS, DEGRADATIONS
     methods = list(dict.fromkeys(request.form.get('methods',default).split(',')))
     if any(method not in allowed for method in methods):
@@ -260,7 +267,7 @@ def benchmark_endpoint():
         if upscaling:
             report = benchmark_sr(rgb,methods,scale,strength,degradation,partial(upscale_rgb,denoise=denoise))
         else:
-            report = benchmark_restore(rgb,methods,strength,degradation,params,restore_image)
+            report = benchmark_restore(rgb,methods,strength,degradation,params,partial(restore_image,denoise=denoise))
     return jsonify(report)
 
 

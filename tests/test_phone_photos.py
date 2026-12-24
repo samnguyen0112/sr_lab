@@ -137,7 +137,7 @@ class JobTests(unittest.TestCase):
         def worker():
             try:
                 with runtime.job('x'):
-                    learned._fused_tiles(rgb, .5, 128)
+                    learned._fused_tiles(rgb, .5, tile=128)
             except runtime.Cancelled:
                 outcome.append('cancelled')
 

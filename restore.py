@@ -90,7 +90,8 @@ def deblock_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
 
 
 def restore_image(rgb: np.ndarray, method: str, strength: float = .55,
-                  params: dict | None = None) -> np.ndarray:
+                  params: dict | None = None, denoise: float = 1.) -> np.ndarray:
+    """params and denoise only matter to the methods that use them: blur and "learned"."""
     if method not in METHODS:
         raise ValueError("Phương pháp phục hồi không hợp lệ.")
     if not 0 <= strength <= 1:
@@ -104,10 +105,11 @@ def restore_image(rgb: np.ndarray, method: str, strength: float = .55,
         return rgb.copy()
     if method=="auto":
         from recommendations import resolve_auto
+        # Auto picks "learned" for blurred photos, where full denoising scored best.
         return restore_image(rgb,*resolve_auto(rgb,strength,params))
     if method=="learned":
         from learned import learned_rgb
-        return learned_rgb(rgb,strength)
+        return learned_rgb(rgb,strength,denoise)
     if method=="detail":
         from native_detail import detail_rgb
         return detail_rgb(rgb,strength)

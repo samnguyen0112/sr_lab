@@ -49,7 +49,8 @@ def model_bytes(path: Path = MODEL, checksum: str = MODEL_SHA256) -> bytes:
     return b
 
 
-def _load(denoise: float = 1.) -> Network:
+def load_network(denoise: float = 1.) -> Network:
+    """The network with 48 outputs per pixel, its weights mixed for this denoise level."""
     if denoise == 1:
         return Network(model_bytes())
     mild = model_bytes(MILD_MODEL, MILD_SHA256)
@@ -84,7 +85,7 @@ def _network(rgb: np.ndarray, scale: int, strength: float, denoise: float = 1., 
     # Reflect past the edge up to a whole tile, so the network sees one input size.
     pad = cv.copyMakeBorder(rgb, HALO, HALO + -h % tile, HALO, HALO + -w % tile, cv.BORDER_REFLECT_101)
     with _GATE, inference_threads():
-        net = _load(denoise)
+        net = load_network(denoise)
         for y, x in tiles(h, w, tile):
             ye, xe = min(h, y+tile), min(w, x+tile)
             block = pad[y:y+tile+2*HALO, x:x+tile+2*HALO]

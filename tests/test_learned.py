@@ -7,6 +7,7 @@ import cv2 as cv
 import numpy as np
 
 import learned
+import superres
 
 
 class NativeLearnedTests(unittest.TestCase):
@@ -21,8 +22,9 @@ class NativeLearnedTests(unittest.TestCase):
         with patch.object(learned,'_load',side_effect=AssertionError):
             np.testing.assert_array_equal(flat,learned.learned_rgb(flat,.55))
             np.testing.assert_array_equal(self.src,learned.learned_rgb(self.src,0.0))
-        for strength in (-.1,1.1,float('nan')):
-            with self.assertRaises(ValueError): learned.learned_rgb(flat,strength)
+        for share in (-.1,1.1,float('nan')):
+            with self.assertRaises(ValueError): learned.learned_rgb(flat,share)
+            with self.assertRaises(ValueError): learned.learned_rgb(flat,.5,share)
 
     def test_native_no_resize_and_mixed_gain(self):
         rgb = self.src[25:150,91:224].copy()  # odd dimensions
@@ -40,9 +42,31 @@ class NativeLearnedTests(unittest.TestCase):
 
     def test_exact_halo_tiled_to_one_rounding_level(self):
         rgb = self.src[117:186,37:110].copy()
-        a = learned._fused_tiles(rgb,.55,128)
-        b = learned._fused_tiles(rgb,.55,47)
-        self.assertLessEqual(cv.norm(a,b,cv.NORM_INF),1)
+        for denoise in (1.,.5):
+            a = learned._fused_tiles(rgb,.55,denoise,tile=128)
+            b = learned._fused_tiles(rgb,.55,denoise,tile=47)
+            self.assertLessEqual(cv.norm(a,b,cv.NORM_INF),1)
+
+    def test_mixed_weights_match_pytorch(self):
+        # From the official checkpoints, mixed as in the authors' code and the
+        # 16 phases averaged with PyTorch.
+        x = np.random.default_rng(3).random((1,3,64,96),dtype=np.float32)
+        want = [[0.64122, 0.65256, 0.47038], [0.59567, 0.54212, 0.43532], [0.47372, 0.47842, 0.49533]]
+        for denoise,row in zip((0.,.3,1.),want):
+            np.testing.assert_allclose(learned._load(denoise)(x)[0,(0,1,2),(5,32,60),(7,48,90)],row,atol=1e-4)
+
+    def test_less_denoising_changes_a_clean_photo_less(self):
+        rgb = self.src[16:208,160:352].copy()
+        score = [cv.PSNR(rgb,learned.learned_rgb(rgb,1.,d)) for d in (0.,.5,1.)]
+        self.assertGreater(score[0],score[1])
+        self.assertGreater(score[1],score[2])
+
+    def test_default_needs_only_the_native_model(self):
+        rgb = self.src[:40,:50]
+        with patch.object(superres,'MODEL',Path('missing.onnx')), patch.object(superres,'MILD_MODEL',Path('missing.onnx')):
+            learned.learned_rgb(rgb,.5)
+            with self.assertRaisesRegex(RuntimeError,'Thiếu mô hình'):
+                learned.learned_rgb(rgb,.5,.5)
 
     def test_checksum_verified_before_loading(self):
         with (patch.object(Path,'read_bytes',return_value=b'invalid'),

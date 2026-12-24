@@ -62,7 +62,7 @@ class SuperResTests(unittest.TestCase):
     def test_phases_agree_with_shipped_native_model(self):
         # Two separately exported graphs of one checkpoint: mean phase = 1× residual.
         x = np.random.default_rng(5).random((1, 3, 23, 31), dtype=np.float32)
-        full, native = superres._load(), learned._load()
+        full, native = superres.load_network(), learned._load()
         phases = full(x)[0].reshape(3, 16, 23, 31).mean(1)
         np.testing.assert_allclose(phases + x[0], native(x)[0], atol=2e-5)
 
@@ -76,7 +76,7 @@ class SuperResTests(unittest.TestCase):
         # authors' code: denoise × x4v3 + (1 − denoise) × wdn.
         x = np.random.default_rng(3).random((1, 3, 64, 96), dtype=np.float32)
         for denoise, want in zip((0., .3, 1.), [[-0.1467, -0.06157, 0.17897], [-0.18382, -0.36197, 0.2365], [-0.25418, -0.35963, 0.17872]]):
-            got = superres._load(denoise)(x)[0, (0, 17, 40), (5, 32, 60), (7, 48, 90)]
+            got = superres.load_network(denoise)(x)[0, (0, 17, 40), (5, 32, 60), (7, 48, 90)]
             np.testing.assert_allclose(got, want, atol=1e-4)
 
     def test_less_denoising_keeps_more_grain(self):
@@ -102,7 +102,7 @@ class SuperResTests(unittest.TestCase):
 
     def test_zero_strength_is_bicubic_and_threads_are_restored(self):
         threads = cv.getNumThreads()
-        with patch.object(superres, '_load', side_effect=AssertionError):
+        with patch.object(superres, 'load_network', side_effect=AssertionError):
             np.testing.assert_array_equal(upscale_rgb(self.low, 2, strength=0),
                                           upscale_rgb(self.low, 2, 'sr_bicubic'))
         upscale_rgb(self.low, 2)
@@ -135,7 +135,7 @@ class SuperResTests(unittest.TestCase):
         whole = superres._match_input(big, low, 2)
         with patch.object(superres, 'TILE', 37):
             self.assertLessEqual(cv.norm(whole, superres._match_input(big, low, 2), cv.NORM_INF), 1)
-        with patch.object(superres, '_load', side_effect=AssertionError):
+        with patch.object(superres, 'load_network', side_effect=AssertionError):
             np.testing.assert_array_equal(upscale_rgb(low, 2, 'sr_text', 0), whole)
         runtime.cancel('text')
         with self.assertRaises(runtime.Cancelled), runtime.job('text'):
@@ -158,7 +158,7 @@ class SuperResTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 upscale_rgb(*args)
         with patch.object(Path, 'read_bytes', return_value=b'bad'), self.assertRaisesRegex(RuntimeError, 'SHA-256'):
-            superres._load()
+            superres.load_network()
         superres.model_bytes(superres.MILD_MODEL, superres.MILD_SHA256)
 
     def test_benchmark_keeps_bicubic_baseline(self):

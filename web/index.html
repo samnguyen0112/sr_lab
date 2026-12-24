@@ -489,7 +489,7 @@ aside{padding:15px 17px}
 <li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Bấm <b>Ước lượng từ ảnh</b> để tool tự tìm góc và độ dài; cách này chỉ đúng khi tay rung gần như thẳng. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
 <li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
 <li><b>Tải PNG</b> để lưu phương pháp đang chọn trong mục Kết quả. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100% hay 200% không làm thay đổi tệp tải về.</li>
-<li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> trộn hai bản huấn luyện của cùng mạng: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này chỉ dùng cho Phóng bằng AI. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
+<li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> trộn hai bản huấn luyện của cùng mạng: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này dùng cho Phóng bằng AI và Phục hồi AI ở 1×. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
 </ol>
 <p><b>Đo PSNR và SSIM</b> trên ảnh sạch có tối đa 4 MP, không trong suốt. Ứng dụng tạo bản mô phỏng nhiễu, nén hoặc mờ, giữ nguyên kích thước rồi đối chiếu với ảnh sạch. Ảnh mẫu có sẵn bản tham chiếu sạch. Tự động, Tăng chi tiết 1× và các cách chỉnh theo loại ảnh không tham gia kiểm định.</p>
 <p><b>Giới hạn:</b> ảnh tĩnh PNG, JPEG, HEIC, BMP hoặc WebP, dưới 64 MiB. Ảnh trên 16 MP (tối đa 110 MP) được tự thu nhỏ về 16 MP khi mở. Ảnh sau khi phóng tối đa 40 MP: đầu vào tới 10 MP với ×2, 2,5 MP với ×4. Chi tiết hoàn toàn thiếu trong tệp nguồn không thể được xác minh hay khôi phục đúng nguyên trạng.</p>
@@ -555,6 +555,7 @@ const isDemo=()=>!!sample&&[sample,cleanSample].includes(state.source?.file);
 const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur");
 const measuring=()=>state.chosen.filter(id=>!excludeBenchmark.has(id));
 const upscaling=()=>state.scale>1;
+const denoised=()=>upscaling()?"sr_ai":"learned"; // the method that has the denoise slider
 const tooBig=()=>upscaling()&&!!state.source&&state.source.w*state.source.h*state.scale**2>MAX_OUTPUT;
 const settings=()=>({scale:state.scale,strength:+$("strength").value/100,denoise:+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0});
 const make=(tag,txt)=>{const node=document.createElement(tag);if(txt!=null)node.textContent=txt;return node};
@@ -652,8 +653,8 @@ function update(){
  all("[data-scale]").forEach(b=>pressed(b,+b.dataset.scale===state.scale));
  $("methods").hidden=$("advanced").hidden=upscaling();$("srMethods").hidden=!upscaling();
  $("strengthWrap").hidden=upscaling()&&!["sr_ai","sr_text"].some(k=>state.chosen.includes(k));
- $("denoiseNote").textContent=(state.multi?"Chỉ dùng cho Phóng bằng AI. ":"")+"Ảnh nhiều nhiễu: để 100%. Ảnh sạch mà lông, vải, cỏ bị mịn quá: kéo về 0–25%.";
- $("denoiseWrap").hidden=!upscaling()||!state.chosen.includes("sr_ai");
+ $("denoiseNote").textContent=(state.multi?"Chỉ dùng cho "+methods[denoised()][0]+". ":"")+(upscaling()?"Ảnh nhiều nhiễu: để 100%. Ảnh sạch mà lông, vải, cỏ bị mịn quá: kéo về 0–25%.":"Ảnh mờ, hoặc vừa nhiễu vừa nén: để 100%. Ảnh khá sạch hay chỉ bị nén JPEG: kéo về 0–25% để ít mất vân mờ.");
+ $("denoiseWrap").hidden=!state.chosen.includes(denoised());
  pressed($("single"),!state.multi);pressed($("multi"),state.multi);
  for(const area of ["methods","advancedMethods","srMethods"])$(area).classList.toggle("multi",state.multi);
  all("#photoTab .method").forEach(b=>pressed(b,state.chosen.includes(b.dataset.method)));
@@ -839,7 +840,7 @@ function showBenchmark(data){
   if(res.length>1&&item.ssim===maxS)std.className="best";
   tr.append(make("td",item.method==="input"?"Trước xử lý":(methods[item.method]?.[0]||item.method)),ptd,std,make("td",item.method==="input"?"—":item.ms.toFixed(1)));
   $("rows").append(tr);
-  csv.push([item.method,data.scale||1,options.strength,kind,options.blur,m,a,data.reference.width,data.reference.height,data.degraded.width,data.degraded.height,psnr,item.ssim,item.ms,data.protocol?.border_px,item.method==="sr_ai"?options.denoise:""].join(","));
+  csv.push([item.method,data.scale||1,options.strength,kind,options.blur,m,a,data.reference.width,data.reference.height,data.degraded.width,data.degraded.height,psnr,item.ssim,item.ms,data.protocol?.border_px,item.method===denoised()?options.denoise:""].join(","));
  }
  if(reportUrl)URL.revokeObjectURL(reportUrl);
  reportUrl=URL.createObjectURL(new Blob([csv.join("\r\n")],{type:"text/csv;charset=utf-8"}));$("csv").href=reportUrl;

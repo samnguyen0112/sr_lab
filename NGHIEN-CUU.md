@@ -36,6 +36,31 @@ Không chạy A/B với Topaz hay Remini trên cùng bộ ảnh, nên số liệ
 
 Bộ lọc cổ điển dùng sai hướng rung có thể làm kém hơn cả đầu vào. DeblurGAN-v2 MobileNet cũng được thử nhưng không đưa vào bản phát hành: ở phép thử rung tổng hợp hiện tại nó giảm PSNR. Điều này không phủ nhận điểm trên tập huấn luyện hoặc bộ benchmark của tác giả; điều kiện và ảnh thử khác nhau. Tham khảo thực nghiệm: `examples/v4-evaluation.json`, gồm 8 phương pháp (+ ảnh lỗi làm mốc), 33 ca và 48 tóm tắt.
 
+### Mức khử nhiễu của Phục hồi AI
+
+**Vấn đề.** Bảng trên cho thấy Phục hồi AI làm ảnh sạch kém đi. Soi ở 200% thì lông và vân mờ bị xóa phẳng, vì trọng số general-x4v3 coi chúng là nhiễu.
+
+**Cách làm.** Trộn trọng số với bản `wdn` khử nhiễu nhẹ của cùng tác giả, như mục 5. Mạng trộn có 16 nhánh đầu ra; `learned.py` lấy trung bình chúng để giữ lưới 1×. So với PyTorch ở năm mức, sai khác tuyệt đối tối đa 5,4 × 10⁻⁶. Thời gian chạy không đổi.
+
+**Kết quả** trên 15 ảnh của mục 5, cắt giữa tối đa 320 px, Độ mạnh 55%, PSNR trung bình (dB):
+
+| Ảnh vào | Trước xử lý | Khử nhiễu 0% | 50% | 100% (mặc định) | Số ảnh mà 0% hơn 100% |
+|---|---|---|---|---|---|
+| Sạch | – | **42,39** | 41,38 | 39,85 | 15/15 |
+| JPEG Q85 | 40,39 | **39,29** | 38,68 | 37,70 | 15/15 |
+| JPEG Q35 | 33,32 | **34,06** | 33,87 | 33,46 | 13/15 |
+| Nhiễu σ = 6 | 36,12 | 37,00 | **37,49** | 37,03 | 7/15 |
+| Nhiễu σ = 15 | 28,27 | 31,02 | 32,01 | **32,02** | 2/15 |
+| Mờ σ = 1 + JPEG Q85 | 30,80 | 31,58 | 32,38 | **32,49** | 2/15 |
+| Mờ σ = 1,2 + nhiễu σ = 8 + JPEG Q60 | 27,93 | 28,44 | 29,02 | **29,66** | 0/15 |
+
+**Vân mờ còn lại.** Lấy phần tư vùng có vân yếu nhất của mỗi ảnh (13 ảnh có vân đo được), Độ mạnh 100%. Trên ảnh sạch, mức 0% giữ trung vị 92% độ gắt của vân, mức 100% giữ 68%; trên ảnh JPEG Q85 là 83% và 68%. Mức 0% giữ nhiều hơn ở 10/13 và 11/13 ảnh; ảnh sỏi và cỏ thì ngược lại.
+
+**Đọc kết quả.**
+- Ảnh khá sạch hoặc chỉ bị nén JPEG: để 0–25%. Ảnh mờ, hoặc nhiều lỗi cùng lúc: để 100%.
+- Với ảnh sạch và JPEG Q85, mọi mức đều kém ảnh vào. Khử nhiễu nhẹ chỉ bớt hại; tốt nhất là không chạy Phục hồi AI trên ảnh vốn đã đẹp.
+- Tự động chỉ chọn Phục hồi AI khi ảnh mờ, nên luôn dùng 100% và bỏ qua thanh này.
+
 ## 5. Super Resolution ×2/×4
 
 **Kiến trúc.** Real-ESRGAN general-x4v3 (SRVGGNetCompact) có 34 lớp tích chập 3×3, 64 kênh, PReLU. Mọi lớp chạy trên lưới ảnh nhỏ; lớp cuối cho 48 kênh = 3 màu × 16 vị trí con. PixelShuffle xếp 16 vị trí đó thành ô 4×4 điểm ảnh mới, rồi cộng với ảnh nhỏ phóng nearest. Kết quả ×2 là trung bình từng ô 2×2 của lưới ×4. Đầu ra cuối: `bicubic + độ_mạnh × (AI − bicubic)`.
@@ -86,7 +111,7 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 
 **Vân giữ lại không có nghĩa là vân đúng.** Trên vùng vân mịn của 7 ảnh (28 phép thử), độ tương quan với ảnh gốc ở 0% thấp hơn ở 100% trong 21 phép thử. Ảnh nhìn tự nhiên hơn vì còn hạt và lông, nhưng từng sợi vẫn là phỏng đoán.
 
-**Không dùng cho Chữ & tài liệu.** Trên 4 trang chữ tiếng Việt, 100% cho PSNR cao nhất ở cả bốn phép thử (×2/×4, sạch/điện thoại), nên chế độ đó luôn dùng 100%. Tab Video và Phục hồi AI ở 1× cũng chưa có thanh này.
+**Không dùng cho Chữ & tài liệu.** Trên 4 trang chữ tiếng Việt, 100% cho PSNR cao nhất ở cả bốn phép thử (×2/×4, sạch/điện thoại), nên chế độ đó luôn dùng 100%. Phục hồi AI ở 1× có thanh tương tự (mục 4), tab Video thì chưa.
 
 ### Chế độ Chữ & tài liệu
 

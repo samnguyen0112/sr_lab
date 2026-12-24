@@ -15,7 +15,7 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 
 | Ảnh có dấu hiệu… | Bắt đầu với… |
 |---|---|
-| Ảnh nhỏ, hơi mềm, có cả nhiễu/nén vừa phải | **Phục hồi AI 1×, 45–55%**. Mô hình học sâu xử lý ngay trên lưới gốc. Kéo thấp hơn nếu da, chữ hoặc lá cây trông giả/bệt. |
+| Ảnh nhỏ, hơi mềm, có cả nhiễu/nén vừa phải | **Phục hồi AI 1×, 45–55%**. Mô hình học sâu xử lý ngay trên lưới gốc. Kéo thấp hơn nếu da, chữ hoặc lá cây trông giả/bệt. Nếu ảnh khá sạch hoặc chỉ bị nén JPEG, kéo thêm **Mức khử nhiễu của AI** về 0–25% để ít mất vân mờ; ảnh mờ thì để 100%. |
 | Ảnh chat/JPEG bị khối vuông, viền răng bất thường | **Giảm nén AI (DnCNN-3), 50–65%**; so với Giảm lỗi JPEG cổ điển. Không phải cứ đuôi JPG là cần dùng. |
 | Ảnh đêm có hạt, cạnh vẫn rõ | **Khử nhiễu AI (FFDNet)** hoặc cổ điển, khoảng 35–55%. Bắt đầu nhẹ nếu muốn giữ hạt ảnh và tóc. |
 | Rung một hướng rõ hoặc mờ mềm đều | **Khử mờ** với đúng kiểu và mức vừa phải. Sai hướng độ dài có thể làm ảnh tệ hơn. Bấm **Ước lượng từ ảnh** để tool tự tìm góc và độ dài vệt rung thẳng. Nếu không đoán được kiểu lỗi, thử **Phục hồi AI** rồi kiểm tra trước/sau, không mặc định sẽ thành công. |
@@ -37,7 +37,7 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 - **Chữ & tài liệu** giảm lỗi đó nhưng không loại bỏ được: phần mềm đọc chữ vẫn sai 5–17% ký tự trong thử nghiệm. Nên để khoảng 50%; ở 0% chế độ này không dùng AI. Với ảnh nhiều nhiễu, kết quả còn hạt nhiều hơn Phóng bằng AI.
 - Nút **Phân tích** cho biết ảnh có giống trang chữ hay không. Tường gạch có thể bị nhận nhầm, chữ viết tay thường bị bỏ sót.
 - Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×2 và 2,5 giây với ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
-- **Mức khử nhiễu của AI** (chỉ cho Phóng bằng AI) mặc định 100%, hợp với ảnh có nhiễu. Với ảnh sạch mà lông, vải, cỏ bị mịn quá, kéo về 0–25% để giữ hạt và vân. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
+- **Mức khử nhiễu của AI** (chỉ cho Phóng bằng AI; Phục hồi AI 1× có thanh tương tự) mặc định 100%, hợp với ảnh có nhiễu. Với ảnh sạch mà lông, vải, cỏ bị mịn quá, kéo về 0–25% để giữ hạt và vân. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
 
 **Gợi ý tự động** xét dấu hiệu hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
