@@ -9,12 +9,13 @@ import math
 
 import cv2 as cv
 import numpy as np
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, g, jsonify, render_template, request, send_file
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from waitress import serve
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from batch import SaveError, photos, save, set_output_root
 from engine import InferenceError
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
@@ -37,6 +38,7 @@ BENCH_MAX = 4_000_000
 MAX_OPEN_PIXELS = 110_000_000  # /api/open shrinks these to MAX_PIXELS
 Image.MAX_IMAGE_PIXELS = MAX_OPEN_PIXELS
 app.register_blueprint(video)
+app.register_blueprint(photos)
 
 
 @app.after_request
@@ -62,9 +64,9 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/video.js')
-def video_script():
-    return send_file(ROOT/'web'/'video.js',mimetype='text/javascript')
+@app.get('/<any(video,batch):name>.js')
+def script(name):
+    return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
 
 
 @app.get('/api/sample')
@@ -94,6 +96,7 @@ def read_image(shrink=False):
             raise ValueError('Ảnh vượt giới hạn 110 megapixel.')
         if fit < 1 and not shrink:
             raise ValueError('Ảnh vượt giới hạn 16 megapixel hoặc 16.000 px mỗi chiều.')
+        g.shrunk = fit < 1
         src = ImageOps.exif_transpose(src)
         profile = src.info.get('icc_profile') if src.mode in ('RGB','RGBA') else None
         alpha = None
@@ -108,14 +111,40 @@ def read_image(shrink=False):
         return np.array(src.convert('RGB')), alpha, profile
 
 
-def png_response(rgb,alpha,profile,name,elapsed):
+def encode(rgb,alpha,profile,jpeg=False):
+    """File contents and extension. A transparent photo stays PNG, which JPEG cannot hold."""
     image = Image.fromarray(rgb)
+    handle = BytesIO()
+    if jpeg and (alpha is None or alpha.min() == 255):
+        image.save(handle,'JPEG',quality=95,subsampling=0,icc_profile=profile)
+        return handle,'jpg'
     if alpha is not None:
         image.putalpha(Image.fromarray(alpha))
-    handle = BytesIO()
     image.save(handle,'PNG',compress_level=3,icc_profile=profile)
+    return handle,'png'
+
+
+def png_response(rgb,alpha,profile,name,elapsed):
+    handle,_ = encode(rgb,alpha,profile)
     handle.seek(0)
     response = send_file(handle,mimetype='image/png',download_name=name)
+    response.headers['X-Elapsed-Ms'] = f'{elapsed:.2f}'
+    return response
+
+
+def batch_id():
+    return request.form.get('batch','')[:64]
+
+
+def result_response(rgb,alpha,profile,name,elapsed):
+    """The photo itself or, for a photo list, where it was saved."""
+    if not batch_id():
+        return png_response(rgb,alpha,profile,f'sr-lab-{name}.png',elapsed)
+    handle,extension = encode(rgb,alpha,profile,request.form.get('format')=='jpg')
+    step()  # Stop may have been pressed during the encoding.
+    saved = save(batch_id(),request.form.get('item','')[:64],request.files['image'].filename or '',
+                 f'-{name}.{extension}',handle.getvalue())
+    response = jsonify(**saved,width=rgb.shape[1],height=rgb.shape[0],shrunk=g.shrunk)
     response.headers['X-Elapsed-Ms'] = f'{elapsed:.2f}'
     return response
 
@@ -201,14 +230,14 @@ def upscale_endpoint():
     method = request.form.get('method','sr_ai')
     if method not in SR_METHODS:
         raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
-    rgb,alpha,profile = read_image()
+    rgb,alpha,profile = read_image(shrink=bool(batch_id()))
     with work():
         t = perf_counter()
         result = upscale_rgb(rgb,scale,method,strength,denoise)
         elapsed = (perf_counter()-t)*1000
         if alpha is not None:
             alpha = interpolate(alpha,scale)
-        response = png_response(result,alpha,profile,f'sr-lab-{method}-{scale}x.png',elapsed)
+        response = result_response(result,alpha,profile,f'{method}-{scale}x',elapsed)
     response.headers['X-Applied-Method'] = method
     response.headers['X-Applied-Strength'] = f'{strength:.3f}'
     return response
@@ -221,7 +250,7 @@ def restore_endpoint():
     method = request.form.get('method','denoise')
     if method not in METHODS:
         raise ValueError('Phương pháp phục hồi không hợp lệ.')
-    rgb,alpha,profile = read_image()
+    rgb,alpha,profile = read_image(shrink=bool(batch_id()))
     with work():
         t = perf_counter()
         actual, applied_strength = method, strength
@@ -233,7 +262,7 @@ def restore_endpoint():
         elapsed = (perf_counter()-t)*1000
         if result.shape != rgb.shape:
             raise RuntimeError('Native-only invariant failed.')
-        response = png_response(result,alpha,profile,f'sr-lab-{method}-1x.png',elapsed)
+        response = result_response(result,alpha,profile,f'{method}-1x',elapsed)
     response.headers['X-Applied-Method'] = actual
     if actual in ('deblur','restore') and params['motion']:
         response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"
@@ -276,6 +305,12 @@ def cancelled(error):
     return jsonify(error='Đã dừng xử lý.'),409
 
 
+@app.errorhandler(SaveError)
+def save_error(error):
+    app.logger.warning('%s',error,exc_info=error)
+    return jsonify(error=str(error)),507
+
+
 @app.errorhandler(ValueError)
 def value_error(error):
     return jsonify(error=str(error)),400
@@ -304,6 +339,10 @@ def cv_error(error):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port',type=int,default=7860)
+    parser.add_argument('--output',metavar='FOLDER',
+                        help='where photo lists are saved (default: "SR Lab" in Downloads)')
     args = parser.parse_args()
+    if args.output:
+        set_output_root(args.output)
     print(f'SR Lab v4: http://127.0.0.1:{args.port}',flush=True)
     serve(app,host='127.0.0.1',port=args.port,threads=8,max_request_body_size=MAX_VIDEO_UPLOAD)

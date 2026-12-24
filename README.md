@@ -44,6 +44,18 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 
 **Giới hạn:** hỗ trợ PNG/JPEG/HEIC/WebP/BMP tĩnh, tối đa 64 MiB mỗi upload. Ảnh trên 16 MP (tới 110 MP) được thu nhỏ về 16 MP khi mở trên giao diện; benchmark tối đa 4 MP. Ảnh xuất PNG giữ alpha (kênh trong suốt); màu gần cạnh trong suốt có thể bị ảnh hưởng bởi pixel lân cận. Trên máy đã thử, Phục hồi AI mất khoảng 1,5 giây mỗi megapixel, tức khoảng 18 giây cho ảnh 12 MP (chỉ dùng CPU: khoảng 5,5 giây mỗi megapixel); giao diện hiện phần trăm và nút Dừng ngắt sau khoảng 1–3 giây. V4 được kiểm thử trên Linux và Windows 11 với Chromium.
 
+## Xử lý nhiều ảnh cùng lúc
+
+1. Bấm **Chọn ảnh** và chọn nhiều tệp (Ctrl + A để lấy cả thư mục), hoặc kéo thả cả nhóm vào trang. **Danh sách ảnh** hiện ra phía trên khung xem.
+2. Chỉnh **Thiết lập** và bấm **Thử trên ảnh đang xem** cho tới khi ưng ý.
+3. Bấm **Xử lý cả … ảnh**. Mọi ảnh dùng chung một thiết lập; riêng **Tự động** vẫn chọn cách phù hợp cho từng ảnh.
+
+- **Nơi lưu:** thư mục `SR Lab` trong Tải xuống (Downloads) của Windows, mỗi lượt chạy một thư mục con đặt tên theo ngày giờ. Ảnh gốc giữ nguyên. Muốn lưu chỗ khác: `.venv\Scripts\python.exe app.py --output D:\Anh-da-xu-ly`.
+- **Dạng tệp:** PNG giữ nguyên chất lượng, JPG (chất lượng 95) nhẹ hơn nhiều. Ảnh có vùng trong suốt luôn lưu PNG. Tệp kết quả không mang theo ngày chụp và vị trí của ảnh gốc.
+- **Khi đang chạy**, bấm tên ảnh đã xong để so Trước/Sau. **Dừng** giữ lại các ảnh đã lưu; bấm **Xử lý nốt** để chạy tiếp vào cùng thư mục.
+- **Ảnh lỗi hoặc quá lớn để phóng** được ghi rõ lý do rồi bỏ qua, các ảnh khác vẫn chạy. Hết dung lượng ổ đĩa thì cả lượt dừng lại.
+- Đổi thiết lập thì cả danh sách trở lại trạng thái chờ, vì kết quả cũ không còn khớp. Tệp đã lưu không bị xóa.
+
 ## Tab Video (Video Super Resolution)
 
 Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọn **Giữ 1×** (chỉ khử nhấp nháy ánh sáng), ×2 hoặc ×4 rồi bấm chạy. Kết quả là MP4 (H.264), giữ tiếng, kèm vạch kéo Trước/Sau chạy đồng bộ.

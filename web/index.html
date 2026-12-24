@@ -293,6 +293,31 @@ aside{padding:15px 17px}
  #advanced .method b{margin-left:auto}
  #advanced .method .mark{width:14px;height:14px}
 }
+/* Photo list */
+#batch{padding:14px 18px}
+#batch h2{font-size:14px;letter-spacing:0}
+#batchMeta{flex:1;font-size:12px;color:var(--muted)}
+#batchList{list-style:none;margin:10px 0;padding:0;max-height:140px;overflow:auto;position:relative;border:1px solid var(--line);border-radius:10px;scrollbar-width:thin}
+#batchList li{display:flex;align-items:center}
+#batchList li+li{border-top:1px solid #edf1ee}
+#batchList .photo{flex:1;min-width:0;justify-content:space-between;gap:14px;padding:8px 11px;font-size:13px;font-weight:500;text-align:left;border-radius:0}
+#batchList .photo:focus-visible,#batchList .drop:focus-visible{outline-offset:-3px}
+#batchList .photo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#batchList .photo[aria-current=true]{background:var(--wash);font-weight:650}
+#batchList .status{flex:0 1 auto;max-width:62%;font-size:12px;font-weight:500;color:var(--muted)}
+#batchList [data-state=done] .status,#batchList [data-state=run] .status{color:var(--green)}
+#batchList [data-state=error] .status{color:#923b19}
+#batchList .drop{flex:none;padding:7px 9px;color:var(--muted);border-radius:0}
+#batchList .drop svg{width:14px;height:14px}
+#batchBar{flex-wrap:wrap;gap:10px}
+#batchBar label{font-size:12px;font-weight:600;flex:none}
+#batchBar .row{gap:8px}
+#batchClose,#batchAdd,#batchShow{font-size:13px;color:var(--green);padding:6px 9px;flex:none}
+#batchRun{background:var(--green);border-color:var(--green);color:#fff;font-size:13px}
+#batchRun:not(:disabled):hover{background:#034f42}
+#batchNote{margin:9px 0 0;font-size:12px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+@media(min-width:916px){.listing #stage{height:clamp(300px,calc(100dvh - 552px),790px)}}
+@media(max-width:610px){ #batch{padding:12px}#batchBar .row{flex:1 1 100%}#batchBar select{flex:1;min-width:0}#batchRun{flex:1;padding-inline:10px}#batchClose,#batchAdd{padding:6px 5px}}
 /* Photo and Video tabs */
 #tabs{display:flex;gap:3px;padding:4px;border-radius:12px;background:#eff2ef;margin-left:16px}
 #tabs button{padding:8px 16px;font-size:14px;color:var(--muted);border-radius:9px}
@@ -359,12 +384,17 @@ aside{padding:15px 17px}
 <div id="tabs" role="tablist" aria-label="Loại tệp"><button id="tabPhoto" role="tab" aria-selected="true" aria-controls="photoTab"><svg><use href="#picture"/></svg>Ảnh</button><button id="tabVideo" role="tab" aria-selected="false" aria-controls="videoTab" tabindex="-1"><svg><use href="#film"/></svg><span>Video<span id="vTabNote"></span></span></button></div></div>
 <nav><span class="local"><i></i>Xử lý trên máy</span>
 <button id="help" class="icon" title="Hướng dẫn" aria-label="Hướng dẫn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1.1-2 2.5M12 17h.01"/></svg></button>
-<button class="btn dark" id="open" aria-label="Chọn ảnh"><svg><use href="#upload"/></svg><span>Chọn ảnh</span></button><button class="btn dark" id="vOpen" hidden aria-label="Chọn video"><svg><use href="#upload"/></svg><span>Chọn video</span></button><input id="vFile" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.3gp,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg" hidden><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" hidden></nav>
+<button class="btn dark" id="open" aria-label="Chọn ảnh"><svg><use href="#upload"/></svg><span>Chọn ảnh</span></button><button class="btn dark" id="vOpen" hidden aria-label="Chọn video"><svg><use href="#upload"/></svg><span>Chọn video</span></button><input id="vFile" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.3gp,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg" hidden><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" multiple hidden></nav>
 </div></header>
 <main>
 <div id="photoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabPhoto">
 <section class="left" aria-label="Không gian xem ảnh">
 <div id="notice" class="between" hidden role="alert"><span id="noticeText"></span><button id="dismiss" aria-label="Đóng thông báo"><svg><use href="#close"/></svg></button></div>
+<div class="card" id="batch" hidden><div class="between"><h2>Danh sách ảnh</h2><span id="batchMeta" class="tabular" role="status"></span><button id="batchAdd">Thêm ảnh</button><button id="batchClose">Đóng</button></div>
+<ul id="batchList"></ul>
+<div class="between" id="batchBar"><div class="row"><label for="format">Lưu dạng</label><select id="format"><option value="png">PNG, nguyên chất lượng</option><option value="jpg">JPG, nhẹ hơn</option></select></div>
+<div class="row"><button id="batchShow" hidden>Mở thư mục</button><button id="batchRun" class="btn"></button></div></div>
+<p id="batchNote"></p></div>
 <div class="viewer card">
 <div class="between filebar">
 <div class="file"><svg><use href="#picture"/></svg><div class="info"><span id="fileName">Ảnh mẫu</span><span id="fileMeta"></span></div>
@@ -382,10 +412,10 @@ aside{padding:15px 17px}
 <div id="veil" hidden>Thả ảnh để mở</div>
 <div id="progress" role="status" hidden><i></i><span id="progressText"></span><button id="cancel">Dừng</button></div>
 </div>
-<div class="between" id="idle"><span><svg><use href="#upload"/></svg><span>Kéo thả ảnh vào đây<span class="extra"> hoặc dán bằng Ctrl + V</span>.</span></span><button id="choose">Mở ảnh khác</button></div>
+<div class="between" id="idle"><span><svg><use href="#upload"/></svg><span>Kéo thả một hoặc nhiều ảnh vào đây<span class="extra">, hoặc dán bằng Ctrl + V</span>.</span></span><button id="choose">Mở ảnh khác</button></div>
 <div id="comparebar" hidden>
 <div id="pair" class="row"><select id="before" aria-label="Ảnh bên trái"></select><button id="swap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#arrows"/></svg></button><select id="after" aria-label="Ảnh bên phải"></select></div>
-<a class="btn" id="download" download><svg><use href="#save"/></svg><span>Tải </span>PNG</a>
+<a class="btn" id="download" download><svg><use href="#save"/></svg><span>Tải </span><bdi id="downloadType">PNG</bdi></a>
 </div>
 </div>
 <div class="card" id="results" hidden><div class="between"><h2>Kết quả</h2><span id="resultMeta" class="tabular"></span></div><div id="chips"></div></div>
@@ -482,7 +512,8 @@ aside{padding:15px 17px}
 </main>
 <dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
 <ol>
-<li><b>Chọn ảnh</b>, kéo thả một ảnh hoặc dán từ clipboard. Ảnh được xử lý trong ứng dụng chạy trên máy của bạn.</li>
+<li><b>Chọn ảnh</b>, kéo thả hoặc dán từ clipboard. Ảnh được xử lý trong ứng dụng chạy trên máy của bạn.</li>
+<li><b>Nhiều ảnh cùng lúc:</b> chọn hoặc kéo thả nhiều tệp để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>. Mọi ảnh dùng chung một thiết lập; <b>Tự động</b> vẫn chọn cách riêng cho từng ảnh. Kết quả tự lưu vào một thư mục mới cho mỗi lượt chạy, ảnh gốc giữ nguyên. Bấm tên ảnh đã xong để so trước/sau, kể cả khi danh sách còn đang chạy.</li>
 <li><b>Ảnh nhỏ hoặc bị nhiều lỗi nhẹ:</b> thử <b>Phục hồi AI · Real-ESRGAN 1×</b> ở 35–55%, xem 100% để đối chiếu chữ nhỏ, tóc và họa tiết. <b>Tự động</b> dùng phép đo cạnh, nhiễu và dấu hiệu nén để chọn cách xử lý. Đây chỉ là gợi ý, không xác định chắc nguyên nhân ảnh xấu.</li>
 <li><b>Chân dung, Phong cảnh, Ảnh điện thoại</b> chỉnh chi tiết và màu theo loại ảnh. Các chế độ này không thay mặt, không tự sinh chữ và không bảo đảm lấy lại chi tiết nguồn. Với da hoặc chữ, giảm độ mạnh nếu thấy mất kết cấu hoặc quầng cạnh.</li>
 <li><b>Công cụ nâng cao</b> tách khử nhiễu, giảm lỗi JPEG (gồm DnCNN-3), khử mờ và xử lý kết hợp. Chế độ So sánh xử lý các phương pháp độc lập trên cùng một ảnh gốc.</li>
@@ -669,7 +700,7 @@ function update(){
  for(const k of ["strength","denoise"])$(k+"Value").value=$(k).value+"%";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
- $("runLabel").textContent=state.multi?"So sánh "+n+" phương pháp":({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
+ $("runLabel").textContent=batch.items.length&&!state.multi?"Thử trên ảnh đang xem":state.multi?"So sánh "+n+" phương pháp":({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
  $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":s.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
  all("#photoTab aside button,#photoTab aside input,#photoTab aside select,#open,#choose,#toggleSample").forEach(el=>el.disabled=busy());
  $("toggleSample").hidden=!sample;
@@ -683,10 +714,11 @@ function update(){
  $("benchInfo").textContent=tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. Ảnh hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(isDemo()?"mẫu sạch":"ảnh này")+" "+state.scale+" lần, phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc.":(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
  $("frameAlert").hidden=!zero&&!tooBig()&&!held;
+ batchUpdate();
  $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":tooBig()?"Ảnh quá lớn để phóng ×"+state.scale+". Giới hạn đầu vào là "+(MAX_OUTPUT/state.scale**2/1e6).toLocaleString("vi-VN")+" MP.":upscaling()?"Ở 0%, AI không được dùng. Phóng bằng AI cho kết quả như bicubic, Chữ & tài liệu chỉ nội suy rồi đối chiếu ảnh gốc.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
 }
-async function load(file){
- if(!file||busy())return;
+async function load(file,force){
+ if(!file||(busy()&&!force))return;
  notify();state.reading=true;update();
  let url;
  try{
@@ -710,18 +742,19 @@ async function load(file){
    notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.");
   }
   if(state.source)URL.revokeObjectURL(state.source.url);
-  state.source={file,url,w,h};url=null;state.analysis=state.srAnalysis=null;state.motionNote="";
+  state.source={file,url,w,h};url=null;batch.shown=null;state.analysis=state.srAnalysis=null;state.motionNote="";
   $("fileName").textContent=file===sample?"NASA · Mẫu có nhiễu":file===cleanSample?"NASA · Mẫu sạch":file.name;
   $("fileMeta").textContent=dims(w,h)+" px · "+bytes(file.size);
   
   releaseResults();zoom(0);
+  return true;
  }catch(e){if(url)URL.revokeObjectURL(url);notify(e.name==="EncodingError"?"Không thể mở ảnh. Kiểm tra tệp và thử lại.":e.message);if(state.source)$("fileMeta").textContent=dims(state.source.w,state.source.h)+" px · "+bytes(state.source.file.size)}
  finally{state.reading=false;update()}
 }
 $("open").onclick=$("choose").onclick=()=>$("file").click();
-$("file").onchange=e=>{openFile(e.target.files[0]);e.target.value=""};
+$("file").onchange=e=>{openFiles(e.target.files);e.target.value=""};
 $("toggleSample").onclick=()=>load(state.source?.file===sample?cleanSample:sample);
-document.addEventListener("paste",e=>{const file=e.clipboardData.files[0];if(file)openFile(file)});
+document.addEventListener("paste",e=>{openFiles(e.clipboardData.files)});
 const isVideo=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|mkv|webm|avi|3gp|mts|m2ts|ts|flv|wmv|mpe?g)$/i.test(f.name);
 function openFile(file){
  if(!file)return;
@@ -732,7 +765,7 @@ let depth=0;
 document.addEventListener("dragenter",e=>{e.preventDefault();if(!(tab==="video"?vBusy():busy())&&e.dataTransfer.types.includes("Files")){depth++;veil(true)}});
 document.addEventListener("dragover",e=>e.preventDefault());
 document.addEventListener("dragleave",()=>{depth=Math.max(0,depth-1);if(!depth)veil(false)});
-document.addEventListener("drop",e=>{e.preventDefault();depth=0;veil(false);openFile(e.dataTransfer.files[0])});
+document.addEventListener("drop",e=>{e.preventDefault();depth=0;veil(false);openFiles(e.dataTransfer.files)});
 for(const [id,[name,family]] of Object.entries(methods)){
  const b=make("button");b.className="method";b.dataset.method=id;b.title=methods[id][2];
  b.innerHTML='<span class="mark"><svg><use href="#ok"/></svg></span>';
@@ -789,11 +822,12 @@ function pair(a,b){
  state.active=b==="original"?a:b;
  const active=state.outputs.get(state.active),name=methods[state.active][0];
  $("download").href=active.url;
- $("download").download=state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+"-"+state.scale+"x.png";
- $("download").title="Tải PNG · "+name;$("download").setAttribute("aria-label","Tải PNG · "+name);
+ $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+"-"+state.scale+"x.png";
+ const type=/\.jpg$/.test(active.name)?"JPG":"PNG";$("downloadType").textContent=type;
+ $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
  $("resultMeta").textContent=name+(active.detail?" → "+active.detail:"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
- $("hint").textContent=(upscaling()?"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. Tải PNG sẽ lưu ảnh "+name+".";
+ $("hint").textContent=(upscaling()?"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. "+(active.name?"Ảnh này đã nằm trong thư mục kết quả.":"Tải PNG sẽ lưu ảnh "+name+".");
  fit();
 }
 function result(key){
@@ -846,15 +880,15 @@ function showBenchmark(data){
  reportUrl=URL.createObjectURL(new Blob([csv.join("\r\n")],{type:"text/csv;charset=utf-8"}));$("csv").href=reportUrl;
  $("report").showModal();
 }
-async function request(path,values,signal){
+async function request(path,values,signal,file){
  const body=new FormData();
- body.append("image",path==="benchmark"&&isDemo()?cleanSample:state.source.file);
+ body.append("image",file||(path==="benchmark"&&isDemo()?cleanSample:state.source.file));
  if(state.job)body.append("job",state.job.id);
  for(const [key,value] of Object.entries({...settings(),...values}))body.append(key,value);
  const resp=await fetch("/api/"+path,{method:"POST",body,signal});
  if(!resp.ok){
   const err=await resp.json().catch(()=>null);
-  throw Error(err?.error||(resp.status===413?"Tệp vượt giới hạn 64 MiB.":"Máy chủ báo lỗi "+resp.status+"."));
+  throw Object.assign(Error(err?.error||(resp.status===413?"Tệp vượt giới hạn 64 MiB.":"Máy chủ báo lỗi "+resp.status+".")),{status:resp.status});
  }
  return resp;
 }
@@ -874,8 +908,13 @@ $("analyze").onclick=async()=>{
  }catch(e){state.analysis=state.srAnalysis="Chưa phân tích được ảnh. Bạn vẫn có thể chọn cách xử lý thủ công."}
  finally{state.analyzing=false;update()}
 };
+function applied(res,id){
+ // What Auto picked, and how long the server took.
+ const picked=res.headers.get("X-Applied-Method"),[px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
+ return {detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+(px?" (rung "+px+" px, "+deg+"°)":""):"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
+}
 let ticker;
-function track(label){
+function track(label,estimate=true){
  // Poll the tile counter of the running job; quick filters report no total.
  clearInterval(ticker);if(!label)return;
  const id=state.job.id;let first=null;
@@ -886,7 +925,7 @@ function track(label){
   const now=performance.now();
   // The first tile includes preparing the model, so it does not count.
   if(!first?.done||p.done<first.done)first={done:p.done,at:now};
-  const left=p.done>first.done?(now-first.at)/(p.done-first.done)*(p.total-p.done)/1000:0;
+  const left=estimate&&p.done>first.done?(now-first.at)/(p.done-first.done)*(p.total-p.done)/1000:0;
   $("progressText").textContent=label+" · "+Math.round(100*p.done/p.total)+"%"+(left>=60?" · còn khoảng "+Math.round(left/60)+" phút":left>=3?" · còn khoảng "+Math.round(left)+" giây":"");
  },700);
 }
@@ -925,10 +964,7 @@ async function run(benchmark){
     try{
      const img=new Image();img.src=url;await img.decode();signal.throwIfAborted();
      if(img.naturalWidth!==w*k||img.naturalHeight!==h*k)throw Error("Kích thước kết quả không đúng. Đã hủy tải kết quả này.");
-     const picked=res.headers.get("X-Applied-Method");
-     const [px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
-     const detail=id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+(px?" (rung "+px+" px, "+deg+"°)":""):"";
-     state.outputs.set(id,{url,size:blob.size,w:w*k,h:h*k,detail,ms:Number(res.headers.get("X-Elapsed-Ms"))});
+     state.outputs.set(id,{url,size:blob.size,w:w*k,h:h*k,...applied(res,id)});
     }catch(e){URL.revokeObjectURL(url);throw e}
     result(id);
    }
@@ -946,5 +982,6 @@ sampleFile().then(file=>{sample=file;if(!state.source&&!state.reading)load(file)
 })});
 </script>
 <script src="/video.js"></script>
+<script src="/batch.js"></script>
 </body>
 </html>
