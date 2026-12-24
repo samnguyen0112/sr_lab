@@ -121,7 +121,7 @@ class JobTests(unittest.TestCase):
         r = post('/api/restore', data, 'a.png', method='learned', job='early')
         self.assertEqual((r.status_code, r.get_json()['error']), (409, 'Đã dừng xử lý.'))
         self.assertEqual(post('/api/restore', data, 'a.png', method='detail', job='next').status_code, 200)
-        self.assertEqual(client.get('/api/progress/next').get_json(), {'done': 0, 'total': 0})
+        self.assertEqual(client.get('/api/progress/next').get_json(), {'done': 0, 'total': 0, 'stage': 1, 'stages': 1})
 
     def test_stop_while_tiles_are_running(self):
         rgb, started, go = photo(), Event(), Event()

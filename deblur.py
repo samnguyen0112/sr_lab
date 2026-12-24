@@ -9,6 +9,8 @@ from math import ceil, cos, isfinite, radians, sin
 import cv2 as cv
 import numpy as np
 
+from runtime import tiles
+
 
 _TILE = 512
 _BORDER = cv.BORDER_REFLECT_101
@@ -133,11 +135,10 @@ def deblur_rgb(rgb: np.ndarray, strength: float, blur: float = 1.2,
     out = np.empty_like(rgb)
     # Overlap-save: each retained pixel sees its full finite-support kernel.
     # Only original photo edges are reflected; temporary arrays stay tile-sized.
-    for y in range(0, h, _TILE):
-        for x in range(0, w, _TILE):
-            y0, x0 = max(0, y - halo), max(0, x - halo)
-            ye, xe = min(h, y + _TILE), min(w, x + _TILE)
-            patch = rgb[y0:ye + halo, x0:xe + halo]
-            tile = _restore_tile(patch, kernel, 2 * local + 1, noise, strength)
-            out[y:ye, x:xe] = tile[y - y0:ye - y0, x - x0:xe - x0]
+    for y, x in tiles(h, w, _TILE):
+        y0, x0 = max(0, y - halo), max(0, x - halo)
+        ye, xe = min(h, y + _TILE), min(w, x + _TILE)
+        patch = rgb[y0:ye + halo, x0:xe + halo]
+        tile = _restore_tile(patch, kernel, 2 * local + 1, noise, strength)
+        out[y:ye, x:xe] = tile[y - y0:ye - y0, x - x0:xe - x0]
     return out

@@ -36,6 +36,11 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 - **AI có thể bịa chi tiết.** Trong thử nghiệm, chữ nhỏ bị mờ được vẽ lại thành chữ khác. Không dùng để đọc chữ, biển số hay nhận mặt.
 - **Chữ & tài liệu** giảm lỗi đó nhưng không loại bỏ được: phần mềm đọc chữ vẫn sai 5–17% ký tự trong thử nghiệm. Nên để khoảng 50%; ở 0% chế độ này không dùng AI. Với ảnh nhiều nhiễu, kết quả còn hạt nhiều hơn Phóng bằng AI.
 - Nút **Phân tích** cho biết ảnh có giống trang chữ hay không. Tường gạch có thể bị nhận nhầm, chữ viết tay thường bị bỏ sót.
+- **Trước khi phóng** là bước chạy trên ảnh gốc ngay trước khi phóng, trong cùng một lần bấm:
+  - **Tự động** (mặc định) chỉ thêm bước khi thấy rõ ảnh bị rung thẳng hoặc nhiều hạt. Dòng Kết quả ghi bước đã chạy, ví dụ "Khử mờ (rung 11 px, 30°) → Phóng bằng AI". Ảnh rung nhẹ, rung cong hoặc ít chi tiết thường bị bỏ sót; khi đó hãy tự chọn **Khử rung / mờ** rồi bấm **Ước lượng từ ảnh**.
+  - **Khử nhiễu AI** hợp với ảnh nhiều hạt, **Giảm nén AI** hợp với ảnh nén nặng nhưng cải thiện ít. Ảnh sạch thì chọn **Phóng luôn**: phục hồi thừa làm mất chi tiết.
+  - Với danh sách nhiều ảnh, hãy để **Tự động**, vì góc rung chọn tay sẽ áp dụng cho mọi ảnh.
+  - Không có **Phục hồi AI** ở đây: nó dùng cùng mạng với bước phóng, chạy hai lần cho kết quả kém hơn.
 - Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×2 và 2,5 giây với ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
 - **Mức khử nhiễu của AI** (chỉ cho Phóng bằng AI; Phục hồi AI 1× có thanh tương tự) mặc định 100%, hợp với ảnh có nhiễu. Với ảnh sạch mà lông, vải, cỏ bị mịn quá, kéo về 0–25% để giữ hạt và vân. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.

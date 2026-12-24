@@ -122,6 +122,12 @@ def _match_input(big: np.ndarray, rgb: np.ndarray, scale: int) -> np.ndarray:
     return out
 
 
+def check_size(h: int, w: int, scale: int) -> None:
+    if h*w*scale*scale > MAX_OUTPUT_PIXELS:
+        limit = MAX_OUTPUT_PIXELS / scale**2 / 1e6
+        raise ValueError(f'Phóng ×{scale} chỉ nhận ảnh tối đa {limit:g} megapixel. Hãy cắt nhỏ ảnh hoặc chọn hệ số thấp hơn.')
+
+
 def upscale_rgb(rgb: np.ndarray, scale: int, method: str = 'sr_ai', strength: float = 1.,
                 denoise: float = 1.) -> np.ndarray:
     """Return uint8 RGB with scale× the width and height.
@@ -143,9 +149,7 @@ def upscale_rgb(rgb: np.ndarray, scale: int, method: str = 'sr_ai', strength: fl
     if not 0 <= denoise <= 1:
         raise ValueError('Mức khử nhiễu phải trong khoảng 0–100%.')
     h, w = rgb.shape[:2]
-    if h*w*scale*scale > MAX_OUTPUT_PIXELS:
-        limit = MAX_OUTPUT_PIXELS / scale**2 / 1e6
-        raise ValueError(f'Phóng ×{scale} chỉ nhận ảnh tối đa {limit:g} megapixel. Hãy cắt nhỏ ảnh hoặc chọn hệ số thấp hơn.')
+    check_size(h, w, scale)
     if method in _INTERPOLATION:
         return interpolate(rgb, scale, method)
     if method == 'sr_text':

@@ -115,6 +115,12 @@ h2{font-size:18px;line-height:1.3;letter-spacing:-.42px;margin:0;font-weight:660
 :is(#description,#vDescription){font-size:12px;color:var(--muted);min-height:35px;line-height:1.5;margin:10px 1px 0}
 :is(#strengthWrap,#vStrengthWrap){padding:12px 0 0;margin-top:12px;border-top:1px solid var(--line)}
 #denoiseWrap{margin-top:10px}
+#firstWrap{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+#firstWrap+#blurTools{border-top:none;margin-top:0}
+#firstNote{font-size:12px;color:var(--muted);line-height:1.45;margin:6px 0 0}
+#firstStrengthWrap{margin-top:9px;font-size:13px}
+#firstStrengthValue{color:var(--green);font-weight:600}
+#firstStrength{width:100%;margin:6px 0 2px;cursor:pointer}
 #denoiseNote{font-size:12px;color:var(--muted);line-height:1.45;margin:5px 0 0}
 :is(#strengthValue,#denoiseValue,#vStrengthValue){color:var(--green);font-weight:650;font-size:13px}
 :is(#strength,#denoise,#vStrength){width:100%;margin:8px 0 0;cursor:pointer;height:16px}
@@ -437,6 +443,8 @@ aside{padding:15px 17px}
 </div>
 <div id="strengthWrap"><div class="between"><label for="strength" class="label">Độ mạnh</label><output id="strengthValue" for="strength">55%</output></div><input id="strength" type="range" min="0" max="100" step="1" value="55"></div>
 <div id="denoiseWrap" hidden><div class="between"><label for="denoise" class="label">Mức khử nhiễu của AI</label><output id="denoiseValue" for="denoise">100%</output></div><input id="denoise" type="range" min="0" max="100" step="5" value="100" aria-describedby="denoiseNote"><p id="denoiseNote"></p></div>
+<div id="firstWrap" hidden><div class="between"><label for="first" class="label">Trước khi phóng</label><select id="first" aria-describedby="firstNote"><option value="auto">Tự động</option><option value="">Phóng luôn</option><option value="deblur">Khử rung / mờ</option><option value="ml_denoise">Khử nhiễu AI</option><option value="jpeg_ai">Giảm nén AI</option></select></div><p id="firstNote"></p>
+<div id="firstStrengthWrap" hidden><div class="between"><label for="firstStrength">Độ mạnh bước này</label><output id="firstStrengthValue" for="firstStrength"></output></div><input id="firstStrength" type="range" min="0" max="100" step="1" value="75"></div></div>
 <div id="blurTools" hidden>
 <p class="label">Dạng mờ cần khử</p>
 <div id="blurMode" class="seg" role="group" aria-label="Dạng mờ cần khử"><button id="gaussian" aria-pressed="true">Mờ mềm</button><button id="directional" aria-pressed="false">Rung có hướng</button></div>
@@ -521,6 +529,7 @@ aside{padding:15px 17px}
 <li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
 <li><b>Tải PNG</b> để lưu phương pháp đang chọn trong mục Kết quả. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100% hay 200% không làm thay đổi tệp tải về.</li>
 <li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> trộn hai bản huấn luyện của cùng mạng: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này dùng cho Phóng bằng AI và Phục hồi AI ở 1×. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
+<li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. <b>Tự động</b> chỉ khử rung hoặc khử nhiễu khi dấu hiệu rõ, và ghi bước đã chạy ở mục Kết quả. Nếu ảnh rung mà tool bỏ sót, chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
 </ol>
 <p><b>Đo PSNR và SSIM</b> trên ảnh sạch có tối đa 4 MP, không trong suốt. Ứng dụng tạo bản mô phỏng nhiễu, nén hoặc mờ, giữ nguyên kích thước rồi đối chiếu với ảnh sạch. Ảnh mẫu có sẵn bản tham chiếu sạch. Tự động, Tăng chi tiết 1× và các cách chỉnh theo loại ảnh không tham gia kiểm định.</p>
 <p><b>Giới hạn:</b> ảnh tĩnh PNG, JPEG, HEIC, BMP hoặc WebP, dưới 64 MiB. Ảnh trên 16 MP (tối đa 110 MP) được tự thu nhỏ về 16 MP khi mở. Ảnh sau khi phóng tối đa 40 MP: đầu vào tới 10 MP với ×2, 2,5 MP với ×4. Chi tiết hoàn toàn thiếu trong tệp nguồn không thể được xác minh hay khôi phục đúng nguyên trạng.</p>
@@ -583,12 +592,20 @@ const useCaseDefault=["auto"];
 const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,srAnalysis:null,motionNote:"",active:null};
 let sample,cleanSample,sampleName,reportUrl;
 const isDemo=()=>!!sample&&[sample,cleanSample].includes(state.source?.file);
-const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur");
+const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur")||upscaling()&&$("first").value==="deblur";
+// Step before enlarging: starting strength and what it is for.
+const firstSteps={
+ auto:[0,"Chỉ thêm bước khi thấy rõ ảnh bị rung thẳng hoặc nhiều hạt. Mờ mềm, vết nén và hạt nhẹ thì AI tự xử lý khi phóng."],
+ "":[0,"Phóng thẳng từ ảnh gốc."],
+ deblur:[75,"Dùng cho ảnh rung tay. Khử vệt rung ở ảnh gốc rồi mới phóng."],
+ ml_denoise:[50,"Dùng cho ảnh nhiều hạt, nhất là khi Độ mạnh từ 70% trở xuống. Ảnh ít hạt thì bước này làm mất chi tiết."],
+ jpeg_ai:[55,"Dùng cho ảnh nén nặng, có ô vuông. Cải thiện ít."]
+};
 const measuring=()=>state.chosen.filter(id=>!excludeBenchmark.has(id));
 const upscaling=()=>state.scale>1;
 const denoised=()=>upscaling()?"sr_ai":"learned"; // the method that has the denoise slider
 const tooBig=()=>upscaling()&&!!state.source&&state.source.w*state.source.h*state.scale**2>MAX_OUTPUT;
-const settings=()=>({scale:state.scale,strength:+$("strength").value/100,denoise:+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0});
+const settings=()=>({scale:state.scale,strength:+$("strength").value/100,denoise:+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0,...(upscaling()?{first:$("first").value,first_strength:+$("firstStrength").value/100}:{})});
 const make=(tag,txt)=>{const node=document.createElement(tag);if(txt!=null)node.textContent=txt;return node};
 const dims=(w,h)=>w+" × "+h;
 const bytes=n=>n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB";
@@ -693,11 +710,13 @@ function update(){
  $("recommend").hidden=state.multi||!upscaling()&&!state.chosen.includes("auto");
  $("analysis").textContent=state.analyzing?"Đang đọc đặc trưng ảnh…":(upscaling()?state.srAnalysis:state.analysis)||"Phân tích cục bộ, chưa thay đổi ảnh.";
  $("description").textContent=state.multi?"Chọn từ 2 cách. Mỗi cách xử lý riêng trên cùng ảnh gốc.":methods[state.chosen[0]][2];
+ $("firstWrap").hidden=!upscaling();$("firstNote").textContent=firstSteps[$("first").value][1];
+ $("firstStrengthWrap").hidden=!firstSteps[$("first").value][0];
  $("blurTools").hidden=!usesBlur();
  pressed($("gaussian"),!state.moving);pressed($("directional"),state.moving);
  $("gaussianParams").hidden=state.moving;$("motionParams").hidden=!state.moving;
  $("blurHelp").textContent=state.moving?"Đặt góc theo vệt nhòe: 0° ngang, 90° dọc. Thử vệt ngắn trước để hạn chế bóng đôi.":"Dùng khi cạnh mờ đều. Bắt đầu với 1,2 px. Nếu xuất hiện quầng sáng, giảm σ hoặc độ mạnh.";
- for(const k of ["strength","denoise"])$(k+"Value").value=$(k).value+"%";
+ for(const k of ["strength","denoise","firstStrength"])$(k+"Value").value=$(k).value+"%";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
  $("runLabel").textContent=batch.items.length&&!state.multi?"Thử trên ảnh đang xem":state.multi?"So sánh "+n+" phương pháp":({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
@@ -711,7 +730,7 @@ function update(){
  const tooLarge=s&&s.w*s.h>4000000;
  $("bench").disabled=$("run").disabled||!measuring().length||tooLarge;
  $("degradation").disabled=$("bench").disabled;
- $("benchInfo").textContent=tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. Ảnh hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(isDemo()?"mẫu sạch":"ảnh này")+" "+state.scale+" lần, phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc.":(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.");
+ $("benchInfo").textContent=tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. Ảnh hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(isDemo()?"mẫu sạch":"ảnh này")+" "+state.scale+" lần, phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc."+($("first").value?" Phép đo không gồm bước trước khi phóng.":""):(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
  $("frameAlert").hidden=!zero&&!tooBig()&&!held;
  batchUpdate();
@@ -800,15 +819,21 @@ function parameterChange(){
 }
 function motionMode(moving){
  if(state.moving===moving)return;
- state.moving=moving;$("degradation").value=moving?"motion":"blur";parameterChange();
+ state.moving=moving;if(!upscaling())$("degradation").value=moving?"motion":"blur";parameterChange();
 }
 $("gaussian").onclick=()=>motionMode(false);
 $("directional").onclick=()=>motionMode(true);
-for(const k of ["strength","denoise","angle","motion","blur"])$(k).oninput=parameterChange;
+for(const k of ["strength","denoise","firstStrength","angle","motion","blur"])$(k).oninput=parameterChange;
+$("first").onchange=()=>{
+ const step=$("first").value;
+ $("firstStrength").value=firstSteps[step][0];
+ if(step==="deblur")state.moving=true; // AI already copes with soft blur, not with shake
+ parameterChange();
+};
 $("reset").onclick=()=>{
  state.scale=1;fillDegradations();
  state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.analysis=state.srAnalysis=null;state.motionNote="";$("advanced").open=false;
- for(const [key,value] of Object.entries({strength:55,denoise:100,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
+ for(const [key,value] of Object.entries({strength:55,denoise:100,first:"auto",firstStrength:75,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
  notify();releaseResults();zoom(0);update();
 };
 function pair(a,b){
@@ -825,9 +850,9 @@ function pair(a,b){
  $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+"-"+state.scale+"x.png";
  const type=/\.jpg$/.test(active.name)?"JPG":"PNG";$("downloadType").textContent=type;
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
- $("resultMeta").textContent=name+(active.detail?" → "+active.detail:"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
+ $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.detail?" → "+active.detail:"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
- $("hint").textContent=(upscaling()?"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. "+(active.name?"Ảnh này đã nằm trong thư mục kết quả.":"Tải PNG sẽ lưu ảnh "+name+".");
+ $("hint").textContent=(upscaling()?(!active.before&&$("first").value==="auto"?"Tự động không thấy cần bước nào trước khi phóng. ":"")+"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. "+(active.name?"Ảnh này đã nằm trong thư mục kết quả.":"Tải PNG sẽ lưu ảnh "+name+".");
  fit();
 }
 function result(key){
@@ -909,9 +934,10 @@ $("analyze").onclick=async()=>{
  finally{state.analyzing=false;update()}
 };
 function applied(res,id){
- // What Auto picked, and how long the server took.
+ // What Auto picked, what ran before the enlarging, and how long the server took.
  const picked=res.headers.get("X-Applied-Method"),[px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
- return {detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+(px?" (rung "+px+" px, "+deg+"°)":""):"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
+ const first=res.headers.get("X-Applied-First"),shake=px?" (rung "+px+" px, "+deg+"°)":"";
+ return {before:first?methods[first][0]+shake:"",detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
 }
 let ticker;
 function track(label,estimate=true){
@@ -924,9 +950,9 @@ function track(label,estimate=true){
   if(!p?.total||state.job?.id!==id)return;
   const now=performance.now();
   // The first tile includes preparing the model, so it does not count.
-  if(!first?.done||p.done<first.done)first={done:p.done,at:now};
-  const left=estimate&&p.done>first.done?(now-first.at)/(p.done-first.done)*(p.total-p.done)/1000:0;
-  $("progressText").textContent=label+" · "+Math.round(100*p.done/p.total)+"%"+(left>=60?" · còn khoảng "+Math.round(left/60)+" phút":left>=3?" · còn khoảng "+Math.round(left)+" giây":"");
+  if(!first?.done||p.done<first.done||p.stage!==first.stage)first={done:p.done,stage:p.stage,at:now};
+  const left=estimate&&p.stage===p.stages&&p.done>first.done?(now-first.at)/(p.done-first.done)*(p.total-p.done)/1000:0;
+  $("progressText").textContent=label+(p.stages>1?" · bước "+p.stage+"/"+p.stages:"")+" · "+Math.round(100*p.done/p.total)+"%"+(left>=60?" · còn khoảng "+Math.round(left/60)+" phút":left>=3?" · còn khoảng "+Math.round(left)+" giây":"");
  },700);
 }
 function stopServer(){
@@ -938,7 +964,7 @@ $("findMotion").onclick=async()=>{
  state.analyzing=true;state.motionNote="Đang tìm vệt rung…";update();
  let found=null;
  try{
-  const {motion:m}=await (await request("analyze",{})).json();
+  const {motion:m}=await (await request("analyze",{scale:1})).json();
   found=m;
   state.motionNote=m?"Tìm thấy vệt rung khoảng "+m.length+" px, góc "+m.angle+"°. "+(m.sure?"Độ tin cậy cao.":"Độ tin cậy thấp: hãy so trước/sau, giảm độ mạnh nếu thấy bóng đôi."):"Không thấy vệt rung thẳng. Hãy chỉnh tay, hoặc dùng Phục hồi AI nếu ảnh mờ đều.";
  }catch(e){state.motionNote="Chưa phân tích được ảnh: "+e.message}

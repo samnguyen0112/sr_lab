@@ -21,20 +21,21 @@ from batch import SaveError, photos, save, set_output_root
 from engine import InferenceError
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
-from runtime import WORK, Cancelled, cancel, job, progress, step
-from superres import SCALES, SR_METHODS, interpolate, upscale_rgb
+from runtime import WORK, Cancelled, cancel, current_stage, job, progress, stage, step
+from superres import SCALES, SR_METHODS, check_size, interpolate, upscale_rgb
 from superres_bench import SR_DEGRADATIONS, benchmark_sr
 from video_api import MAX_UPLOAD as MAX_VIDEO_UPLOAD, video
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, template_folder=str(ROOT / 'web'))
 MAX_UPLOAD = 64*1024*1024
-app.config.update(MAX_CONTENT_LENGTH=MAX_UPLOAD, MAX_FORM_PARTS=14,
+app.config.update(MAX_CONTENT_LENGTH=MAX_UPLOAD, MAX_FORM_PARTS=20,
                   TRUSTED_HOSTS=['localhost','127.0.0.1'])
 register_heif_opener()
 FORMATS = {'PNG','JPEG','WEBP','BMP','HEIF','MPO'}
 # Phones store extra frames (depth, gain map, burst) behind the main photo.
 MAIN_FRAME_ONLY = {'HEIF','MPO'}
+FIRST_STEPS = ('','auto','deblur','ml_denoise','jpeg_ai')  # before enlarging
 DEGRADATIONS = ('noise','jpeg','blur','motion','mixed')
 BENCH_MAX = 4_000_000
 MAX_OPEN_PIXELS = 110_000_000  # /api/open shrinks these to MAX_PIXELS
@@ -210,9 +211,20 @@ def sr_settings():
     return sr_scale(), share_field('strength','Độ mạnh'), ai_denoise()
 
 
+def first_step():
+    method = request.form.get('first','')
+    if method not in FIRST_STEPS:
+        raise ValueError('Bước trước khi phóng không hợp lệ.')
+    return method, share_field('first_strength','Độ mạnh của bước trước khi phóng'), blur_settings()[1]
+
+
 def parameters():
     if request.form.get('scale','1') != '1':
         raise ValueError('Chế độ phục hồi giữ nguyên kích thước (1×). Để tăng số điểm ảnh, hãy chọn phóng ×2 hoặc ×4.')
+    return blur_settings()
+
+
+def blur_settings():
     try:
         strength = float(request.form.get('strength','.55'))
         blur = float(request.form.get('blur','1.2'))
@@ -239,7 +251,8 @@ def open_endpoint():
 @app.get('/api/progress/<job_id>')
 def progress_endpoint(job_id):
     done,total = progress(job_id)
-    return jsonify(done=done,total=total)
+    number,of = current_stage(job_id)
+    return jsonify(done=done,total=total,stage=number,stages=of)
 
 
 @app.post('/api/cancel')
@@ -263,18 +276,31 @@ def analyze_endpoint():
 @app.post('/api/upscale')
 def upscale_endpoint():
     scale, strength, denoise = sr_settings()
+    first, first_strength, params = first_step()
     method = request.form.get('method','sr_ai')
     if method not in SR_METHODS:
         raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
     rgb,alpha,meta = read_image(shrink=bool(batch_id()))
+    check_size(*rgb.shape[:2],scale)  # before the first step spends time on it
     with work():
         t = perf_counter()
+        if first == 'auto':
+            from recommendations import before_upscaling
+            first,first_strength,params = before_upscaling(rgb,strength if method in ('sr_ai','sr_text') else 0.)
+        if first and first_strength:
+            stage(1,2)
+            rgb = restore_image(rgb,first,first_strength,params)
+            stage(2,2)
         result = upscale_rgb(rgb,scale,method,strength,denoise)
         elapsed = (perf_counter()-t)*1000
         if alpha is not None:
             alpha = interpolate(alpha,scale)
         response = result_response(result,alpha,meta,f'{method}-{scale}x',elapsed)
     response.headers['X-Applied-Method'] = method
+    if first and first_strength:
+        response.headers['X-Applied-First'] = first
+        if first == 'deblur' and params['motion']:
+            response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"
     response.headers['X-Applied-Strength'] = f'{strength:.3f}'
     return response
 

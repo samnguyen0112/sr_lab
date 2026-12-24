@@ -28,6 +28,7 @@ class Cancelled(Exception):
 class Job:
     def __init__(self):
         self.done = self.total = 0
+        self.stage = (1, 1)  # which part of a chained job, out of how many
         self.cancelled = False
 
 
@@ -60,6 +61,20 @@ def progress(job_id: str) -> tuple[int, int]:
     with _lock:
         entry = _jobs.get(job_id)
     return (entry.done, entry.total) if entry else (0, 0)
+
+
+def current_stage(job_id: str) -> tuple[int, int]:
+    with _lock:
+        entry = _jobs.get(job_id)
+    return entry.stage if entry else (1, 1)
+
+
+def stage(number: int, of: int) -> None:
+    """Start the next part of a chained job; its tiles count from zero again."""
+    entry = getattr(_active, 'job', None)
+    if entry is not None:
+        entry.stage = number, of
+    step()
 
 
 def step(done: int = 0, total: int = 0) -> None:

@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from motion import estimate_motion
+from motion import MAX_LENGTH, estimate_motion
 
 LABELS = {
     "deblur": "Khử mờ",
@@ -28,6 +28,17 @@ BLUR_SIGMA_LARGE = 1.10
 # curved shake and regular textures often reach .75, and deblurring them does harm.
 MOTION_SURE = .80
 MOTION_GUESS = .60
+# A straight shake softens the edges across its path and leaves the others alone.
+# A near-perfect spectrum match needs a small difference, a weaker one a clear one.
+SHAKE_ASPECT = 1.35
+MOTION_CLEAR, CLEAR_ASPECT = .90, 1.10
+# Before enlarging: below this grain level the network does better on its own.
+NOISE_HEAVY = 9.
+NOISE_LIGHT = 3.8
+# Grain leaves almost no two neighbours alike (.00-.03). Clean pages of small text
+# can fool the grain estimate, but .13 or more of their neighbours are identical.
+ALIKE_CLEAN = .10
+SHAKE_STRENGTH = .75
 
 
 def _crops(gray: np.ndarray, size: int = 288):
@@ -102,8 +113,16 @@ def _shake(gray: np.ndarray, limit: float) -> dict | None:
     along=_blur(gray,angle=angle)
     if along is not None and along<.75*limit:
         return None  # crisp edges along the path: a sharp photo with regular texture
-    sure=match>=MOTION_SURE and along is not None and along>=limit
+    across=_blur(gray,angle=angle+90)
+    aspect=CLEAR_ASPECT if match>=MOTION_CLEAR else SHAKE_ASPECT
+    # A guess at the end of the search range may belong to something longer.
+    sure=(match>=MOTION_SURE and length<MAX_LENGTH-1 and along is not None and along>=limit
+          and across is not None and along>=aspect*across)
     return {"length":length,"angle":angle,"match":round(match,2),"sure":sure}
+
+
+def _grain_strength(noise: float) -> float:
+    return min(.70,max(.35,noise/30))
 
 
 def _grid(patch: np.ndarray) -> float:
@@ -174,6 +193,39 @@ def _face_count(gray: np.ndarray) -> int | None:
     return len(detector.detectMultiScale(central,scaleFactor=1.18,minNeighbors=5,minSize=(36,36)))
 
 
+def _grainless(rgb: np.ndarray) -> bool:
+    left,right=rgb[:,:-1],rgb[:,1:]
+    lit=left.max(axis=2)>4  # crushed blacks are alike in noisy night photos too
+    return bool(lit.any()) and float(np.mean(np.all(left==right,axis=2)[lit]))>=ALIKE_CLEAN
+
+
+def _blur_limit(gray: np.ndarray) -> float:
+    # Full-size phone photos are always a little soft at pixel level.
+    return BLUR_SIGMA if gray.size<=4_000_000 else BLUR_SIGMA_LARGE
+
+
+def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict]:
+    """Step worth running before enlarging: method ("" for none), strength, blur settings.
+
+    Only heavy grain and straight shake qualify. The enlarging network already
+    handles soft blur, JPEG marks and light grain, and treating those twice
+    scored worse than enlarging right away. See NGHIEN-CUU.md.
+
+    ai is the network's share in the enlarged photo (0 for bicubic, Lanczos). The
+    network removes grain too, so the larger its share, the lighter this step.
+    """
+    gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
+    noise=float(np.median([_noise(p) for p in _crops(gray)]))
+    if noise>=NOISE_HEAVY:
+        if _grainless(rgb):
+            return "",0.,{}
+        return "ml_denoise",min(1.,noise/30*(1.4-.8*ai)),{}
+    motion=_shake(gray,_blur_limit(gray)) if noise<NOISE_LIGHT else None
+    if motion and motion["sure"]:
+        return "deblur",SHAKE_STRENGTH,{"motion":float(motion["length"]),"angle":float(motion["angle"])}
+    return "",0.,{}
+
+
 def analyze(rgb: np.ndarray) -> dict:
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     h,w=gray.shape
@@ -182,19 +234,18 @@ def analyze(rgb: np.ndarray) -> dict:
     block=float(np.median([_grid(p) for p in patches]))
     face=_face_count(gray)
     blur=_blur(gray)
-    # Full-size phone photos are always a little soft at pixel level.
-    limit=BLUR_SIGMA if h*w<=4_000_000 else BLUR_SIGMA_LARGE
+    limit=_blur_limit(gray)
     blurred=blur is not None and blur>=limit
     motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
     if noise>=7.2:
-        method,strength,reason="ml_denoise",min(.70,max(.35,noise/30)),(
+        method,strength,reason="ml_denoise",_grain_strength(noise),(
             "Một số vùng ít cạnh có hạt rõ. Thử khử nhiễu trước; kiểm tra tóc và chữ nhỏ ở 100%.")
-    elif noise>=3.8:
+    elif noise>=NOISE_LIGHT:
         method,strength,reason="denoise",.40,(
             "Có dấu hiệu nhiễu nhẹ ở vùng phẳng. Bắt đầu nhẹ để tránh làm bệt kết cấu.")
     elif motion and motion["sure"]:
-        method,strength,reason="deblur",.75,(
+        method,strength,reason="deblur",SHAKE_STRENGTH,(
             f"Ảnh có vẻ bị rung khoảng {motion['length']} px theo góc {motion['angle']}°. Nếu thấy bóng đôi hoặc gợn sóng, hãy giảm độ mạnh.")
     elif blurred:
         method,strength,reason="learned",.80,(

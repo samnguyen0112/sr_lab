@@ -113,6 +113,40 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 
 **Không dùng cho Chữ & tài liệu.** Trên 4 trang chữ tiếng Việt, 100% cho PSNR cao nhất ở cả bốn phép thử (×2/×4, sạch/điện thoại), nên chế độ đó luôn dùng 100%. Phục hồi AI ở 1× có thanh tương tự (mục 4), tab Video thì chưa.
 
+### Bước trước khi phóng
+
+**Câu hỏi.** Mạng phóng ảnh đã tự khử nhiễu, vết nén và mờ mềm. Vậy phục hồi trước rồi mới phóng có lợi không?
+
+**Đo để chọn**, ×2, 15 ảnh như trên, lỗi thêm vào ảnh nhỏ. Mỗi ô là thay đổi PSNR so với phóng thẳng, ở Độ mạnh 50%:
+
+| Bước trước | Ảnh hợp với bước đó | Ảnh không hợp |
+|---|---|---|
+| Khử rung, biết đúng góc và độ dài | rung 9 px: **+1,55 dB**, tốt hơn 15/15 | – |
+| Khử nhiễu AI (FFDNet) | nhiễu σ = 15: **+1,12 dB**, tốt hơn 15/15 | sạch, mờ, JPEG, nhiễu nhẹ: −1 đến −2 dB |
+| Giảm nén AI (DnCNN-3) | JPEG Q30: +0,18 dB | ảnh sạch: −0,15 dB |
+| Phục hồi AI 1× | mờ σ = 1,5: ngang nhau | hầu hết các lỗi khác: −1 đến −3 dB |
+
+Phục hồi AI 1× là chính mạng dùng để phóng, nên chạy trước chỉ làm phẳng ảnh thêm một lần. Vì vậy nó không có trong danh sách.
+
+**Quy tắc Tự động** (`recommendations.before_upscaling`), không khớp thì phóng thẳng:
+1. Nhiễu ước lượng từ 9 mức xám (nhiễu thật khoảng σ = 13): khử nhiễu bằng FFDNet với σ = nhiễu × (1,4 − 0,8 × Độ mạnh). AI càng chiếm nhiều thì bước này càng nhẹ, vì mạng phóng cũng khử nhiễu. Trang chữ sạch dễ bị ước lượng nhầm là nhiễu, nên ảnh có từ 10% điểm ảnh giống hệt điểm bên cạnh được bỏ qua.
+2. Nhiễu dưới 3,8 và chắc chắn có rung thẳng (mục 7): khử rung ở mức 75%.
+
+**Kiểm tra** trên 13 ảnh cho mỗi loại lỗi, lấy từ scikit-image và ảnh nền Windows. Chúng không nằm trong bảng trên, nhưng một phần đã được dùng khi chọn điều kiện nhận rung. Ảnh rung có thêm nhiễu σ = 2 và JPEG Q85. Chỉ tính các ảnh được chọn bước trước:
+
+| Lỗi | Hệ số | Độ mạnh | Số ảnh được xử lý | Phóng thẳng | Có bước trước | Thay đổi thấp nhất |
+|---|---|---|---|---|---|---|
+| Rung 5–16 px | ×2 | 55% | 7/26 | 26,92 | **29,04** | +1,00 |
+| Rung 5–16 px | ×4 | 55% | 4/26 | 25,17 | **27,60** | +2,05 |
+| Nhiễu σ = 20 | ×2 | 55% | 13/13 | 31,72 | **35,00** | +0,19 |
+| Nhiễu σ = 20 | ×2 | 100% | 13/13 | 33,88 | **35,71** | +0,06 |
+| Nhiễu σ = 20 | ×4 | 55% | 13/13 | 30,72 | **33,39** | +0,14 |
+| Nhiễu σ = 20 | ×4 | 100% | 13/13 | 32,51 | **34,20** | −0,25 |
+
+**Đọc kết quả.** Khi bước trước được chọn, ảnh gần như luôn tốt lên. Ảnh rung bị bỏ sót nhiều (×2 chỉ xử lý 7/26), vì tool chỉ làm khi chắc chắn và ảnh thử khá nhỏ. Ở một lượt đo trước đó, một ảnh kém đi 6 dB vì vệt rung bị đoán thành 30 px; điều kiện về độ dài ở mục 7 được thêm sau lượt đó. Mức tăng trung bình ở phần nhiễu lớn hơn ảnh đời thường, do nhiều ảnh nền Windows là mảng màu mịn; trên ảnh nhiều chi tiết chỉ khoảng 0,3–0,6 dB. Ảnh chụp kín cỏ hoặc sỏi vẫn có thể bị coi là nhiều hạt.
+
+**Giới hạn.** Mọi lỗi đều là mô phỏng. Phép đo PSNR/SSIM trong app không gồm bước này.
+
 ### Chế độ Chữ & tài liệu
 
 **Vấn đề.** AI 100% vẽ nét chữ sắc nhưng sai: dấu chấm của chữ i biến mất, dấu ngã thành dấu ngang. Mạng không bị buộc phải khớp với ảnh nhỏ đã cho.
@@ -178,7 +212,7 @@ PSNR / SSIM trên cùng 12 trang:
 3. So tương quan với mẫu của mọi cặp L = 3–30 px, θ = 0–175° (bước 5°), rồi dò mịn từng 1 px và 1°.
 4. Khử mờ bằng bộ lọc Wiener sẵn có với L, θ tìm được.
 
-**Khi nào Tự động khử rung.** Độ khớp phải từ 0,80 và các cạnh cắt ngang hướng rung cũng phải mềm. Nút **Ước lượng từ ảnh** báo cả kết quả từ 0,60 kèm nhãn độ tin cậy thấp.
+**Khi nào Tự động khử rung.** Cần đủ ba điều kiện: độ khớp từ 0,80; cạnh cắt ngang hướng rung phải mềm; và mềm hơn cạnh theo hướng vuông góc ít nhất 1,35 lần (1,10 lần nếu độ khớp từ 0,90). Điều kiện thứ ba có vì rung thẳng chỉ làm nhòe một hướng, còn ảnh mịn đều hoặc có vân thì mềm cả hai. Độ dài tìm được từ 29 px trở lên cũng không được tin, vì vệt thật có thể dài hơn khoảng dò. Nút **Ước lượng từ ảnh** báo cả kết quả từ 0,60 kèm nhãn độ tin cậy thấp.
 
 **Kết quả** ở độ mạnh mặc định, ảnh cắt giữa tối đa 384 px, thêm nhiễu σ = 2 và JPEG Q85. Mỗi ô ghi số ảnh được khử rung, mức tăng PSNR trung bình và thấp nhất của các ảnh đó:
 
@@ -190,6 +224,8 @@ PSNR / SSIM trên cùng 12 trang:
 | Không rung (nét hoặc mờ đều) | 0/40 | 0/48 |
 
 **Đọc kết quả.** Cột phải mới là con số đáng tin, vì ngưỡng được chọn khi đã nhìn cột trái. Tool gần như không khử nhầm, nhưng bỏ sót nhiều. Với rung thẳng, 5 ảnh chụp nhiều chi tiết được nhận ra 25/25; 6 ảnh ít chi tiết, nền phẳng hoặc vốn đã mềm (tế bào, mặt trăng, võng mạc, chữ, bảng màu, đồng hồ) chỉ được 1/30.
+
+Bảng trên đo trước khi có điều kiện thứ ba. Trên 1.340 ảnh cắt ngẫu nhiên không bị rung (67 ảnh gốc; sạch, JPEG, mờ đều, nhiễu nhẹ), điều kiện này giảm số lần nhận nhầm từ 8 xuống 3. Đổi lại, nó bỏ 12 trong 169 ảnh rung mà quy tắc cũ nhận ra.
 
 **Giới hạn.** Chỉ mô hình hóa một đoạn thẳng, giống nhau trên toàn ảnh. Rung cong, vật chuyển động riêng hoặc máy xoay không khớp giả thiết này. Với `clock_motion.png` của scikit-image, một ảnh đã nhòe sẵn, tool đo được 20 px theo góc 178° nhưng độ khớp 0,798 nên Tự động không khử; khử bằng tay làm rõ viền đồng hồ nhưng để lại vòng bóng.
 
