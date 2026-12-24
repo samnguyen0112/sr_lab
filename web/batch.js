@@ -74,7 +74,7 @@ function batchUpdate(){
 async function runBatch(){
  if(busy()||state.multi||videoRunning())return;
  notify();releaseResults();
- const key=batchKey(),method=state.chosen[0],format=$("format").value,k=state.scale;
+ const key=batchKey(),method=state.chosen[0],format=$("format").value;
  let todo=batch.items.filter(i=>batchState(i,key)==="wait");
  if(!todo.length){todo=[...batch.items];batch.id=""}
  if(!batch.id||batch.key!==key)Object.assign(batch,{id:crypto.randomUUID(),key,folder:null});
@@ -90,7 +90,7 @@ async function runBatch(){
    track("Ảnh "+(n+1)+"/"+todo.length+" · "+methods[method][0],false);
    try{
     if(item.file.size>=64*1024*1024)throw Error("Tệp quá lớn, tối đa 64 MiB");
-    const res=await request(k>1?"upscale":"restore",{method,batch:batch.id,item:item.id,format},signal,item.file);
+    const res=await request(upscaling()?"upscale":"restore",{method,batch:batch.id,item:item.id,format},signal,item.file);
     const r=await res.json();signal.throwIfAborted();
     batch.folder={id:batch.id,path:r.folder};
     item.saved={key,method,name:r.name,url:"/api/batch/"+batch.id+"/"+encodeURIComponent(r.name),size:r.bytes,w:r.width,h:r.height,shrunk:r.shrunk,...applied(res,method)};

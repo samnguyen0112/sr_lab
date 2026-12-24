@@ -10,6 +10,7 @@ import logging
 import math
 import re
 import shutil
+import sys
 import tempfile
 import time
 from collections import OrderedDict
@@ -24,14 +25,14 @@ from flask import Blueprint, abort, jsonify, request, send_file
 
 from deflicker import measure
 from engine import InferenceError, gpu_name
-from runtime import WORK, Cancelled, inference_threads, job, progress, step
+from runtime import WORK, Cancelled, awake, current_stage, inference_threads, job, progress, stage, step
 from superres import SCALES
 from video_bench import benchmark_light, benchmark_video, make_sample
 from video_io import Clip, probe, read_frames, still_jpeg, write_video
 from video_sr import VIDEO_METHODS, FrameNet, upscale_clip
 
 MAX_UPLOAD = 512*1024*1024
-MAX_SECONDS = 20
+MAX_SECONDS = 600
 MAX_OUTPUT_PIXELS = 3840*2160
 _KEEP_CLIPS, _KEEP_JOBS = 3, 12
 _PREFIX = 'sr-lab-video-'
@@ -39,9 +40,14 @@ _ID = re.compile(r'[0-9a-f]{32}')
 _PHOTO = Path(__file__).resolve().parent/'examples'/'nasa-astronaut.png'
 # Seconds per megapixel, measured on a Core Ultra 7 155H with Intel Arc. Only for the
 # estimate shown before a run; corrected by the speed of finished runs.
-_NET = {True: .65, False: 3.4}
-_FUSE, _WRITE, _START = .055, .03, 2.5
-_LIGHT = .02  # both passes of the flicker removal
+_NET = {True: .71, False: 3.4}  # per input megapixel, on the GPU or not
+_MIX, _FUSE, _WRITE = .018, .035, .007  # per output megapixel: blending with bicubic, fusion, each file
+_LIGHT = .02   # per input megapixel, both passes of the flicker removal
+_FRAME = .003  # per frame of any size
+_START = 2.    # preparing the network
+_SPARE = 10**9     # bytes always left free on the disk
+_BITS = .3, .2     # per pixel of the original's copy and of a result, on the high side
+_MARK = 'in-use'
 STEADY = 'deflicker'  # name of the result that keeps the clip's size
 
 video = Blueprint('video', __name__, url_prefix='/api/video')
@@ -50,6 +56,7 @@ _lock = Lock()
 _clips: OrderedDict[str, 'Opened'] = OrderedDict()
 _jobs: OrderedDict[str, 'Task'] = OrderedDict()
 _root: Path | None = None
+_latest: Path | None = None  # folder of the newest finished run, the one on the page
 _speed = 1.  # measured time ÷ estimate
 
 
@@ -71,20 +78,57 @@ class Task:
 
 # --- Storage -----------------------------------------------------------------
 
+def _abandoned(folder: Path) -> bool:
+    """True when the server that made this temp folder is gone, e.g. its window was simply closed."""
+    mark = folder/_MARK
+    if sys.platform == 'win32' and mark.exists():
+        try:
+            mark.unlink()  # Windows refuses while a running server has it open
+            return True
+        except OSError:
+            return False
+    return time.time()-folder.stat().st_mtime > 86400
+
+
 def _workspace() -> Path:
-    """Private temp folder, removed on exit; also clears those of old crashes."""
+    """Private temp folder, removed on exit; also clears those left by servers that were cut off."""
     global _root
     with _lock:
         if _root is None:
             for old in Path(tempfile.gettempdir()).glob(_PREFIX+'*'):
                 try:
-                    if time.time()-old.stat().st_mtime > 86400:
+                    if _abandoned(old):
                         shutil.rmtree(old, ignore_errors=True)
                 except OSError:
                     pass
-            _root = Path(tempfile.mkdtemp(prefix=_PREFIX))
-            atexit.register(shutil.rmtree, _root, ignore_errors=True)
+            root = _root = Path(tempfile.mkdtemp(prefix=_PREFIX))
+            mark = open(root/_MARK, 'w')  # stays open as long as this server runs
+
+            def leave():
+                mark.close()
+                shutil.rmtree(root, ignore_errors=True)
+            atexit.register(leave)
         return _root
+
+
+def _tidy() -> None:
+    """Delete every result but the newest: a long one can take gigabytes. Needs _lock.
+
+    A file the browser is still reading cannot be deleted on Windows; the next call gets it.
+    """
+    for opened in _clips.values():
+        for folder in opened.folder.glob('*/'):
+            if folder != _latest:
+                shutil.rmtree(folder, ignore_errors=True)
+
+
+def _check_disk(folder: Path, need: float = 0) -> None:
+    free = shutil.disk_usage(folder).free
+    if free < need+_SPARE:
+        gb = lambda size: f'{size/1e9:.1f}'.replace('.', ',')
+        raise ValueError(f'Ổ đĩa chứa thư mục tạm chỉ còn {gb(free)} GB trống, '
+                         + (f'đoạn này cần khoảng {gb(need+_SPARE)} GB. ' if need else 'nên đã dừng. ')
+                         + 'Hãy dọn bớt ổ đĩa hoặc chọn đoạn ngắn hơn.')
 
 
 def _remember(opened: Opened) -> str:
@@ -135,24 +179,31 @@ def _choices(clip: Clip) -> tuple[int, float, float]:
 
 # --- Background work ---------------------------------------------------------
 
-def _begin(job_id: str, clip_id: str, opened: Opened, work) -> None:
+def _begin(job_id: str, clip_id: str, opened: Opened, work, need: float = 0) -> None:
+    """Start work(folder) in the background. `need` is the disk space for its results; 0 if it has none."""
     folder = opened.folder/job_id
     with _lock:
         if job_id in _jobs:
             raise ValueError('Mã công việc đã được dùng.')
         if any(t.state == 'running' for t in _jobs.values()):
             raise ValueError('Một video khác đang được xử lý. Hãy đợi xong hoặc bấm Dừng.')
-        for old in [k for k, t in _jobs.items() if t.clip_id == clip_id] + list(_jobs)[:-_KEEP_JOBS]:
-            if old in _jobs:  # the page drops old results before it starts a run
-                shutil.rmtree(_jobs.pop(old).folder, ignore_errors=True)
+        _tidy()
+        _check_disk(opened.folder, need)
+        for old in list(_jobs)[:-_KEEP_JOBS]:
+            del _jobs[old]
         task = _jobs[job_id] = Task(clip_id, folder)
     folder.mkdir()
 
     def run():
+        global _latest
         try:
-            with job(job_id), WORK, inference_threads():
+            with job(job_id), WORK, inference_threads(), awake():
                 step()
                 task.result = work(folder)
+            if need:  # until now the page could still show the run before
+                with _lock:
+                    _latest = folder
+                    _tidy()
             task.state = 'done'
             return
         except Cancelled:
@@ -176,11 +227,22 @@ def _uses_ai(methods) -> bool:
 
 
 def estimate(clip: Clip, frames: int, scale: int, methods, gpu: bool, steady: bool = False) -> float:
+    """Seconds a run will take. estimate() in web/video.js does the same sum."""
     size = clip.width*clip.height/1e6
-    ai = _NET[gpu]*size if _uses_ai(methods) else 0
-    fusion = _FUSE*size*scale**2 if 'vsr_fusion' in methods else 0
-    # The network and the fusion run side by side: the slower one counts.
-    return _START+frames*(max(ai, fusion)+_WRITE*size*scale**2*len(methods)+_LIGHT*size*steady)
+    out = size*scale**2
+    each = _FRAME+_WRITE*out*len(methods)+_LIGHT*size*steady
+    # Network and fusion overlap, but share memory and power: together they take about their sum.
+    if 'vsr_fusion' in methods:
+        each += _FUSE*out
+    if not _uses_ai(methods):
+        return .5+frames*each
+    return _START+frames*(each+_NET[gpu]*size+_MIX*out)
+
+
+def _space(clip: Clip, frames: int, scale: int, methods) -> float:
+    """Bytes the results of a run may take."""
+    original, result = _BITS
+    return frames*clip.width*clip.height*(original+result*scale**2*len(methods))/8
 
 
 def _process(clip: Clip, start: float, length: float, scale: int, strength: float, methods, steady: bool,
@@ -192,10 +254,12 @@ def _process(clip: Clip, start: float, length: float, scale: int, strength: floa
     light = None
     if steady:  # needs the whole part first; reading it twice keeps memory use flat
         def watched():
-            for frame in read_frames(clip, start, length):
-                step(0, total)
+            for n, frame in enumerate(read_frames(clip, start, length)):
+                step(n, total)
                 yield frame
+        stage(1, 2)
         light = measure(watched())
+        stage(2, 2)
     net = FrameNet() if _uses_ai(methods) and strength else None
     expected = estimate(clip, total, scale, methods, bool(net and net.device), steady)
     count = 0
@@ -207,6 +271,8 @@ def _process(clip: Clip, start: float, length: float, scale: int, strength: floa
             nonlocal count
             for frame in read_frames(clip, start, length):
                 step(count, total)
+                if count % 100 == 0:
+                    _check_disk(folder)
                 before(frame)
                 # Corrected before enlarging: optical flow expects the light to stay the same.
                 yield light(count, frame) if light else frame
@@ -233,8 +299,8 @@ def _process(clip: Clip, start: float, length: float, scale: int, strength: floa
 @video.get('/info')
 def info():
     gpu = gpu_name()
-    return jsonify(device=gpu or 'CPU', gpu=bool(gpu), speed=_speed, net=_NET[bool(gpu)], fuse=_FUSE,
-                   write=_WRITE, light=_LIGHT, start=_START, max_seconds=MAX_SECONDS, max_output=MAX_OUTPUT_PIXELS)
+    return jsonify(device=gpu or 'CPU', gpu=bool(gpu), speed=_speed, net=_NET[bool(gpu)], mix=_MIX,
+                   fuse=_FUSE, write=_WRITE, light=_LIGHT, frame=_FRAME, start=_START, max_seconds=MAX_SECONDS, max_output=MAX_OUTPUT_PIXELS)
 
 
 @video.post('/open')
@@ -288,13 +354,14 @@ def run_clip():
     methods = (STEADY,) if scale == 1 else tuple(dict.fromkeys(request.form.get('methods', 'vsr_fusion').split(',')))
     if scale > 1 and any(m not in VIDEO_METHODS for m in methods):
         raise ValueError('Phương pháp phóng video không hợp lệ.')
-    length = _number('length', '5', .1, MAX_SECONDS, f'Đoạn xử lý dài tối đa {MAX_SECONDS} giây.')
+    length = _number('length', '5', .1, MAX_SECONDS, f'Đoạn xử lý dài tối đa {MAX_SECONDS//60} phút.')
     if clip.width*clip.height*scale**2 > MAX_OUTPUT_PIXELS:
         raise ValueError((f'Video quá lớn để phóng ×{scale}.' if scale > 1 else 'Video quá lớn.')
                          + ' Kết quả tối đa là 4K (3840 × 2160 px).')
     length = min(length, clip.duration-start)
     _begin(job_id, clip_id, opened,
-           lambda folder: _process(clip, start, length, scale, strength, methods, steady, folder))
+           lambda folder: _process(clip, start, length, scale, strength, methods, steady, folder),
+           _space(clip, clip.frames(length), scale, methods))
     return jsonify(job=job_id), 202
 
 
@@ -318,7 +385,9 @@ def job_status(job_id):
     if task is None:
         abort(404)
     done, total = progress(job_id)
-    return jsonify(state=task.state, done=done, total=total, error=task.error, result=task.result)
+    number, of = current_stage(job_id)
+    return jsonify(state=task.state, done=done, total=total, stage=number, stages=of, error=task.error,
+                   result=task.result)
 
 
 @video.get('/job/<job_id>/<name>.mp4')
@@ -330,7 +399,9 @@ def job_file(job_id, name):
     path = task.folder/f'{name}.mp4'
     if not path.is_file():
         abort(404)
-    return send_file(path, mimetype='video/mp4', conditional=True)
+    response = send_file(path, mimetype='video/mp4', conditional=True)
+    del response.headers['Content-Disposition']  # its file name would win over the page's own
+    return response
 
 
 @video.app_errorhandler(404)

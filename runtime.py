@@ -6,7 +6,9 @@ Outside a job (tests, evaluate_v4.py) both are no-ops.
 """
 from __future__ import annotations
 
+import ctypes
 import os
+import sys
 from collections import OrderedDict
 from contextlib import contextmanager
 from threading import Lock, local
@@ -108,6 +110,17 @@ def tiles(h: int, w: int, size: int):
         step(n, len(corners))
         yield corner
     step(len(corners), len(corners))
+
+
+@contextmanager
+def awake():
+    """Keep Windows from going to sleep on its own meanwhile. The screen may still turn off."""
+    tell = ctypes.windll.kernel32.SetThreadExecutionState if sys.platform == 'win32' else lambda flags: None
+    tell(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    try:
+        yield
+    finally:
+        tell(0x80000000)
 
 
 @contextmanager

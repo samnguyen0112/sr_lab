@@ -6,6 +6,7 @@ import cv2 as cv
 import numpy as np
 
 import deflicker
+import runtime
 from deflicker import measure
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,6 +125,12 @@ class FlickerTests(unittest.TestCase):
         black = [np.zeros((H, W, 3), np.uint8)]*5
         np.testing.assert_array_equal(fixed(black)[0], black)
         self.assertEqual(fixed([f[:20, :24] for f in self.clean[:6]])[0][3].shape, (20, 24, 3))
+
+    def test_stop_works_while_the_light_curves_are_summed(self):
+        links = [np.zeros((4, 1, 3), np.float32)]*3
+        runtime.cancel('light')
+        with self.assertRaises(runtime.Cancelled), runtime.job('light'):
+            deflicker._gains(links, np.zeros((3, 2), np.float32), [0, 4])
 
     def test_weights_keep_a_straight_line(self):
         for low, high in ((-15, 16), (0, 16), (-4, 3)):

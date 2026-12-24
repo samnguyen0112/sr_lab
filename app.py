@@ -22,7 +22,7 @@ from engine import InferenceError
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
 from runtime import WORK, Cancelled, cancel, current_stage, job, only, progress, stage, step
-from superres import SCALES, SR_METHODS, check_size, interpolate, upscale_rgb
+from superres import PHOTO_SCALES, SR_METHODS, check_size, interpolate, screen_scale, upscale_rgb
 from superres_bench import SR_DEGRADATIONS, benchmark_sr
 from video_api import MAX_UPLOAD as MAX_VIDEO_UPLOAD, video
 
@@ -187,10 +187,16 @@ def result_response(rgb,alpha,meta,name,elapsed):
 
 
 def sr_scale():
-    scale = request.form.get('scale','')
-    if scale not in map(str,SCALES):
-        raise ValueError('Chọn hệ số phóng ×2 hoặc ×4.')
-    return int(scale)
+    """A number, or '4k': a different number for each photo, see scale_for."""
+    choice = request.form.get('scale','')
+    sizes = {'4k':'4k',**{str(s):s for s in PHOTO_SCALES}}
+    if choice not in sizes:
+        raise ValueError('Chọn phóng ×1,5, ×2, ×3, ×4 hoặc Vừa 4K.')
+    return sizes[choice]
+
+
+def scale_for(choice,rgb):
+    return screen_scale(*rgb.shape[:2]) if choice == '4k' else choice
 
 
 def share_field(name,label):
@@ -221,7 +227,7 @@ def first_step():
 
 def parameters():
     if request.form.get('scale','1') != '1':
-        raise ValueError('Chế độ phục hồi giữ nguyên kích thước (1×). Để tăng số điểm ảnh, hãy chọn phóng ×2 hoặc ×4.')
+        raise ValueError('Chế độ phục hồi giữ nguyên kích thước (1×). Để tăng số điểm ảnh, hãy chọn một mức phóng.')
     return blur_settings()
 
 
@@ -276,12 +282,13 @@ def analyze_endpoint():
 
 @app.post('/api/upscale')
 def upscale_endpoint():
-    scale, strength, denoise = sr_settings()
+    choice, strength, denoise = sr_settings()
     first, first_strength, params = first_step()
     method = request.form.get('method','sr_ai')
     if method not in SR_METHODS:
         raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
     rgb,alpha,meta = read_image(shrink=bool(batch_id()))
+    scale = scale_for(choice,rgb)
     check_size(*rgb.shape[:2],scale)  # before the first step spends time on it
     with work():
         t = perf_counter()
@@ -293,7 +300,7 @@ def upscale_endpoint():
             denoise = 1.  # also right after a first step, which leaves clean or uneven grain
             if method == 'sr_ai' and strength and not (first and first_strength):
                 from recommendations import denoise_level
-                denoise = picked = denoise_level(rgb)
+                denoise = picked = denoise_level(rgb,scale)
         if first and first_strength:
             stage(1,2)
             rgb = restore_image(rgb,first,first_strength,params)
@@ -302,7 +309,8 @@ def upscale_endpoint():
         elapsed = (perf_counter()-t)*1000
         if alpha is not None:
             alpha = interpolate(alpha,scale)
-        response = result_response(result,alpha,meta,f'{method}-{scale}x',elapsed)
+        size = choice if choice == '4k' else f'{choice}x'
+        response = result_response(result,alpha,meta,f'{method}-{size}',elapsed)
     response.headers['X-Applied-Method'] = method
     if first and first_strength:
         response.headers['X-Applied-First'] = first
@@ -359,7 +367,7 @@ def restore_endpoint():
 def benchmark_endpoint():
     upscaling = request.form.get('scale','1') != '1'
     if upscaling:
-        scale, strength, denoise = sr_settings()
+        choice, strength, denoise = sr_settings()
         default, allowed, kinds = 'sr_ai,sr_lanczos', SR_METHODS, SR_DEGRADATIONS
     else:
         strength, params = parameters()
@@ -378,17 +386,17 @@ def benchmark_endpoint():
     if alpha is not None and np.any(alpha != 255):
         raise ValueError('Benchmark cần ảnh tham chiếu đục, không có vùng trong suốt.')
     used = denoise
-    def level(source,method):
+    def level(source,method,scale=1):
         """The same choice as for a real photo, made from the damaged copy."""
         nonlocal used
         if denoise is None and method in ('sr_ai','learned'):
             from recommendations import denoise_level
-            used = denoise_level(source)
+            used = denoise_level(source,scale)
         return 1. if used is None else used
     with work():
         if upscaling:
-            report = benchmark_sr(rgb,methods,scale,strength,degradation,
-                                  lambda low,k,method,share: upscale_rgb(low,k,method,share,level(low,method)))
+            report = benchmark_sr(rgb,methods,scale_for(choice,rgb),strength,degradation,
+                                  lambda low,k,method,share: upscale_rgb(low,k,method,share,level(low,method,k)))
         else:
             report = benchmark_restore(rgb,methods,strength,degradation,params,
                                        lambda low,method,share,p: restore_image(low,method,share,p,level(low,method)))

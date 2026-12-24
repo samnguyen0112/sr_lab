@@ -63,7 +63,7 @@ Bộ lọc cổ điển dùng sai hướng rung có thể làm kém hơn cả đ
 
 ## 5. Super Resolution ×2/×4
 
-**Kiến trúc.** Real-ESRGAN general-x4v3 (SRVGGNetCompact) có 34 lớp tích chập 3×3, 64 kênh, PReLU. Mọi lớp chạy trên lưới ảnh nhỏ; lớp cuối cho 48 kênh = 3 màu × 16 vị trí con. PixelShuffle xếp 16 vị trí đó thành ô 4×4 điểm ảnh mới, rồi cộng với ảnh nhỏ phóng nearest. Kết quả ×2 là trung bình từng ô 2×2 của lưới ×4. Đầu ra cuối: `bicubic + độ_mạnh × (AI − bicubic)`.
+**Kiến trúc.** Real-ESRGAN general-x4v3 (SRVGGNetCompact) có 34 lớp tích chập 3×3, 64 kênh, PReLU. Mọi lớp chạy trên lưới ảnh nhỏ; lớp cuối cho 48 kênh = 3 màu × 16 vị trí con. PixelShuffle xếp 16 vị trí đó thành ô 4×4 điểm ảnh mới, rồi cộng với ảnh nhỏ phóng nearest. Kết quả ×2 là trung bình từng ô 2×2 của lưới ×4. Đầu ra: `bicubic + độ_mạnh × (AI − bicubic)`. Từ 2026-12-24, Phóng bằng AI còn sửa đầu ra này theo ảnh gốc (phần *Đối chiếu với ảnh gốc* bên dưới); các bảng khác của mục 5 được đo trước khi có bước đó.
 
 Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thông tin tạo độ phân giải; bản này giữ lại đủ. File ONNX được đối chiếu với PyTorch dùng trọng số gốc: sai khác tuyệt đối tối đa 1,6 × 10⁻⁵ trên thang [0,1].
 
@@ -118,7 +118,8 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 **Quy tắc** (`recommendations.denoise_level`), đo trên ảnh vào:
 1. **Vân:** tỉ lệ diện tích có vân mịn nổi rõ hơn hạt nhiễu. Dưới 15% thì dùng 100%, vì ảnh toàn mảng mịn không có gì để giữ, còn khử nhẹ thì để lại hạt.
 2. Còn lại, mức tăng dần từ 25% tới 100% khi độ mờ của cạnh (mục 6) đi từ σ = 0,65 tới 0,85, hoặc nhiễu ước lượng đi từ 2 tới 10 mức xám, lấy cái cao hơn. Làm tròn về 25, 50, 75 hoặc 100%, vì mỗi mức mới mất khoảng 1 giây chuẩn bị.
-3. Không đo được độ mờ, hoặc vừa chạy một bước trước khi phóng: 100%. Sau khử rung, mức 25% kém 100% trung bình 1,1 dB (24 ảnh, Độ mạnh 55%).
+3. Phóng trên ×2: 100% (thêm sau, xem phần *Đối chiếu với ảnh gốc*).
+4. Không đo được độ mờ, hoặc vừa chạy một bước trước khi phóng: 100%. Sau khử rung, mức 25% kém 100% trung bình 1,1 dB (24 ảnh, Độ mạnh 55%).
 
 Bản đầu chưa có điều kiện 1. Nó tốt trên 15 ảnh dùng để chọn ngưỡng nhưng làm ảnh nền mịn có hạt kém đi tới 3,5 dB trên 13 ảnh khác, nên điều kiện này được thêm và ngưỡng được chọn lại trên cả 28 ảnh.
 
@@ -207,6 +208,82 @@ PSNR / SSIM trên cùng 12 trang:
 
 **Giới hạn.** Trang thử đều dựng bằng phông máy tính, lỗi là mô phỏng; chưa đo trên ảnh chụp tài liệu thật (cong, bóng đổ, nghiêng). OCR trên máy thử chỉ có tiếng Anh, nên dấu tiếng Việt mới được đo bằng PSNR/SSIM (4 trang), chưa đo khả năng đọc.
 
+### Đối chiếu với ảnh gốc cho Phóng bằng AI
+
+**Vấn đề.** Trên ảnh sạch, AI 55% thua bicubic ở ×1,5 và ×2. Mạng làm lệch màu nét mảnh và xóa vân mịn dù ảnh gốc còn thấy rõ. Chữ & tài liệu tránh được lỗi này nhờ chiếu ngược, nhưng trọng số của nó chép hạt trở lại.
+
+**Cách làm** (`superres._noise_floor`, `superres._match_input`). Vẫn thu nhỏ ảnh phóng, so với ảnh gốc rồi cộng phần lệch vào, hai vòng (thêm vòng không đổi kết quả), khác ở ba điểm:
+
+1. **Trọng số theo vùng.** `P` là bình phương phần lệch, trung bình trên ba màu và cửa sổ 5×5. Trọng số là `max(P − T², 0) / P` (bộ lọc Wiener): chỉ lấy phần lệch mà nhiễu không giải thích được.
+2. **T đo riêng cho từng ảnh**: 1,2 × mức hạt mà mạng vừa xóa, cộng chỉ số ô vuông JPEG (mục 10). Mức hạt là độ lệch ở 10% vùng phẳng nhất của từng khoảng độ sáng, lấy giá trị giữa của các khoảng (xem **Ảnh có hạt và mảng đen** bên dưới).
+3. **Ảnh phóng được làm mờ nhẹ (σ = 0,4 điểm ảnh gốc) trước khi so.** Ảnh chụp thật luôn hơi mềm. Nếu so thẳng, tool coi phần mạng làm nét là sai và kéo độ mờ trở lại: trang chữ mềm kém đi tới 1,3 dB. Đoán σ theo từng ảnh giúp trang chữ thêm nhưng làm vài ảnh chụp kém đi gần 1 dB, nên giữ cố định.
+
+**Kiểm tra** trên 15 ảnh không dùng khi chọn tham số (8 ảnh điện thoại thật đã thu nhỏ để làm ảnh sạch, 3 ảnh scikit-image, 4 ảnh nền Windows). Độ mạnh 55%, khử nhiễu Tự động, PSNR (dB) / SSIM:
+
+| Phép thử | Bicubic | AI trước đây | AI có đối chiếu | Chữ & tài liệu |
+|---|---|---|---|---|
+| ×1,5, chỉ thu nhỏ | 36,56 / 0,948 | 35,72 / 0,946 | **37,26 / 0,955** | 36,80 / 0,952 |
+| ×1,5, nhiễu σ = 6 | 32,58 / 0,862 | 34,29 / 0,913 | **34,54 / 0,916** | 33,85 / 0,890 |
+| ×1,5, điện thoại | 32,59 / 0,886 | 33,56 / 0,900 | **33,92 / 0,902** | 33,76 / 0,902 |
+| ×2, chỉ thu nhỏ | 33,73 / 0,911 | 33,26 / 0,914 | **34,57 / 0,926** | 34,30 / 0,920 |
+| ×2, nhiễu σ = 6 | 30,87 / 0,832 | 32,40 / 0,882 | **32,62 / 0,885** | 32,11 / 0,861 |
+| ×2, điện thoại | 30,72 / 0,841 | 31,60 / 0,862 | **31,91 / 0,863** | 31,78 / 0,861 |
+| ×4, chỉ thu nhỏ | 29,39 / 0,810 | 29,44 / 0,827 | **30,28 / 0,838** | 30,23 / 0,835 |
+| ×4, nhiễu σ = 6 | 27,91 / 0,760 | 29,04 / 0,806 | **29,25 / 0,812** | 28,93 / 0,791 |
+| ×4, điện thoại | 27,57 / 0,749 | 28,30 / 0,777 | **28,68 / 0,779** | 28,51 / 0,772 |
+
+Tính cả ảnh mềm và JPEG Q80 (225 phép thử, đo với cách đo hạt đầu tiên), cách mới có PSNR cao hơn cách cũ ở 205, trung bình +0,64 dB, kém nhất −0,33 dB. Ở Độ mạnh 100%, trung bình +1,56 dB.
+
+**Trang chữ** (4 trang tiếng Việt dựng bằng máy): trung bình +0,50 dB, nhưng trang vừa mềm vừa có nhiễu kém đi 0,15 dB ở ×4 và 0,41 dB ở ×2, SSIM giảm khoảng 0,03. Chưa đo khả năng đọc (OCR) của cách mới.
+
+**Ảnh qua ứng dụng chat** (nén hai lần, 14 ảnh dùng khi chọn tham số): +0,3 đến +0,5 dB khi lần nén đầu ở Q85, gần như không đổi khi ở Q60 trở xuống.
+
+**Trên 17 ảnh thật** (đều đã qua ứng dụng chat, không có bản chuẩn, ×2): 12 ảnh gần như không đổi, trung bình lệch dưới nửa mức xám. Đốm đèn đêm, lưới giày và khe cửa chớp giống ảnh gốc hơn; đổi lại các vạch sọc bớt đậm so với cách cũ.
+
+**Ảnh có hạt và mảng đen.** Bản đầu lấy 10% vùng phẳng nhất của cả ảnh. Với một ảnh sân khấu, đó là các mảng đen không có hạt, nên hạt trên da và phông bị coi là chi tiết rồi chép trở lại. Hai thay đổi:
+
+- **Đo riêng từng khoảng độ sáng** rồi lấy giá trị giữa.
+- **Chỉ tính nơi mạng đã xóa bớt kết cấu** (còn dưới 83%). Mạng giữ lại 47–80% kết cấu của hạt nhưng 84–97% của chi tiết thật. Thiếu điều kiện này, thảm đèn LED bị coi là hạt và mất gần hết phần cải thiện.
+
+Hạt phim giả lập (thô, một màu, không có ở vùng đen), ×2, Độ mạnh 55%, 15 ảnh không dùng khi chọn. Mỗi ô là mức hơn so với không đối chiếu (dB), trong ngoặc là ảnh kém nhất:
+
+| Phép thử | Cách đo đầu tiên | Cách đo hiện tại |
+|---|---|---|
+| Ảnh sạch | +1,49 (+0,23) | +1,48 (+0,23) |
+| Hạt vừa | −0,12 (−1,05) | +0,07 (−0,14) |
+| Hạt nặng | −0,57 (−2,15) | −0,16 (−0,64) |
+| Hạt vừa, có mảng đen | −0,62 (−3,51) | −0,01 (−1,65) |
+| Hạt nặng, có mảng đen | −1,16 (−3,28) | −0,24 (−0,72) |
+
+Ảnh nhiều hạt nặng vẫn kém đi một chút khi đối chiếu. Trong 21 ảnh thật chỉ ảnh sân khấu đổi rõ: hạt ở phông giảm từ 5,0 xuống 3,7 (không đối chiếu là 3,4, bicubic là 5,7).
+
+**Khử nhiễu khi phóng trên ×2.** Đo lại trên 15 ảnh kiểm tra ở ×4: mức 100% hơn mức tự chọn cũ 0,06–0,09 dB và SSIM cao hơn 0,002–0,006 ở cả tám loại lỗi. Trên ảnh thật, mức 25% để lại vân ô lưới trên tường và da. Vì vậy trên ×2, Tự động luôn chọn 100%.
+
+**Chi phí:** thêm khoảng 1–2 giây cho ảnh 5 MP ở ×2. Tab Video không dùng bước này.
+
+### Kích thước ngoài ×2 và ×4
+
+Mạng chỉ cho ra lưới ×4 (×2 là trung bình của lưới đó). Với hệ số khác, tool phóng lên mức gần nhất phía trên, ×2 hoặc ×4, rồi thu về đúng số điểm ảnh. **Vừa 4K** lấy hệ số 3840 / cạnh dài, nên thường là số lẻ.
+
+**Cách đo.** Như phần trên, nhưng ảnh chuẩn được cắt đúng bằng kích thước mà ảnh nhỏ phóng lên. Nếu không, ảnh phóng lệch tới 2 px so với ảnh chuẩn và điểm AI bị thấp giả. Dữ liệu là 10 ảnh (6 ảnh điện thoại thật đã thu nhỏ để làm ảnh sạch, 4 ảnh scikit-image) và 4 trang chữ dựng bằng máy. Độ mạnh 55%, PSNR (dB) / SSIM:
+
+| Phép thử | Bicubic | Phóng bằng AI | Chữ & tài liệu |
+|---|---|---|---|
+| ×1,5 ảnh, chỉ thu nhỏ | 33,37 / 0,951 | 33,58 / 0,954 | **34,72 / 0,960** |
+| ×1,5 ảnh, điện thoại | 30,42 / 0,882 | 31,23 / **0,905** | **31,40** / 0,903 |
+| ×3 ảnh, chỉ thu nhỏ | 28,31 / 0,835 | 28,62 / 0,853 | **29,11 / 0,859** |
+| ×3 ảnh, điện thoại | 26,73 / 0,754 | 27,29 / **0,789** | **27,37** / 0,779 |
+| ×1,5 trang chữ, chỉ thu nhỏ | 23,95 / 0,959 | 26,79 / 0,980 | **28,46 / 0,986** |
+| ×1,5 trang chữ, điện thoại | 21,47 / 0,898 | **25,35 / 0,964** | 24,66 / 0,944 |
+| ×3 trang chữ, chỉ thu nhỏ | 17,39 / 0,800 | 19,67 / 0,900 | **20,34 / 0,909** |
+| ×3 trang chữ, điện thoại | 16,24 / 0,691 | **18,65 / 0,859** | 18,25 / 0,802 |
+
+**Đọc kết quả.** Trên ảnh chụp sạch, Phóng bằng AI chỉ hơn bicubic 0,2–0,3 dB và thua ở 3/10 ảnh. Trên ảnh giống ảnh điện thoại, nó hơn 0,6–0,8 dB. Ở 100%, PSNR trên ảnh chụp thấp hơn bicubic, giống ×2 và ×4.
+
+**Khi thu về đúng cỡ.** Cả hai chế độ AI được sửa theo ảnh gốc ở ×2 hoặc ×4 trước, rồi mới thu nhỏ bằng Lanczos. Bản đầu của Phóng bằng AI dùng trung bình theo diện tích và trộn bicubic ở cỡ cuối; bảng trên là số đo của bản đó. Bước đối chiếu thay cho cách trộn này và cao điểm hơn (phần trên).
+
+**Giới hạn.** Trên 17 ảnh điện thoại thật phóng vừa 4K không có bản chuẩn, chỉ xem bằng mắt một số vùng cắt: cạnh gọn và nền sạch hơn bicubic, chênh lệch nhỏ vì hệ số chỉ khoảng ×1,5.
+
 ## 6. Ước lượng độ mờ cho chế độ Tự động
 
 **Cách đo.** Làm mờ ảnh thêm một lần bằng Gaussian σ₀ = 1 rồi so độ dốc ở các cạnh mạnh. Cạnh nét yếu đi nhiều, cạnh vốn đã mờ gần như không đổi. Với tỉ số độ dốc R, độ mờ ước lượng là σ = σ₀ / √(R² − 1) ([Zhuo & Sim, 2011](https://doi.org/10.1016/j.patcog.2011.03.009)). Lấy phân vị 25% trong mỗi vùng và vùng nét nhất trong tối đa 9 vùng, nên ảnh chỉ mờ hậu cảnh không bị coi là ảnh mờ.
@@ -234,7 +311,7 @@ PSNR / SSIM trên cùng 12 trang:
 3. So tương quan với mẫu của mọi cặp L = 3–30 px, θ = 0–175° (bước 5°), rồi dò mịn từng 1 px và 1°.
 4. Khử mờ bằng bộ lọc Wiener sẵn có với L, θ tìm được.
 
-**Khi nào Tự động khử rung.** Cần đủ ba điều kiện: độ khớp từ 0,80; cạnh cắt ngang hướng rung phải mềm; và mềm hơn cạnh theo hướng vuông góc ít nhất 1,35 lần (1,10 lần nếu độ khớp từ 0,90). Điều kiện thứ ba có vì rung thẳng chỉ làm nhòe một hướng, còn ảnh mịn đều hoặc có vân thì mềm cả hai. Độ dài tìm được từ 29 px trở lên cũng không được tin, vì vệt thật có thể dài hơn khoảng dò. Nút **Ước lượng từ ảnh** báo cả kết quả từ 0,60 kèm nhãn độ tin cậy thấp.
+**Khi nào Tự động khử rung.** Cần đủ bốn điều kiện: độ khớp từ 0,80; cạnh cắt ngang hướng rung phải mềm; và mềm hơn cạnh theo hướng vuông góc ít nhất 1,35 lần (1,10 lần nếu độ khớp từ 0,90). Điều kiện thứ ba có vì rung thẳng chỉ làm nhòe một hướng, còn ảnh mịn đều hoặc có vân thì mềm cả hai. Điều kiện thứ tư là khử thử phải hợp lý (xem **Khử thử rồi mới tin** bên dưới). Độ dài tìm được từ 29 px trở lên cũng không được tin, vì vệt thật có thể dài hơn khoảng dò. Nút **Ước lượng từ ảnh** báo cả kết quả từ 0,60 kèm nhãn độ tin cậy thấp.
 
 **Kết quả** ở độ mạnh mặc định, ảnh cắt giữa tối đa 384 px, thêm nhiễu σ = 2 và JPEG Q85. Mỗi ô ghi số ảnh được khử rung, mức tăng PSNR trung bình và thấp nhất của các ảnh đó:
 
@@ -249,6 +326,17 @@ PSNR / SSIM trên cùng 12 trang:
 
 Bảng trên đo trước khi có điều kiện thứ ba. Trên 1.340 ảnh cắt ngẫu nhiên không bị rung (67 ảnh gốc; sạch, JPEG, mờ đều, nhiễu nhẹ), điều kiện này giảm số lần nhận nhầm từ 8 xuống 3. Đổi lại, nó bỏ 12 trong 169 ảnh rung mà quy tắc cũ nhận ra.
 
+**Khử thử rồi mới tin** (`motion.echo`, `recommendations._repair_fits`). Một ảnh chân dung đêm qua đủ ba điều kiện (14 px, độ khớp 0,81) nhưng khử rung làm rạn cả khuôn mặt, ở mọi độ dài và độ mạnh đã thử. Có thể đèn flash đã giữ một hình nét chồng lên hình rung. Vệt rung thẳng biến mỗi cạnh thành một dốc: độ dốc ở đầu vệt lặp lại với dấu ngược ở cuối vệt. Vì vậy độ dốc dọc theo vệt, so với chính nó cách một độ dài vệt, có tương quan âm. Tool khử thử vùng giữa ảnh (tối đa 1024 px) và chỉ tin khi tương quan sau khử từ −0,10 trở xuống. Ảnh nói trên cho +0,02.
+
+Ngưỡng chọn trên 14 ảnh, kiểm tra trên 15 ảnh khác. Các ca qua ba điều kiện đầu, gồm rung thẳng, rung kèm làm nét và rung lẫn hình nét:
+
+| | Khử rung | Kém đi trên 0,1 dB | Tổng thay đổi PSNR |
+|---|---|---|---|
+| Ba điều kiện | 340 | 46 | +511 dB |
+| Bốn điều kiện | 250 | 10 | +500 dB |
+
+Đổi lại, 34 trong 228 ca rung thật của nhóm kiểm tra bị bỏ thêm. Trên 21 ảnh thật của người dùng, tool không còn khử rung ảnh nào. Rung lẫn khoảng 10–15% hình nét đôi khi vẫn lọt qua.
+
 **Giới hạn.** Chỉ mô hình hóa một đoạn thẳng, giống nhau trên toàn ảnh. Rung cong, vật chuyển động riêng hoặc máy xoay không khớp giả thiết này. Với `clock_motion.png` của scikit-image, một ảnh đã nhòe sẵn, tool đo được 20 px theo góc 178° nhưng độ khớp 0,798 nên Tự động không khử; khử bằng tay làm rõ viền đồng hồ nhưng để lại vòng bóng.
 
 ## 8. Video Super Resolution
@@ -259,7 +347,7 @@ Bảng trên đo trước khi có điều kiện thứ ba. Trên 1.340 ảnh c�
 1. Phóng khung bằng Real-ESRGAN general-x4v3 rồi trộn với bicubic theo Độ mạnh. Đây là mạng của tab Ảnh.
 2. Tính luồng quang học (optical flow) từ khung *t* tới các khung *t*±1, *t*±2 trên ảnh gốc nhỏ, bằng DIS ([Kroeger và cộng sự, 2016](https://doi.org/10.1007/978-3-319-46493-0_29)).
 3. Kéo bốn khung lân cận đã phóng về đúng vị trí của khung *t*.
-4. Lấy trung bình có trọng số w = exp(−(d/12)²), với d là độ lệch giữa khung đã căn và khung *t*. Chỗ bị che, căn sai hoặc chuyển cảnh có d lớn nên gần như không góp vào, tránh bóng ma.
+4. Lấy trung bình có trọng số w = exp(−(d/12)² − m·(s/3)²), với d là độ lệch giữa khung đã căn và khung *t*. Chỗ bị che, căn sai hoặc chuyển cảnh có d lớn nên gần như không góp vào, tránh bóng ma. Phần s bắt những chi tiết mờ mà d bỏ qua: hiệu *có dấu* của hai khung được làm mờ, nên nhiễu tự triệt tiêu còn một vạch bị mất vẫn lộ ra; mức s thường gặp trong khung được coi là nhiễu và trừ đi. Hệ số m tăng từ 0 ở chỗ đứng yên tới 1 ở chỗ dịch từ 8 điểm ảnh mỗi khung, nên luật chặt hơn này chỉ có tác dụng nơi hình lướt nhanh.
 
 Đây là **mạng SR ảnh kết hợp ghép khung cổ điển**, không phải mạng Video SR học từ đầu đến cuối như [BasicVSR (Chan và cộng sự, 2021)](https://doi.org/10.1109/CVPR46437.2021.00491). Chọn cách này vì nó chạy được trên GPU tích hợp và từng bước đều giải thích được.
 
@@ -291,7 +379,36 @@ Bảng trên đo trước khi có điều kiện thứ ba. Trên 1.340 ảnh c�
 
 **Đọc kết quả.** Ở 50%, ghép khung giảm nhấp nháy 19% với ×2 và 24% với ×4 so với phóng từng khung, và tốt hơn trên cả 5 clip. PSNR chỉ tăng 0,1–0,2 dB: lợi ích chính của ghép khung là **độ ổn định theo thời gian**, không phải độ nét từng khung. Ở 100%, AI từng khung có PSNR thấp hơn bicubic ở cả ×2 và ×4 vì mạng vẽ thêm chi tiết không trùng bản gốc, giống mục 5; ghép khung kéo lại được một phần.
 
-**Giới hạn.** Cả 8 clip đều dựng từ ảnh tĩnh, với rung tay và một vật di chuyển được mô phỏng; chưa đo trên video quay thật, nơi chuyển động phức tạp hơn và có nhòe chuyển động. Ghép khung không khử được nhòe chuyển động. Mới thử trên GPU Intel Arc, chưa thử NVIDIA hay AMD.
+**Trên 4 clip điện thoại thật** (1280×720, 30 fps, khoảng 2 Mb/s, đã nén qua ứng dụng chat). Sáu đoạn được thu nhỏ rồi phóng ×2 lại ở 50%, với luật chỉ có d: ghép khung hơn bicubic 0,8–1,8 dB, và nhấp nháy ít hơn AI từng khung 14–19%. Phép thử này làm lộ một lỗi: trên bề mặt trơn lướt nhanh, luồng quang học không có gì để bám, nên vạch nối mờ trên một đường ống bị trung bình mất. Thành phần m·(s/3)² ở bước 4 được thêm để sửa lỗi này:
+
+| | Chi tiết mờ giữ lại, nơi mất nhiều nhất | PSNR | Nhấp nháy |
+|---|---|---|---|
+| 6 đoạn dùng khi chọn luật | 84% → **90%** | 30,49 → 30,48 | 2,53 → 2,57 |
+| 6 đoạn khác của 4 clip đó | 89% → **93%** | 29,61 → 29,62 | 2,33 → 2,34 |
+| 6 đoạn khác, nhiễu σ = 10 | không đo riêng | 29,49 → 29,50 | 2,46 → 2,49 |
+| 6 đoạn khác, ×4 | 89% → **94%** | 25,44 → 25,44 | 2,54 → 2,56 |
+
+"Chi tiết mờ giữ lại" so độ tương phản của chi tiết mờ sau khi ghép với AI từng khung, lấy ở 2% vùng kém nhất. Đoạn nặng nhất tăng từ 65% lên 89%. Cái giá nằm ở chỗ lướt nhanh: so với AI từng khung, chi tiết ở đó rung ít hơn 17–21% thay vì 27–30%; chỗ chậm gần như không đổi. Cách đơn giản hơn, hạ ngưỡng 12 xuống 6 cho cả khung, chỉ đưa đoạn nặng nhất lên 78%. Các bảng khác trong mục 8 được đo trước khi thêm s; trên clip mẫu của tool, luật mới đổi PSNR không quá 0,003 dB.
+
+**Giới hạn.** Cả 8 clip mô phỏng đều dựng từ ảnh tĩnh, với rung tay và một vật di chuyển được mô phỏng. Bốn clip thật cùng cỡ và cùng kiểu nén, chưa có clip quay đêm hay tệp gốc từ máy. Ghép khung không khử được nhòe chuyển động. Mới thử trên GPU Intel Arc, chưa thử NVIDIA hay AMD.
+
+### Đoạn dài
+
+Giới hạn mỗi lần chạy là 10 phút. Các khung được đọc, xử lý và ghi lần lượt nên RAM gần như không tăng theo độ dài. Đo với clip dựng sẵn:
+
+| Clip, việc làm | Số khung | Thời gian | RAM cao nhất |
+|---|---|---|---|
+| 320×180, ×2 AI ghép khung, 10 giây | 300 | 18 giây (ước tính 19) | 316 MB |
+| 320×180, ×2 AI ghép khung, 100 giây | 3000 | 175 giây (ước tính 175) | 320 MB |
+| 320×180, ×2 bicubic và khử nhấp nháy, 10 phút | 17 982 | 155 giây | 182 MB |
+
+Clip 10 phút có một chớp sáng kèm tiếng bíp mỗi 10 giây. Ở giây 590, hình và tiếng trong kết quả lệch nhau 0,02 giây, bằng bản gốc, nên tiếng không trôi dần khỏi hình.
+
+Thứ tăng theo độ dài là **thời gian** và **ổ đĩa**. Bản sao đoạn gốc tốn khoảng 0,25 bit cho mỗi điểm ảnh của mỗi khung, kết quả khoảng 0,2 bit (đo trên clip mẫu); tool tính dư một chút (0,3 và 0,2) rồi cộng thêm 1 GB để kiểm tra ổ đĩa trước khi chạy, và kiểm tra lại sau mỗi 100 khung. Video nhiều hạt có thể tốn hơn.
+
+**Ước tính thời gian** là tổng của thời gian chuẩn bị (2 giây), phần mạng tính theo số điểm ảnh vào, và phần trộn, ghép, ghi tệp tính theo số điểm ảnh ra. Trước đây tool coi mạng và phần ghép chạy song song nên chỉ tính phần chậm hơn; thực tế chúng giành nhau bộ nhớ và điện, nên gần với tổng hơn, và ước tính cũ thiếu khoảng 1/4 ở clip lớn. Công thức mới lệch từ −14% đến +25% ở 12 lần chạy AI dùng để chỉnh hệ số, và từ +4% đến +19% ở 3 đoạn clip thật chạy sau đó. Cùng một việc có thể nhanh chậm khác nhau khoảng 25% tùy máy nóng hay nguội.
+
+**Chưa đo:** clip quay thật dài nhiều phút, và AI ghép khung chạy đủ 10 phút.
 
 ### Khử nhấp nháy ánh sáng
 

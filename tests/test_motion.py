@@ -2,15 +2,17 @@
 from io import BytesIO
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import cv2 as cv
 import numpy as np
 from PIL import Image
 
+import recommendations
 from app import app
 from benchmark import _scores
 from deblur import make_psf
-from motion import estimate_motion
+from motion import echo, estimate_motion
 from recommendations import analyze, resolve_auto
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +53,25 @@ class MotionTests(unittest.TestCase):
             with self.subTest(name):
                 motion = analyze(rgb)['motion']
                 self.assertFalse(motion and motion['sure'])
+
+    def test_sharp_picture_over_a_shaken_one_is_left_alone(self):
+        # Flash freezes a face while the lamps go on shaking: the spectrum looks shaken,
+        # but undoing a full shake covers the face with ripples.
+        shake = shaken(self.ref, 8, 60)
+        flash = cv.addWeighted(self.ref, .3, shake, .7, 0)
+        self.assertTrue(analyze(shake)['motion']['sure'])
+        motion = analyze(flash)['motion']
+        self.assertGreater(motion['match'], recommendations.MOTION_SURE)
+        self.assertFalse(motion['sure'])
+        self.assertNotEqual(resolve_auto(flash, .55, {})[0], 'deblur')
+        with patch.object(recommendations, '_repair_fits', return_value=True):
+            self.assertTrue(analyze(flash)['motion']['sure'])  # only the trial repair tells
+
+    def test_echo_is_negative_after_a_shake_only(self):
+        gray, moved = (cv.cvtColor(a, cv.COLOR_RGB2GRAY) for a in (self.ref, shaken(self.ref, 12, 45)))
+        self.assertLess(echo(moved, 12, 45), -.1)
+        self.assertGreater(echo(gray, 12, 45), -.1)
+        self.assertEqual(echo(np.zeros((20, 20), np.uint8), 12, 45), 0)
 
     def test_small_or_flat_images_give_no_answer(self):
         self.assertIsNone(estimate_motion(np.full((300, 300), 90, np.uint8)))

@@ -6,7 +6,8 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from motion import MAX_LENGTH, estimate_motion
+from deblur import deblur_rgb
+from motion import MAX_LENGTH, echo, estimate_motion
 
 LABELS = {
     "deblur": "Khử mờ",
@@ -59,6 +60,10 @@ BUSY_SHARE = .15  # of the photo with texture that stands out from the grain
 # can fool the grain estimate, but .13 or more of their neighbours are identical.
 ALIKE_CLEAN = .10
 SHAKE_STRENGTH = .75
+# A right repair still shows a trace of the shake it reduced (see motion.echo); a wrong
+# one leaves ripples instead. Real shakes gave -.29 to -.04, harmful repairs up to .17.
+ECHO_LEFT = -.10
+TRIAL_SIDE = 1024  # px of the middle of the photo that the trial repair looks at
 
 
 def _crops(gray: np.ndarray, size: int = 288):
@@ -147,8 +152,17 @@ def _blur(gray: np.ndarray, size: int = 288, angle: float | None = None) -> floa
     return min((s for s in found if s is not None),default=None)
 
 
+def _repair_fits(gray: np.ndarray, length: int, angle: int) -> bool:
+    """Try the repair on the middle of the photo: does the result look like a shake undone?"""
+    h,w=gray.shape
+    y,x=max(0,(h-TRIAL_SIDE)//2),max(0,(w-TRIAL_SIDE)//2)
+    part=cv.cvtColor(gray[y:y+TRIAL_SIDE,x:x+TRIAL_SIDE],cv.COLOR_GRAY2RGB)
+    done=deblur_rgb(part,SHAKE_STRENGTH,motion=float(length),angle=float(angle))
+    return echo(done[...,0],length,angle)<=ECHO_LEFT
+
+
 def _shake(gray: np.ndarray, limit: float) -> dict | None:
-    """Best straight-shake guess; sure if edges are also soft along its path."""
+    """Best straight-shake guess; sure if edges are also soft along its path and a trial repair fits."""
     found=estimate_motion(gray)
     if found is None or found[2]<MOTION_GUESS:
         return None
@@ -160,7 +174,7 @@ def _shake(gray: np.ndarray, limit: float) -> dict | None:
     aspect=CLEAR_ASPECT if match>=MOTION_CLEAR else SHAKE_ASPECT
     # A guess at the end of the search range may belong to something longer.
     sure=(match>=MOTION_SURE and length<MAX_LENGTH-1 and along is not None and along>=limit
-          and across is not None and along>=aspect*across)
+          and across is not None and along>=aspect*across and _repair_fits(gray,length,angle))
     return {"length":length,"angle":angle,"match":round(match,2),"sure":sure}
 
 
@@ -184,6 +198,11 @@ def _blocks(patch: np.ndarray) -> float:
         share=np.array([jump[:,k::8].mean() for k in range(8)])
         found.append(share.max()-np.median(share))
     return 100*float(max(found))
+
+
+def blockiness(gray: np.ndarray) -> float:
+    """How visible the 8 px JPEG grid is, see _blocks."""
+    return float(np.median([_blocks(p) for p in _crops(gray)]))
 
 
 def is_document(gray: np.ndarray, cell: int = 32, side: int = 1600) -> bool:
@@ -313,13 +332,16 @@ def _busy_share(gray: np.ndarray, noise: float, size: int = 1200) -> float:
     return float(np.mean(cv.blur(detail*detail,(9,9))>(2+noise)**2))
 
 
-def denoise_level(rgb: np.ndarray) -> float:
+def denoise_level(rgb: np.ndarray, scale: float = 1) -> float:
     """How strongly Real-ESRGAN should denoise this photo: .25, .5, .75 or 1.
 
     Sharp, clean photos keep their fur, cloth and grass with the light training.
     Soft or grainy ones need the strong one, and so do photos too smooth to have
     any texture worth keeping. Few levels, because each has to be prepared once.
+    Beyond x2 most texture is guessed, and the strong training guesses better.
     """
+    if scale > 2:
+        return 1.
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     blur=_blur(gray)
     if blur is None:
@@ -337,7 +359,7 @@ def analyze(rgb: np.ndarray) -> dict:
     patches=list(_crops(gray))
     noise=float(np.median([_noise(p) for p in patches]))
     grain=_grain_level(gray)
-    block=float(np.median([_blocks(p) for p in patches]))
+    block=blockiness(gray)
     faces=_faces(gray)
     face=None if faces is None else len(faces)
     dark=_dark_strength(gray,faces)

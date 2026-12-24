@@ -14,8 +14,9 @@ const vBusy=()=>!!v.job||v.opening;
 const videoRunning=()=>!!v.job;
 const comma=(n,d=1)=>n.toLocaleString("vi-VN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const clock=s=>Math.floor(s/60)+":"+(s%60<10?"0":"")+comma(Math.floor(s%60*10+1e-6)/10);
-const span=s=>s>=90?"khoảng "+Math.round(s/60)+" phút":"khoảng "+Math.max(1,Math.round(s))+" giây";
+const span=s=>s>=5400?"khoảng "+comma(s/3600)+" giờ":s>=90?"khoảng "+Math.round(s/60)+" phút":"khoảng "+Math.max(1,Math.round(s))+" giây";
 const vStart=()=>+$("vStart").value,vLength=()=>+$("vLength").value;
+const vSpan=()=>Math.min(vLength(),v.clip.duration-vStart()); // the last tenth may reach past the end
 const usesAI=()=>v.scale>1&&v.chosen.some(id=>id!=="vsr_bicubic");
 const steady=()=>v.scale===1||$("vLight").checked;
 function vNotify(msg){$("vNotice").hidden=!msg;$("vNoticeText").textContent=msg||"";if(msg)$("vNotice").scrollIntoView({block:"nearest"})}
@@ -44,7 +45,7 @@ async function loadInfo(){
 // --- Viewer -------------------------------------------------------------
 const showing=()=>v.view==="result"&&!!v.outputs;
 const fps=()=>showing()?v.outputs.fps:v.clip.fps;
-const frames=()=>showing()?v.outputs.frames:Math.max(1,Math.round(vLength()*v.clip.fps));
+const frames=()=>showing()?v.outputs.frames:Math.max(1,Math.round(vSpan()*v.clip.fps));
 const offset=()=>showing()?0:vStart();
 const mediaTime=n=>offset()+(n+.5)/fps();   // middle of a frame, so rounding never shows its neighbour
 const shown=()=>showing()?[vBack,vFront]:[vBack];
@@ -201,17 +202,18 @@ $("vBefore").onchange=()=>{const a=$("vBefore").value,b=$("vAfter").value;vPair(
 $("vAfter").onchange=()=>{const a=$("vBefore").value,b=$("vAfter").value;vPair(a===b?otherSide(b):a,b)};
 $("vSwap").onclick=()=>vPair($("vAfter").value,$("vBefore").value);
 function dropResults(){
- if(v.outputs)for(const f of v.outputs.files.values())URL.revokeObjectURL(f.url);
  v.outputs=null;v.view="source";$("vResults").hidden=true;$("vChips").replaceChildren();
 }
 
 // --- Settings -----------------------------------------------------------
-function estimate(){
+function estimate(){ // the same sum as estimate() in video_api.py
  const i=v.info;if(!i||!v.clip)return 0;
  const mp=v.clip.width*v.clip.height/1e6,out=mp*v.scale**2,ai=usesAI()&&+$("vStrength").value>0;
- const n=Math.max(1,Math.round(vLength()*v.clip.fps)),light=steady()?i.light*mp:0;
- if(v.scale===1)return 1+n*(light+i.write*mp);
- return i.start+n*(Math.max(ai?i.net*mp:0,v.chosen.includes("vsr_fusion")?i.fuse*out:0)+i.write*out*v.chosen.length+light)*i.speed;
+ const n=Math.max(1,Math.round(vSpan()*v.clip.fps)),same=v.scale===1;
+ let each=i.frame+i.write*out*(same?1:v.chosen.length)+(steady()?i.light*mp:0);
+ if(!same&&v.chosen.includes("vsr_fusion"))each+=i.fuse*out;
+ if(!ai)return .5+n*each;
+ return i.start+n*(each+i.net*mp+i.mix*out)*i.speed;
 }
 const vTooBig=()=>!!v.clip&&v.clip.width*v.clip.height*v.scale**2>(v.info?.max_output||8294400);
 function vUpdate(){
@@ -228,9 +230,10 @@ function vUpdate(){
  $("vLightNote").textContent=same?"Giữ nguyên kích thước, chỉ san đều độ sáng. Muốn phóng to thì chọn ×2 hoặc ×4.":"Bật khi độ sáng nhảy liên tục hoặc có sọc sáng tối chạy qua hình, như quay dưới đèn LED.";
  if(c){
   const s=vStart(),l=vLength(),end=Math.min(c.duration,s+l);
-  $("vStartValue").value=clock(s);$("vLengthValue").value=comma(l)+" giây";
+  $("vStartValue").value=clock(s);$("vLengthValue").value=l<60?comma(l)+" giây":clock(l);
+  $("vWhole").textContent=c.duration<=vMost()?"Cả video":clock(vMost()).replace(/:.*/,"")+" phút đầu";
   $("vPart").textContent=Math.round((end-s)*c.fps)+" khung hình"+(v.info&&!vTooBig()?", chạy trên "+(same?"CPU":(v.info.gpu?"GPU ":"")+v.info.device)+".":".");
-  $("vEstimate").textContent=v.info&&!vTooBig()?"Ước tính "+span(estimate())+".":"";
+  $("vEstimate").textContent=v.info&&!vTooBig()?"Ước tính "+span(estimate())+"."+(estimate()>=300?" Giữ tab này mở; tab Ảnh phải đợi tới khi xong.":""):"";
  }
  const image=!!state.job,zero=usesAI()&&+$("vStrength").value===0;
  $("vAlert").hidden=!(vTooBig()||image||zero);
@@ -258,6 +261,7 @@ let lightChoice=false;
 $("vLight").onchange=()=>{lightChoice=$("vLight").checked;vUpdate()};
 all("[data-vscale]").forEach(b=>b.onclick=()=>{v.scale=+b.dataset.vscale;$("vLight").checked=lightChoice;vUpdate()});
 $("vStrength").oninput=vUpdate;
+const vMost=()=>v.info?.max_seconds||600;
 const tenths=x=>Math.max(0,Math.floor(x*10+1e-6)/10);
 // Both sliders move freely: the one being dragged shortens or shifts the other.
 function part(e){
@@ -268,10 +272,22 @@ function part(e){
  if(showing()||$("vFront").hidden===false)showSource();else{vPause();vUpdate();seek(0)}
 }
 $("vStart").oninput=$("vLength").oninput=part;
+function seconds(text){
+ // "1:30", "1:02:03", "90", "12,5 giây" or "2 phút"; NaN when it is none of these.
+ const m=text.trim().replace(",",".").match(/^(?:(?:(\d+):)?(\d+):)?(\d+(?:\.\d+)?)\s*(?:s|giây|(phút|p))?$/i);
+ return m?3600*(m[1]||0)+60*(m[2]||0)+m[3]*(m[4]?60:1):NaN;
+}
+for(const id of ["vStart","vLength"])$(id+"Value").onchange=e=>{
+ const s=seconds(e.target.value);
+ if(!v.clip||Number.isNaN(s))return vUpdate(); // puts the old value back
+ $(id).value=s;part({target:$(id)}); // the slider keeps it within the clip
+};
+$("vWhole").onclick=()=>{$("vStart").value=0;$("vLength").value=$("vLength").max;part()};
 function vDefaults(){
  Object.assign(v,vNew());$("vStrength").value=50;$("vLight").checked=lightChoice=false;
  if(v.clip){
-  const most=Math.min(v.info?.max_seconds||20,Math.max(.1,tenths(v.clip.duration))),least=Math.min(1,most);
+  // Rounded up: the whole clip must not lose its last frames.
+  const most=Math.min(vMost(),Math.max(.1,Math.ceil(v.clip.duration*10-1e-6)/10)),least=Math.min(1,most);
   Object.assign($("vLength"),{min:least,max:most,value:Math.min(5,most)});
   Object.assign($("vStart"),{max:tenths(v.clip.duration-least),value:0});
  }
@@ -318,20 +334,21 @@ $("vSample").onclick=()=>openVideo();$("vSampleLight").onclick=()=>openVideo(nul
 // --- Running ------------------------------------------------------------
 function vBar(share){$("vMeter").hidden=share==null;$("vMeter").firstElementChild.style.width=100*(share||0)+"%"}
 async function follow(id,label){
- let first=null,lost=0;
+ let first=null,lost=0,part=0;
  for(;;){
   await new Promise(r=>setTimeout(r,400));
   let s;
-  try{s=await answer(await fetch("/api/video/job/"+id));lost=0}catch(e){if(++lost>4)throw e;continue}
+  try{s=await answer(await fetch("/api/video/job/"+id));lost=0}catch(e){if(++lost>25)throw e;continue} // a long run should survive a short hiccup
   if(s.state==="done")return s.result;
   if(s.state!=="running")throw Error(s.error);
   if(!s.total||!s.done)continue;
-  const now=performance.now();
+  const now=performance.now(),measuring=s.stage<s.stages;
+  if(s.stage!==part){part=s.stage;first=null}
   // Preparing the model falls into the first frame, so timing starts after it.
   if(!first||first.done<2)first={done:s.done,at:now};
   const left=s.done>first.done+2?(now-first.at)/(s.done-first.done)*(s.total-s.done)/1000:0;
   v.percent=Math.round(100*s.done/s.total);vBar(s.done/s.total);$("vTabNote").textContent=" · "+v.percent+"%";
-  $("vProgressText").textContent=label+" "+v.percent+"% · khung "+s.done+"/"+s.total+(left>=3?" · còn "+span(left):"");
+  $("vProgressText").textContent=(measuring?"Bước 1/2: đang đo độ sáng":(s.stages>1?"Bước 2/2: "+label.toLowerCase():label))+" "+v.percent+"% · khung "+s.done+"/"+s.total+(left>=3?" · còn "+span(left):"");
  }
 }
 async function vWork(path,values,label,finish){
@@ -351,11 +368,8 @@ $("vRun").onclick=()=>{
  if($("vRun").disabled)return;
  const scale=v.scale,light=steady(),ordered=scale===1?["deflicker"]:Object.keys(vMethods).filter(m=>v.chosen.includes(m));
  vWork("run",{length:vLength(),methods:ordered.join(","),deflicker:light?1:0},scale===1?"Đang khử nhấp nháy":"Đang phóng",async(r,id)=>{
-  const files=new Map();
-  for(const name of ["original",...ordered]){
-   const resp=await fetch("/api/video/job/"+id+"/"+name+".mp4");if(!resp.ok)throw Error("Không tải được kết quả "+name+".");
-   const blob=await resp.blob();files.set(name,{url:URL.createObjectURL(blob),size:blob.size});
-  }
+  // Played straight from the server: a long result would not fit in the page's memory.
+  const files=new Map(["original",...ordered].map(name=>[name,{url:"/api/video/job/"+id+"/"+name+".mp4",size:r.items.find(i=>i.method===name)?.size}]));
   dropResults();v.outputs={...r,scale,files};v.frame=0;
   for(const id of ["vBefore","vAfter"])$(id).replaceChildren(...[...files.keys()].map(k=>new Option(vName(k),k)));
   for(const m of ordered){

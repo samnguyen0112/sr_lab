@@ -7,6 +7,7 @@ The averaged log spectrum is compared with the stripes of every candidate blur.
 from __future__ import annotations
 
 from functools import lru_cache
+from math import ceil, cos, radians, sin
 
 import cv2 as cv
 import numpy as np
@@ -86,3 +87,22 @@ def estimate_motion(gray: np.ndarray) -> tuple[int, int, float] | None:
     scores = [float(_template(*k) @ seen) for k in fine]
     best = int(np.argmax(scores))
     return fine[best][0], fine[best][1] % 180, scores[best]
+
+
+def echo(gray: np.ndarray, length: float, angle: float) -> float:
+    """How alike the slopes along a path are one shake length apart, -1 to 1.
+
+    A straight shake turns every edge into a ramp: the slope that starts it
+    returns with the opposite sign one length further on, so the value is below
+    0. A sharp picture mixed with a shaken one, as flash makes, has no such pair.
+    """
+    a = gray.astype(np.float32)
+    c, s = cos(radians(angle)), sin(radians(angle))
+
+    def moved(x, d):
+        return cv.warpAffine(x, np.float32([[1, 0, -d*c], [0, 1, -d*s]]), x.shape[::-1], borderMode=cv.BORDER_REFLECT_101)
+    slope = moved(a, .75)-moved(a, -.75)
+    edge = ceil(length)+2
+    inside = np.s_[edge:-edge, edge:-edge]
+    here, there = slope[inside], moved(slope, length)[inside]
+    return float((here*there).mean()/((here*here).mean()+1e-6)) if here.size else 0.

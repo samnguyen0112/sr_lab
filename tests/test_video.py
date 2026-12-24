@@ -2,10 +2,13 @@
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 import re
+import shutil
 import subprocess
+import sys
 import time
 import unittest
 
@@ -18,7 +21,7 @@ import video_io
 import video_sr
 from app import app
 from benchmark import _scores
-from superres import interpolate, upscale_rgb
+from superres import _network, interpolate
 
 ROOT = Path(__file__).resolve().parents[1]
 PHOTO = cv.cvtColor(cv.imdecode(np.fromfile(ROOT/'examples/nasa-astronaut.png', np.uint8), 1), cv.COLOR_BGR2RGB)
@@ -129,11 +132,12 @@ class ModelTests(unittest.TestCase):
             out = net.upscale(pan(1)[0], 2, 0.)
         np.testing.assert_array_equal(out, interpolate(pan(1)[0], 2))
 
-    def test_frames_match_the_photo_mode(self):
+    def test_frames_match_the_photo_network(self):
         # Photos use 32-bit tiles, videos a 16-bit whole frame where a GPU exists.
+        # Only photos are then matched to their input.
         frame = pan(1, 120, 160)[0]
         for scale in (2, 4):
-            difference = np.abs(video_sr.FrameNet().upscale(frame, scale, 1.).astype(int)-upscale_rgb(frame, scale))
+            difference = np.abs(video_sr.FrameNet().upscale(frame, scale, 1.).astype(int)-_network(frame, scale, 1.))
             self.assertLess(float(difference[40:-40, 40:-40].mean()), .6)
 
 
@@ -164,6 +168,17 @@ class FusionTests(unittest.TestCase):
         for i in (3, 4):
             self.assertLess(float(np.abs(out[i].astype(int)-interpolate(frames[i], 2)).mean()), 1.5)
 
+    def test_faint_line_survives_next_to_fast_motion(self):
+        # A smooth surface gives the alignment nothing to hold on to, so it follows the surroundings.
+        for drift in (0, 10):
+            frames = pan(7, 120, 200, step=12)
+            for i, f in enumerate(frames):
+                x = 100+(i-3)*drift
+                f[40:80] = 180
+                f[40:80, x-2:x+2] = 170
+            out = list(video_sr.fuse(self.pairs(frames), 2))[3][96:144].astype(float)
+            self.assertGreater(out[:, 180:190].mean()-out[:, 198:202].mean(), 7)
+
     def test_bicubic_never_loads_the_network(self):
         with patch.object(video_sr, 'FrameNet', side_effect=AssertionError):
             out = list(video_sr.upscale_clip(pan(3), 2, ['vsr_bicubic'], .5))
@@ -178,6 +193,34 @@ class FusionTests(unittest.TestCase):
             self.assertEqual([f.shape for m, f in out if m == method], [(128, 192, 3)]*5)
         with self.assertRaises(ValueError):
             list(video_sr.upscale_clip(pan(1), 2, ['nope'], .5, net))
+
+
+class EstimateTests(unittest.TestCase):
+    # Width, height, factor, methods, GPU, frames, seconds: runs on a Core Ultra 7 155H with Intel Arc.
+    # The same run varies by about 25% there, depending on how warm the laptop is.
+    RUNS = [(320, 180, 2, 'fusion', True, 110, 6.8), (640, 360, 2, 'fusion', True, 60, 12.3),
+            (1280, 720, 2, 'fusion', True, 40, 34.3), (1280, 720, 2, 'fusion', True, 30, 32.6),
+            (1920, 1080, 2, 'fusion', True, 25, 56.8), (480, 270, 4, 'fusion', True, 40, 10.2),
+            (960, 540, 4, 'fusion', True, 30, 32.7), (1280, 720, 2, 'frame', True, 30, 21.6),
+            (480, 270, 4, 'frame', True, 40, 7.5), (640, 360, 2, 'fusion frame bicubic', True, 40, 9.2),
+            (320, 180, 2, 'fusion', False, 30, 6.7), (640, 360, 2, 'fusion', False, 12, 10.5),
+            (1280, 720, 2, 'bicubic', True, 110, 3.2), (640, 360, 2, 'bicubic', True, 110, 1.0),
+            (1280, 720, 1, 'deflicker', True, 110, 3.3), (1920, 1080, 1, 'deflicker', True, 60, 4.1)]
+
+    def test_estimate_is_close_to_measured_runs(self):
+        for w, h, scale, methods, gpu, frames, seconds in self.RUNS:
+            clip = SimpleNamespace(width=w, height=h)
+            methods = [m if m == 'deflicker' else 'vsr_'+m for m in methods.split()]
+            guess = video_api.estimate(clip, frames, scale, methods, gpu, 'deflicker' in methods)
+            with self.subTest(size=(w, h), scale=scale, methods=methods, gpu=gpu):
+                self.assertLess(abs(guess-seconds), max(2, .25*seconds))
+
+    def test_page_gets_every_number_it_uses(self):
+        script = (ROOT/'web/video.js').read_text(encoding='utf-8')
+        body = script[script.index('function estimate()'):script.index('const vTooBig')]
+        used = set(re.findall(r'\bi\.(\w+)', body))
+        self.assertEqual(used, {'frame', 'write', 'light', 'fuse', 'start', 'net', 'mix', 'speed'})
+        self.assertLessEqual(used, set(app.test_client().get('/api/video/info').json))
 
 
 class ApiTests(unittest.TestCase):
@@ -272,6 +315,87 @@ class ApiTests(unittest.TestCase):
             job, _ = self.start(methods='vsr_bicubic')
             self.assertIsNone(self.wait(job)['result']['flicker'])
 
+    def test_a_clip_longer_than_20_seconds_runs_whole(self):
+        path = Path(self.temp.name)/'long.mp4'
+        ffmpeg('-f', 'lavfi', '-i', 'testsrc2=s=96x64:r=12:d=31', '-f', 'lavfi', '-i', 'sine=f=440:d=31',
+               '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path)
+        clip = self.open(path.read_bytes()).json
+        job, r = self.start(id=clip['id'], length='600', methods='vsr_bicubic', deflicker='1')
+        self.assertEqual(r.status_code, 202, r.json)
+        status = self.wait(job, 60)
+        self.assertEqual(status['state'], 'done', status['error'])
+        self.assertEqual(status['result']['frames'], 31*12)
+        done = video_io.probe(video_api._jobs[job].folder/'vsr_bicubic.mp4')
+        self.assertAlmostEqual(done.duration, 31, delta=.1)
+        self.assertTrue(done.audio)
+
+    def test_both_passes_report_progress(self):
+        seen = set()
+
+        def watch(real):
+            def run(*args):
+                real(*args)
+                seen.add((video_api.current_stage(job), video_api.progress(job)))
+            return run
+        with patch.object(video_api, 'step', watch(video_api.step)):
+            with video_api.WORK:  # the job waits until its id is known here
+                job, _ = self.start(scale='1', deflicker='1')
+            self.assertEqual(self.wait(job)['state'], 'done')
+        self.assertLessEqual({((1, 2), (3, 6)), ((2, 2), (3, 6))}, seen)
+        self.assertEqual({'stage', 'stages'} & set(self.client.get('/api/video/job/'+job).json), {'stage', 'stages'})
+
+    def test_only_the_newest_result_stays_on_disk(self):
+        folders = []
+        for _ in range(2):
+            job, _ = self.start(methods='vsr_bicubic')
+            self.assertEqual(self.wait(job)['state'], 'done')
+            folders.append(video_api._jobs[job].folder)
+        self.assertEqual([f.exists() for f in folders], [False, True])
+        # Neither a measurement nor a stopped run takes away what the page is showing.
+        with patch.object(video_api, 'benchmark_video', return_value={}):
+            other, _ = self.start('benchmark')
+            self.wait(other)
+        with video_api.WORK:
+            other, _ = self.start()
+            self.client.post('/api/cancel', data={'job': other})
+        self.assertEqual(self.wait(other)['state'], 'cancelled')
+        r = self.client.get(f'/api/video/job/{job}/vsr_bicubic.mp4', headers={'Range': 'bytes=10-19'})
+        self.assertEqual((r.status_code, len(r.data)), (206, 10))
+        self.assertNotIn('Content-Disposition', r.headers)
+        r.close()
+
+    @unittest.skipUnless(sys.platform == 'win32', 'relies on how Windows locks open files')
+    def test_folders_of_a_closed_server_are_cleared_but_not_of_a_running_one(self):
+        with TemporaryDirectory() as temp:
+            closed, running, unmarked = (Path(temp)/(video_api._PREFIX+n) for n in ('closed', 'running', 'unmarked'))
+            for folder in (closed, running, unmarked):
+                folder.mkdir()
+                (folder/'long.mp4').write_bytes(b'x')
+            (closed/video_api._MARK).touch()
+            with open(running/video_api._MARK, 'w'), patch.object(video_api.tempfile, 'tempdir', temp), \
+                    patch.object(video_api, '_root', None), patch.object(video_api.atexit, 'register') as at_exit:
+                own = video_api._workspace()
+                self.assertEqual(set(Path(temp).iterdir()), {running, unmarked, own})
+                self.assertTrue((running/'long.mp4').exists())
+                self.assertFalse(video_api._abandoned(own))
+                at_exit.call_args.args[0]()
+                self.assertFalse(own.exists())
+
+    def test_a_full_disk_is_noticed_before_and_during_a_run(self):
+        disk = shutil.disk_usage(self.temp.name)
+        low = disk._replace(free=video_api._SPARE+1000)
+        with patch.object(video_api.shutil, 'disk_usage', return_value=low):
+            _, r = self.start()
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('GB trống', r.json['error'])
+        with patch.object(video_api.shutil, 'disk_usage', side_effect=[disk, disk._replace(free=1000)]):
+            job, r = self.start()
+            self.assertEqual(r.status_code, 202)
+            status = self.wait(job)
+        self.assertEqual(status['state'], 'error')
+        self.assertIn('đã dừng', status['error'])
+        self.assertFalse(video_api._jobs[job].folder.exists())
+
     def test_stop_cleans_up_and_a_second_job_is_refused(self):
         gate = video_api.WORK
         with gate:  # hold the job at its start
@@ -286,7 +410,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.wait(job)['state'], 'done')
 
     def test_bad_requests_explain_themselves(self):
-        cases = [{'scale': '3'}, {'scale': '1'}, {'strength': '2'}, {'strength': 'nan'}, {'length': '21'}, {'start': '9'},
+        cases = [{'scale': '3'}, {'scale': '1'}, {'strength': '2'}, {'strength': 'nan'}, {'length': '601'}, {'start': '9'},
                  {'methods': 'learned'}, {'id': 'missing'}, {'job': '../x'}]
         for values in cases:
             with self.subTest(values):

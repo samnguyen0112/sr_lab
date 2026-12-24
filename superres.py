@@ -1,9 +1,13 @@
-"""True super resolution: ×2 / ×4 output with new pixels.
+"""True super resolution: ×1.5 to ×4 output with new pixels.
 
-sr_ai uses every subpixel phase of Real-ESRGAN general-x4v3. sr_text starts from
-the same blend, then corrects it until it shrinks back to the input, so letters
-keep the strokes that were really there. Bicubic and Lanczos are interpolation
-baselines: they add pixels but no new information.
+sr_ai uses every subpixel phase of Real-ESRGAN general-x4v3, then corrects the
+result until it shrinks back to the input, except for what looks like grain or
+JPEG marks. sr_text does the same with a rule made for letters, which lets more
+grain through. Bicubic and Lanczos are interpolation baselines: they add pixels
+but no new information.
+
+The network only makes ×2 and ×4. Any other size is made one step larger, then
+shrunk to the exact number of pixels.
 
 The network exists in two official trainings: x4v3 removes noise strongly, wdn
 keeps more of it, fine texture included. `denoise` mixes the weights of both.
@@ -12,16 +16,21 @@ Added AI detail is a plausible guess, not evidence of what was in the scene.
 from __future__ import annotations
 
 import hashlib
+import math
 from pathlib import Path
 from threading import BoundedSemaphore
 
 import cv2 as cv
 import numpy as np
+from PIL import Image
 
 from engine import Network, as_input
+from recommendations import GRAIN_BANDS, blockiness
 from runtime import inference_threads, step, tiles
 
-SCALES = (2, 4)
+SCALES = (2, 4)  # what the network makes itself; video uses only these
+PHOTO_SCALES = (1.5, 2, 3, 4)
+SCREEN = 3840  # long side of a 4K photo
 SR_METHODS = ('sr_ai', 'sr_text', 'sr_lanczos', 'sr_bicubic')
 MAX_OUTPUT_PIXELS = 40_000_000
 MODEL = Path(__file__).resolve().parent / 'models_v4' / 'realesrgan-x4v3-phases.onnx'
@@ -32,10 +41,19 @@ TILE = 320
 HALO = 34  # 34 adjacent 3×3 convolutions: the exact receptive field.
 _INTERPOLATION = {'sr_bicubic': cv.INTER_CUBIC, 'sr_lanczos': cv.INTER_LANCZOS4}
 _GATE = BoundedSemaphore(1)
-# Back-projection for sr_text, chosen on separate tuning pages (NGHIEN-CUU.md).
-_ROUNDS = 6
-_NOISE_LEVEL = 12.  # grey levels; smaller differences are mostly grain and JPEG
-_REACH = 3*_ROUNDS  # one round looks at most 2 input pixels away; 3 is safe
+# Back-projection, chosen on separate tuning pages and photos (NGHIEN-CUU.md).
+_ROUNDS = 6        # sr_text
+_PHOTO_ROUNDS = 2  # sr_ai; more changed nothing
+_SOFTNESS = .4     # blur of a typical photo, in input pixels
+_NOISE_LEVEL = 12.  # sr_text, grey levels; smaller differences are mostly grain and JPEG
+_CALMEST = 10       # sr_ai: percent of each brightness that shows how large its grain is
+_MARGIN = 1.2       # and how far above that grain a difference has to be
+# Share of the fine texture that the network left in those places. It kept .47-.80 of
+# grain, but .84-.97 of real detail such as fields of small lights.
+_KEPT = .83
+# One round looks at most 2 input pixels away, plus 3 for the averages on photos.
+_REACH = max(3*_ROUNDS, 5*_PHOTO_ROUNDS)
+_MEAN = np.full((1, 3), 1/3, np.float32)  # of the three colours
 
 
 def model_bytes(path: Path = MODEL, checksum: str = MODEL_SHA256) -> bytes:
@@ -57,9 +75,27 @@ def load_network(denoise: float = 1.) -> Network:
     return Network(model_bytes(), other=mild, share=denoise) if denoise else Network(mild)
 
 
-def interpolate(plane: np.ndarray, scale: int, method: str = 'sr_bicubic') -> np.ndarray:
-    h, w = plane.shape[:2]
-    return cv.resize(plane, (w*scale, h*scale), interpolation=_INTERPOLATION[method])
+def output_size(h: int, w: int, scale: float) -> tuple[int, int]:
+    """Height and width after enlarging. web/index.html rounds the same way."""
+    return int(h*scale+.5), int(w*scale+.5)
+
+
+def screen_scale(h: int, w: int) -> float:
+    """The scale that brings the long side to 4K."""
+    side = max(h, w)
+    if side >= SCREEN:
+        raise ValueError(f'Ảnh đã đủ cỡ 4K: cạnh dài {side} px, đích là {SCREEN} px. Muốn lớn hơn, hãy chọn một hệ số phóng.')
+    if side*SCALES[-1] < SCREEN:
+        raise ValueError('Ảnh quá nhỏ để lên 4K: phóng ×4 vẫn chưa đủ. Hãy chọn ×4.')
+    return SCREEN/side
+
+
+def times(scale: float) -> str:
+    return f'×{scale:.3g}'.replace('.', ',')
+
+
+def interpolate(plane: np.ndarray, scale: float, method: str = 'sr_bicubic') -> np.ndarray:
+    return cv.resize(plane, output_size(*plane.shape[:2], scale)[::-1], interpolation=_INTERPOLATION[method])
 
 
 def _arrange(phases: np.ndarray, scale: int) -> np.ndarray:
@@ -95,12 +131,65 @@ def _network(rgb: np.ndarray, scale: int, strength: float, denoise: float = 1., 
     return out
 
 
-def _match_input(big: np.ndarray, rgb: np.ndarray, scale: int) -> np.ndarray:
-    """Iterative back-projection (Irani & Peleg, 1991) with noise coring.
+def _power(miss: np.ndarray) -> np.ndarray:
+    """Mean square of a difference around each pixel."""
+    return cv.GaussianBlur(cv.transform(miss*miss, _MEAN), (5, 5), 1)
+
+
+def _shrunk(big: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """The enlarged photo at input size, as a slightly soft camera would have seen it.
+
+    Without the softness, matching would also undo the sharpening of the network.
+    """
+    return cv.GaussianBlur(cv.resize(big, size, interpolation=cv.INTER_AREA), (3, 3), _SOFTNESS)
+
+
+def _noise_floor(big: np.ndarray, rgb: np.ndarray, scale: int) -> float:
+    """How large a difference grain and JPEG marks alone make in this photo, in grey levels.
+
+    What the network changed in the calmest parts of the photo is the grain it
+    removed. Black areas often have none while skin and sky are full of it, so
+    every brightness is measured apart and the typical one counts. Where the
+    network kept the texture it is detail, not grain, and does not count. JPEG
+    marks sit around edges instead and are added to it.
+    """
+    def around(plane):
+        power = np.maximum(cv.blur(plane, (9, 9)), 0)  # rounding can leave -0.0001 in blank areas
+        return power[min(4, len(power)//2)::8, min(4, power.shape[1]//2)::8].ravel()
+
+    def texture(a):
+        return around(_power(a-cv.GaussianBlur(a, (0, 0), 1)))
+    h, w = rgb.shape[:2]
+    gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
+    spots = []
+    for y in range(0, h, TILE):
+        for x in range(0, w, TILE):
+            seen = rgb[y:y+TILE, x:x+TILE]
+            part = big[y*scale:(y+TILE)*scale, x*scale:(x+TILE)*scale].astype(np.float32)
+            guess = _shrunk(part, seen.shape[1::-1])
+            level = gray[y:y+TILE, x:x+TILE].astype(np.float32)
+            spots.append((around(_power(seen-guess)), around(level), texture(seen.astype(np.float32)), texture(guess)))
+    change, light, before, after = (np.concatenate(a) for a in zip(*spots))
+    grain = []
+    for lo, hi in zip(GRAIN_BANDS, GRAIN_BANDS[1:]):
+        band = (light > lo) & (light <= hi)
+        if band.sum() < max(12, .03*band.size):
+            continue
+        calm = band & (change <= np.percentile(change[band], 2*_CALMEST))
+        if after[calm].sum() < _KEPT**2*before[calm].sum():
+            grain.append(np.percentile(change[band], _CALMEST))
+    typical = sorted(grain)[len(grain)//2] if grain else 0.
+    return _MARGIN*math.sqrt(max(typical, np.percentile(change, _CALMEST)))+blockiness(gray)
+
+
+def _match_input(big: np.ndarray, rgb: np.ndarray, scale: int, noise: float | None = None) -> np.ndarray:
+    """Iterative back-projection (Irani & Peleg, 1991) that holds noise back.
 
     Shrink the enlarged image, compare it with the input and add the difference
-    back. The weight d²/(d²+T²) passes large differences (a wrong stroke) and
-    holds back small ones, which would copy grain and JPEG marks into the result.
+    back, weighted so that grain and JPEG marks are not copied into the result.
+    For letters the weight is d²/(d²+T²) at each pixel: a wrong stroke is a large
+    difference. For photos, given the size of their noise, it is a Wiener filter:
+    the share of the difference around each pixel that noise does not explain.
     """
     h, w = rgb.shape[:2]
     out = np.empty_like(big)
@@ -112,36 +201,41 @@ def _match_input(big: np.ndarray, rgb: np.ndarray, scale: int) -> np.ndarray:
             seen = rgb[y0:ye+_REACH, x0:xe+_REACH].astype(np.float32)
             size = seen.shape[1::-1]
             guess = big[y0*scale:(ye+_REACH)*scale, x0*scale:(xe+_REACH)*scale].astype(np.float32)
-            for _ in range(_ROUNDS):
-                miss = seen-cv.resize(guess, size, interpolation=cv.INTER_AREA)
-                power = miss*miss
-                miss *= power/(power+_NOISE_LEVEL**2)
+            for _ in range(_ROUNDS if noise is None else _PHOTO_ROUNDS):
+                if noise is None:
+                    miss = seen-cv.resize(guess, size, interpolation=cv.INTER_AREA)
+                    power = miss*miss
+                    miss *= power/(power+_NOISE_LEVEL**2)
+                else:
+                    miss = seen-_shrunk(guess, size)
+                    power = _power(miss)
+                    miss *= (np.maximum(power-noise**2, 0)/np.maximum(power, 1e-3))[..., None]
                 guess += cv.resize(miss, None, fx=scale, fy=scale, interpolation=cv.INTER_CUBIC)
             core = guess[(y-y0)*scale:(ye-y0)*scale, (x-x0)*scale:(xe-x0)*scale]
             out[y*scale:ye*scale, x*scale:xe*scale] = np.clip(np.rint(core), 0, 255)
     return out
 
 
-def check_size(h: int, w: int, scale: int) -> None:
-    if h*w*scale*scale > MAX_OUTPUT_PIXELS:
-        limit = MAX_OUTPUT_PIXELS / scale**2 / 1e6
-        raise ValueError(f'Phóng ×{scale} chỉ nhận ảnh tối đa {limit:g} megapixel. Hãy cắt nhỏ ảnh hoặc chọn hệ số thấp hơn.')
+def check_size(h: int, w: int, scale: float) -> None:
+    if math.prod(output_size(h, w, scale)) > MAX_OUTPUT_PIXELS:
+        limit = f'{math.floor(MAX_OUTPUT_PIXELS/scale**2/1e5)/10:g}'.replace('.', ',')
+        raise ValueError(f'Phóng {times(scale)} chỉ nhận ảnh tối đa {limit} megapixel. Hãy cắt nhỏ ảnh hoặc chọn hệ số thấp hơn.')
 
 
-def upscale_rgb(rgb: np.ndarray, scale: int, method: str = 'sr_ai', strength: float = 1.,
+def upscale_rgb(rgb: np.ndarray, scale: float, method: str = 'sr_ai', strength: float = 1.,
                 denoise: float = 1.) -> np.ndarray:
-    """Return uint8 RGB with scale× the width and height.
+    """Return uint8 RGB with scale× the width and height, for any scale above 1 up to 4.
 
-    strength is the share of AI in sr_ai and sr_text: 0 starts from plain
-    bicubic without running the network, 1 from the full network. denoise only
+    strength is the share of AI in sr_ai and sr_text: 1 starts from the full
+    network, 0 needs no network and makes sr_ai plain bicubic. denoise only
     affects sr_ai: how strongly the network removes noise, 0 keeps the most grain
     and texture. sr_text always uses 1, which scored best on every text test.
     """
     if (not isinstance(rgb, np.ndarray) or rgb.dtype != np.uint8 or rgb.ndim != 3
             or rgb.shape[2] != 3 or min(rgb.shape[:2]) < 1):
         raise ValueError('Cần ảnh RGB 8-bit.')
-    if scale not in SCALES:
-        raise ValueError('Chỉ hỗ trợ phóng ×2 hoặc ×4.')
+    if not 1 < scale <= SCALES[-1]:
+        raise ValueError('Hệ số phóng phải lớn hơn 1 và không quá 4.')
     if method not in SR_METHODS:
         raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
     if not 0 <= strength <= 1:
@@ -152,11 +246,16 @@ def upscale_rgb(rgb: np.ndarray, scale: int, method: str = 'sr_ai', strength: fl
     check_size(h, w, scale)
     if method in _INTERPOLATION:
         return interpolate(rgb, scale, method)
-    if method == 'sr_text':
-        denoise = 1.
+    text = method == 'sr_text'
     plain = strength == 0 or min(h, w) < 3
-    out = interpolate(rgb, scale) if plain else _network(rgb, scale, float(strength), float(denoise))
-    if method == 'sr_text':
-        with inference_threads():
-            out = _match_input(out, rgb, scale)
+    if plain and not text:
+        return interpolate(rgb, scale)
+    grid = next(s for s in SCALES if s >= scale)
+    out = interpolate(rgb, grid) if plain else _network(rgb, grid, float(strength), 1. if text else float(denoise))
+    with inference_threads():
+        out = _match_input(out, rgb, grid, None if text else _noise_floor(out, rgb, grid))
+    if scale != grid:
+        # Lanczos keeps pen strokes and fine texture sharper than plain averaging.
+        size = output_size(h, w, scale)[::-1]
+        out = np.array(Image.fromarray(out).resize(size, Image.Resampling.LANCZOS))
     return out

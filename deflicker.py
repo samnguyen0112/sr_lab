@@ -20,7 +20,7 @@ from dataclasses import dataclass
 import cv2 as cv
 import numpy as np
 
-from runtime import THREADS
+from runtime import THREADS, step
 
 SIGMA = 5          # frames; mains flicker at 24–60 fps repeats every 3–6 frames
 _REACH = 3*SIGMA
@@ -177,6 +177,7 @@ def _gains(changes: list[np.ndarray], shifts: np.ndarray, ends: list[int]) -> np
     gains = np.zeros((len(changes)+1, rows, columns, 3), np.float32)
     for first, stop in zip(ends, ends[1:]):
         for t in range(first, stop):
+            step()  # takes a while for a long clip; Stop works here too
             low, high = max(first, t-_REACH), min(stop, t+_REACH+1)
             weight = _weights(np.arange(low, high)-float(t))
             for way, frames in ((1, range(t+1, high)), (-1, range(t-1, low-1, -1))):
@@ -185,8 +186,8 @@ def _gains(changes: list[np.ndarray], shifts: np.ndarray, ends: list[int]) -> np
                     k = min(j, j-way)
                     if way < 0:
                         at = at-shifts[k]
-                    step = cv.remap(changes[k], at, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
-                    light = light+way*step
+                    change = cv.remap(changes[k], at, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+                    light = light+way*change
                     if way > 0:
                         at = at+shifts[k]
                     gains[t] += weight[j-low]*light

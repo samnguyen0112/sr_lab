@@ -52,6 +52,15 @@ class AutoLevelTests(unittest.TestCase):
         levels = {denoise_level(grain(self.sharp, s)) for s in np.linspace(0, 14, 15)}
         self.assertLessEqual(levels, {.25, .5, .75, 1.})
 
+    def test_level_is_full_beyond_twice_the_size(self):
+        for scale, level in ((1.5, .25), (2, .25), (2.1, 1.), (4, 1.)):
+            self.assertEqual(denoise_level(self.sharp, scale), level)
+        got = send(self.sharp, scale='3', denoise='auto')
+        self.assertEqual(got.headers['X-Auto-Denoise'], '1')
+        self.assertEqual(got.data, send(self.sharp, scale='3', denoise='1').data)
+        report = send(self.sharp, '/api/benchmark', scale='4', methods='sr_ai', denoise='auto').get_json()
+        self.assertEqual(report['denoise'], 1.)
+
     def test_auto_equals_choosing_the_level_by_hand(self):
         for route, fields, run in (
                 ('/api/upscale', {'method': 'sr_ai', 'scale': '2', 'strength': '1'}, lambda d: upscale_rgb(self.sharp, 2, 'sr_ai', 1., d)),
@@ -84,7 +93,7 @@ class AutoLevelTests(unittest.TestCase):
     def test_benchmark_picks_from_the_damaged_copy_and_reports_it(self):
         seen = []
 
-        def note(rgb):
+        def note(rgb, scale=1):
             seen.append(rgb.shape[:2])
             return .5
         with patch('recommendations.denoise_level', note):

@@ -3,7 +3,8 @@
 vsr_fusion is the multi-frame method: every frame goes through Real-ESRGAN,
 then the two frames before and after are aligned by optical flow and averaged
 in. A pixel that does not match after alignment gets no weight, so moving
-edges and scene cuts do not leave ghosts. vsr_frame stops before the fusion
+edges and scene cuts do not leave ghosts. Where the picture moves fast the match
+has to be closer, or faint lines and shades would be averaged away. vsr_frame stops before the fusion
 and vsr_bicubic only interpolates; both are there to compare against.
 """
 from __future__ import annotations
@@ -21,8 +22,11 @@ from superres import blend, interpolate, model_bytes
 VIDEO_METHODS = ('vsr_fusion', 'vsr_frame', 'vsr_bicubic')
 RADIUS = 2        # frames used on each side
 MISMATCH = 12.    # grey levels; differences well above this are not averaged
+SHADE = 3.        # the same for a lasting difference in light or colour, where the picture moves
+FAST = 8.         # input pixels per step from which SHADE counts in full
 _PAD = 8          # reflected border, hides the network's zero padding
 _MIN_SIDE = 32    # optical flow needs a few pyramid levels
+_MEAN = np.full((1, 3), 1/3, np.float32)  # of the three colours
 
 
 # --- Network -----------------------------------------------------------------
@@ -61,9 +65,9 @@ class _Aligner:
         """Move `other` onto `now`; return it with a 0–1 trust value per pixel."""
         flow = self.flow.calc(now['gray'], other['gray'], None)
         moved = cv.remap(other['low'], self.low+flow, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
-        miss = cv.absdiff(moved, now['low']).astype(np.float32).mean(axis=2)
+        miss = cv.transform(cv.absdiff(moved, now['low']).astype(np.float32), _MEAN)
         miss = cv.GaussianBlur(miss, (0, 0), 1.5)
-        trust = np.exp(-(miss/MISMATCH)**2)
+        trust = np.exp(-(miss/MISMATCH)**2-self._shade(moved, now['low'], flow))
         # Outside the other frame there is nothing to compare with.
         x, y = cv.split(self.low+flow)
         h, w = trust.shape
@@ -73,6 +77,23 @@ class _Aligner:
         route = cv.scaleAdd(flow, self.scale, self.high)
         high = cv.remap(other['high'], route, None, cv.INTER_CUBIC, borderMode=cv.BORDER_REPLICATE)
         return high, cv.resize(trust, size, interpolation=cv.INTER_LINEAR)
+
+    @staticmethod
+    def _shade(moved, low, flow):
+        """Extra mismatch where the picture moves fast, sensitive to faint lines and shades.
+
+        Slow parts are left alone: alignment is reliable there, and shimmering easy to see.
+        """
+        h, w = low.shape[:2]
+        half = (w//2, h//2)  # enough for something blurred, and four times faster
+        # Blurring the signed difference cancels noise, but not a line that is missing.
+        change = cv.resize(cv.subtract(moved, low, dtype=cv.CV_16S), half, interpolation=cv.INTER_AREA)
+        r, g, b = cv.split(np.abs(cv.GaussianBlur(change.astype(np.float32), (0, 0), .7)))
+        shade = cv.max(cv.max(r, g), b)
+        # What remains over most of the picture is noise as well: take it off.
+        shade = np.maximum(shade**2-(2*np.median(shade[::2, ::2]))**2, 0)
+        speed = cv.resize(cv.magnitude(*cv.split(flow)), half, interpolation=cv.INTER_AREA)
+        return cv.resize(np.minimum(speed/FAST, 1)*shade/SHADE**2, (w, h), interpolation=cv.INTER_LINEAR)
 
 
 def fuse(pairs: Iterable[tuple[np.ndarray, np.ndarray]], scale: int) -> Iterator[np.ndarray]:

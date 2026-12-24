@@ -1,8 +1,8 @@
-# SR Lab v4 · Phục hồi ảnh 1×, phóng ảnh và video ×2/×4
+# SR Lab v4 · Phục hồi ảnh 1×, phóng ảnh tới ×4 hoặc vừa 4K, phóng video ×2/×4
 
 Hai tab **Ảnh | Video** nằm trên đầu trang; phần tab Video ở [bên dưới](#tab-video-video-super-resolution).
 
-Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×** phục hồi ảnh ở nguyên kích thước: 320 × 240 vẫn là 320 × 240. **Phóng ×2 / ×4** là Super Resolution thật: 320 × 240 thành 1280 × 960, với điểm ảnh mới do Real-ESRGAN dự đoán. Zoom trong phần so sánh chỉ đổi cách xem. Ứng dụng chạy trên máy bạn (mô hình AI dùng GPU Intel nếu có, không thì dùng CPU); sau khi cài thư viện, không cần mạng để xử lý, không tải ảnh lên bên thứ ba.
+Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **Giữ 1×** phục hồi ảnh ở nguyên kích thước: 320 × 240 vẫn là 320 × 240. **Phóng ×1,5 / ×2 / ×3 / ×4** hoặc **Vừa 4K** là Super Resolution thật: 320 × 240 phóng ×4 thành 1280 × 960, với điểm ảnh mới do Real-ESRGAN dự đoán. Zoom trong phần so sánh chỉ đổi cách xem. Ứng dụng chạy trên máy bạn (mô hình AI dùng GPU Intel nếu có, không thì dùng CPU); sau khi cài thư viện, không cần mạng để xử lý, không tải ảnh lên bên thứ ba.
 
 ## Cài và chạy
 
@@ -25,26 +25,29 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 | Mặt bị tối vì ngược sáng hoặc chụp đêm, cả ảnh thiếu sáng | **Nâng vùng tối, 45–70%**. Làm sáng chỗ tối, giữ vùng đang sáng và màu đen; ảnh có hạt thì tự khử nhẹ trước. Giảm xuống nếu áo tối bị xám hoặc ảnh nhạt đi. |
 | Ảnh điện thoại thiếu sáng, nhiều nhiễu nhẹ ở vùng tối | **Ảnh điện thoại** cân sáng và giảm hạt nhẹ; với nhiễu mạnh, dùng chế độ khử nhiễu riêng. |
 
-## Phóng ảnh ×2 / ×4 (Super Resolution)
+## Phóng ảnh ×1,5 đến ×4 hoặc vừa 4K (Super Resolution)
 
 | Cách phóng | Làm gì |
 |---|---|
-| **Phóng bằng AI** (Real-ESRGAN general-x4v3) | Tạo điểm ảnh mới, đoán thêm cạnh và kết cấu, giảm nhiễu và vết nén. Có thanh **Mức khử nhiễu của AI**. |
-| **Chữ & tài liệu** (AI + đối chiếu ảnh gốc) | Trộn AI với bicubic rồi sửa lại cho khớp ảnh gốc, để nét chữ ít bị vẽ sai. Dùng cho trang chữ, ảnh chụp màn hình, biển hiệu. |
+| **Phóng bằng AI** (Real-ESRGAN general-x4v3) | Tạo điểm ảnh mới, đoán thêm cạnh và kết cấu, giảm nhiễu và vết nén, rồi đối chiếu với ảnh gốc để sửa chỗ AI vẽ lệch màu hoặc mất chi tiết. Có thanh **Mức khử nhiễu của AI**. |
+| **Chữ & tài liệu** (AI + giữ nét chữ) | Trộn AI với bicubic rồi sửa mạnh tay những nét chữ lệch với ảnh gốc, để chữ ít bị vẽ sai. Dùng cho trang chữ, ảnh chụp màn hình, biển hiệu. |
 | **Lanczos**, **Bicubic** | Nội suy, không thêm thông tin. Dùng làm mốc so sánh. |
 
-- **Độ mạnh** trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng giữa nét và đúng; 100% nét nhất nhưng PSNR thường thấp hơn bicubic.
+- **Độ mạnh** trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng giữa nét và đúng; 100% nét nhất nhưng với ảnh sạch, PSNR thường thấp hơn bicubic.
+- **Vừa 4K** đưa cạnh dài về đúng 3840 px và giữ tỉ lệ ảnh, nên ảnh 4:3 thành 3840 × 2880. Dùng được cho ảnh có cạnh dài từ 960 đến 3839 px. Trong danh sách nhiều ảnh, mỗi ảnh có hệ số riêng; ảnh ngoài khoảng đó được báo lỗi và bỏ qua.
+- **×1,5, ×3 và Vừa 4K:** AI vẫn phóng ×2 hoặc ×4 rồi thu về đúng cỡ. ×1,5 vì vậy lâu gần như ×2.
 - **AI có thể bịa chi tiết.** Trong thử nghiệm, chữ nhỏ bị mờ được vẽ lại thành chữ khác. Không dùng để đọc chữ, biển số hay nhận mặt.
 - **Chữ & tài liệu** giảm lỗi đó nhưng không loại bỏ được: phần mềm đọc chữ vẫn sai 5–17% ký tự trong thử nghiệm. Nên để khoảng 50%; ở 0% chế độ này không dùng AI. Với ảnh nhiều nhiễu, kết quả còn hạt nhiều hơn Phóng bằng AI.
 - Nút **Phân tích** cho biết ảnh có giống trang chữ hay không. Tường gạch có thể bị nhận nhầm, chữ viết tay thường bị bỏ sót.
 - **Trước khi phóng** là bước chạy trên ảnh gốc ngay trước khi phóng, trong cùng một lần bấm:
-  - **Tự động** (mặc định) chỉ thêm bước khi thấy rõ ảnh bị rung thẳng hoặc nhiều hạt. Dòng Kết quả ghi bước đã chạy, ví dụ "Khử mờ (rung 11 px, 30°) → Phóng bằng AI". Ảnh rung nhẹ, rung cong hoặc ít chi tiết thường bị bỏ sót; khi đó hãy tự chọn **Khử rung / mờ** rồi bấm **Ước lượng từ ảnh**.
+  - **Tự động** (mặc định) chỉ thêm bước khi thấy rõ ảnh bị rung thẳng hoặc nhiều hạt. Dòng Kết quả ghi bước đã chạy, ví dụ "Khử mờ (rung 11 px, 30°) → Phóng bằng AI". Tool khử thử trước và bỏ qua nếu kết quả có dấu hiệu gợn sóng. Ảnh rung nhẹ, rung cong, rung lẫn đèn flash hoặc ít chi tiết thường bị bỏ sót; khi đó hãy tự chọn **Khử rung / mờ** rồi bấm **Ước lượng từ ảnh**.
   - **Khử nhiễu AI** hợp với ảnh nhiều hạt, **Giảm nén AI** hợp với ảnh nén nặng nhưng cải thiện ít. Ảnh sạch thì chọn **Phóng luôn**: phục hồi thừa làm mất chi tiết.
   - Với danh sách nhiều ảnh, hãy để **Tự động**, vì góc rung chọn tay sẽ áp dụng cho mọi ảnh.
   - Không có **Phục hồi AI** ở đây: nó dùng cùng mạng với bước phóng, chạy hai lần cho kết quả kém hơn.
-- Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×2 và 2,5 giây với ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
-- **Mức khử nhiễu của AI** (cho Phóng bằng AI và Phục hồi AI 1×) mặc định **Tự động**: tool đo hạt, độ mờ và vân của từng ảnh rồi chọn 25, 50, 75 hoặc 100%. Mức đã chọn hiện ở dòng Kết quả. Kéo thanh để tự chỉnh, bấm **Tự động** để quay lại: 0–25% giữ lông, vải, cỏ; 100% cho ảnh nhiều hạt hoặc mờ. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
+- Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2, 4,4 MP với ×3 và 2,5 MP với ×4; ×1,5 nhận mọi ảnh mở được. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×1,5 và ×2, 3–4 giây với ×3 và ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
+- **Mức khử nhiễu của AI** (cho Phóng bằng AI và Phục hồi AI 1×) mặc định **Tự động**: tool đo hạt, độ mờ và vân của từng ảnh rồi chọn 25, 50, 75 hoặc 100%; phóng trên ×2 thì luôn chọn 100%. Mức đã chọn hiện ở dòng Kết quả. Kéo thanh để tự chỉnh, bấm **Tự động** để quay lại: 0–25% giữ lông, vải, cỏ; 100% cho ảnh nhiều hạt hoặc mờ. Khác biệt thấy rõ khi Độ mạnh cao. Vân giữ lại vẫn là phỏng đoán của mô hình.
 - **Gợi ý phóng to:** ở Giữ 1×, ảnh có cạnh dài từ 1280 px trở xuống có nút phóng nhanh ngay dưới kích thước: ×4 nếu tới 640 px, ×2 nếu lớn hơn.
+- Mức xem **400%** để soi từng điểm ảnh. Đổi mức xem vẫn giữ chỗ đang nhìn ở giữa khung.
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
 
 **Gợi ý tự động** xét dấu hiệu thiếu sáng, hạt, độ mờ của cạnh, lưới nén, vùng giống mặt người và kích thước. Ảnh có mặt tối, hoặc cả ảnh thiếu sáng, được chuyển sang Nâng vùng tối; cảnh đèn đêm trên nền trời đen thì giữ nguyên độ sáng. Ảnh có hạt nhẹ kiểu điện thoại được chuyển sang Khử nhiễu AI ở mức 20–35%. Vết nén chỉ được xử lý khi ô vuông đủ rõ để nhìn thấy; hầu hết ảnh điện thoại và ảnh chat không tới mức đó. Ảnh mờ đều được chuyển sang Phục hồi AI. Ảnh rung theo đường thẳng được chuyển sang Khử mờ với góc và độ dài tự ước lượng, nhưng chỉ khi dấu hiệu rõ; ảnh ít chi tiết thường bị bỏ sót, khi đó hãy tự chọn Khử mờ. Nó không nhận dạng danh tính và không biết chắc nguyên nhân mờ. Bạn vẫn quyết định có lưu ảnh hay không. Sáu chế độ v3 còn dùng được.
@@ -63,7 +66,7 @@ Dùng khi chỉ một phần ảnh cần sửa, ví dụ khử hạt bầu trờ
 3. Chọn cách xử lý rồi chạy. Ngoài vùng tô, ảnh giữ nguyên từng điểm ảnh; mép vùng chuyển dần nên không có đường viền cứng.
 
 - **Chỉnh nhiều vùng khác nhau:** sau khi có kết quả, bấm **Chỉnh tiếp từ ảnh này**. Kết quả thành ảnh gốc cho bước sau và vùng cũ vẫn còn, nên có thể bấm **Đảo vùng** để xử lý phần còn lại theo cách khác. **Về ảnh gốc ban đầu** bỏ mọi bước đã chỉnh.
-- **Muốn phóng ảnh đã chỉnh:** bấm **Chỉnh tiếp từ ảnh này** trước, rồi mới chọn ×2/×4.
+- **Muốn phóng ảnh đã chỉnh:** bấm **Chỉnh tiếp từ ảnh này** trước, rồi mới chọn mức phóng.
 - **Chạm chọn dựa vào màu, không nhận ra vật thể.** Tường cùng màu với da có thể bị chọn lẫn; dùng **Tẩy** để bỏ ra.
 - Chỉ dùng cho từng ảnh ở 1×, không dùng cho danh sách nhiều ảnh hay video. Phép đo PSNR & SSIM vẫn tính trên cả ảnh.
 
@@ -81,7 +84,7 @@ Dùng khi chỉ một phần ảnh cần sửa, ví dụ khử hạt bầu trờ
 
 ## Tab Video (Video Super Resolution)
 
-Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọn **Giữ 1×** (chỉ khử nhấp nháy ánh sáng), ×2 hoặc ×4 rồi bấm chạy. Kết quả là MP4 (H.264), giữ tiếng, kèm vạch kéo Trước/Sau chạy đồng bộ.
+Mở video, chọn đoạn bằng **Bắt đầu** và **Độ dài** (kéo thanh, gõ số như `1:30`, hoặc bấm **Cả video**), chọn **Giữ 1×** (chỉ khử nhấp nháy ánh sáng), ×2 hoặc ×4 rồi bấm chạy. Kết quả là MP4 (H.264), giữ tiếng, kèm vạch kéo Trước/Sau chạy đồng bộ.
 
 | Cách phóng | Làm gì |
 |---|---|
@@ -92,8 +95,13 @@ Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọ
 - **So sánh** chạy cả ba cách một lượt. Phát chậm 0,25× để thấy nhấp nháy, tạm dừng rồi chọn 100% để soi chi tiết.
 - **Khử nhấp nháy ánh sáng** dành cho video có độ sáng nhảy liên tục hoặc sọc sáng tối chạy qua hình: quay dưới đèn LED, đèn huỳnh quang, quay tua nhanh thời gian, phim cũ. Chọn **Giữ 1×** nếu chỉ cần khử, hoặc bật cùng lúc với ×2/×4. Bấm **Thử clip nhấp nháy** để xem ngay. Chỗ đã cháy trắng hoặc đen kịt không lấy lại được chi tiết. Sọc sáng tối **đứng yên** trong hình (ví dụ đèn điện 60 Hz quay ở 30 fps, đèn 50 Hz quay ở 25 fps) không phải nhấp nháy nên vẫn còn. Chỉ bật khi video thật sự nhấp nháy: cảnh toàn mảng màu mịn mà ánh sáng vốn ổn định có thể bị chỉnh sai.
 - **Đo PSNR, SSIM & nhấp nháy** lấy tối đa 24 khung, làm xấu rồi phóng lại, xuất được CSV. Nên chọn video nét. Ở **Giữ 1×**, phép đo giả lập đèn nhấp nháy trên tối đa 48 khung rồi khử.
-- **Giới hạn:** tệp tối đa 512 MiB, mỗi lần tối đa 20 giây, video ra tối đa 3840 × 2160 (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps.
-- **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,2 giây mỗi khung 640 × 360 và 0,9 giây mỗi khung 1280 × 720. Đoạn 10 giây, 30 fps mất khoảng 1 phút và 4,5 phút. Chỉ khử nhấp nháy thì chạy bằng CPU, khoảng 0,1 giây mỗi khung 1920 × 1080 và 0,4 giây mỗi khung 4K. Không có GPU Intel (kể cả máy dùng NVIDIA hay AMD) thì tool chạy bằng CPU, cả quá trình chậm hơn khoảng 4 lần.
+- **Giới hạn:** tệp tối đa 512 MiB, mỗi lần tối đa 10 phút, video ra tối đa 3840 × 2160 (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps.
+- **Chạy đoạn dài:**
+  - Thử vài giây trước để chọn thiết lập. Dòng ước tính tự chỉnh theo tốc độ của lần chạy AI vừa xong.
+  - Giữ tab trình duyệt mở, vì đóng tab là dừng. Bấm **Dừng** thì bỏ phần đang chạy, kết quả của lần trước vẫn còn. Tab Ảnh phải đợi tới khi xong.
+  - Tool ngăn Windows tự ngủ trong lúc chạy; màn hình vẫn có thể tắt. Gập máy hoặc hết pin thì không ngăn được.
+  - Tệp kết quả nằm trong thư mục tạm, trên ổ của Windows. Tool chỉ giữ kết quả mới nhất và xóa hết khi tắt (nếu đóng ngang cửa sổ thì xóa ở lần dùng tab Video sau), nên hãy tải về. 10 phút 1280 × 720 phóng ×2 cần chừng 2–3 GB; tool luôn chừa lại 1 GB, nếu thiếu thì không chạy hoặc dừng giữa chừng và báo lý do.
+- **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,2 giây mỗi khung 640 × 360, 0,9 giây mỗi khung 1280 × 720 và 2 giây mỗi khung 1920 × 1080; máy nóng có thể chậm hơn khoảng 1/4. Đoạn 10 giây, 30 fps mất khoảng 1 phút và 4,5 phút; 1 phút video mất khoảng 6 phút và 27 phút. Chỉ khử nhấp nháy thì chạy bằng CPU, khoảng 0,1 giây mỗi khung 1920 × 1080 và 0,4 giây mỗi khung 4K. Không có GPU Intel (kể cả máy dùng NVIDIA hay AMD) thì tool chạy bằng CPU, cả quá trình chậm hơn khoảng 4 lần.
 - **Bộ chạy AI** là OpenVINO: tải thêm khoảng 90 MB, chiếm khoảng 250 MB sau khi cài. Mặc định gói này gửi thống kê sử dụng tới Google Analytics; SR Lab tắt việc đó trước khi nạp gói (`engine.py`) và có test kiểm tra.
 - **Định dạng:** MP4, MOV, MKV, WebM, AVI, TS, FLV. Video HDR của điện thoại được đổi về SDR. Định dạng trình duyệt không phát được thì hiện ảnh tĩnh, vẫn xử lý bình thường.
 - **AI có thể bịa chi tiết**, giống như với ảnh. Không dùng để đọc biển số hay nhận mặt.

@@ -1,4 +1,4 @@
-"""×2/×4 super resolution: geometry, model integrity, API and benchmark."""
+"""×1.5 to ×4 super resolution: geometry, model integrity, API and benchmark."""
 from io import BytesIO
 from pathlib import Path
 import unittest
@@ -50,6 +50,65 @@ class SuperResTests(unittest.TestCase):
         np.testing.assert_array_equal(odd, before)
         for shape in ((1, 1, 3), (2, 9, 3), (3, 3, 3)):
             self.assertEqual(upscale_rgb(np.zeros(shape, np.uint8), 4).shape, (shape[0]*4, shape[1]*4, 3))
+
+    def test_other_sizes_have_the_exact_number_of_pixels(self):
+        odd = self.low[:37, :45]
+        for scale, size in ((1.5, (56, 68)), (3, (111, 135)), (superres.SCREEN/2560, (56, 68)), (1.01, (37, 45))):
+            for method in SR_METHODS:
+                with self.subTest(scale=scale, method=method):
+                    out = upscale_rgb(odd, scale, method, .5)
+                    self.assertEqual((out.shape, out.dtype), ((*size, 3), np.uint8))
+        for shape in ((1, 1, 3), (2, 9, 3), (3, 3, 3)):
+            for scale in (1.5, 3):
+                self.assertEqual(upscale_rgb(np.zeros(shape, np.uint8), scale).shape[:2],
+                                 superres.output_size(*shape[:2], scale))
+
+    def test_other_sizes_stay_aligned_and_beat_bicubic(self):
+        # A shift of half a pixel would cost far more than the gain asked for here.
+        for scale in (1.5, 3):
+            report = benchmark_sr(self.ref, ['sr_ai', 'sr_text'], scale, .5, 'sr_phone', upscale_rgb)
+            cubic, ai, text = (i['psnr'] for i in report['items'])
+            with self.subTest(scale=scale):
+                self.assertGreater(ai, cubic+.3)
+                self.assertGreater(text, cubic+.3)
+
+    def test_text_mode_at_other_sizes(self):
+        for scale, size, gain in ((1.5, 18, 3), (3, 36, 2)):
+            report = benchmark_sr(text_page(size), ['sr_text'], scale, .5, 'sr_clean', upscale_rgb)
+            cubic, text = report['items']
+            with self.subTest(scale=scale):
+                self.assertGreater(text['psnr'], cubic['psnr']+gain)
+                self.assertGreater(text['ssim'], cubic['ssim'])
+
+    def test_other_sizes_at_zero_strength_need_no_network(self):
+        with patch.object(superres, 'load_network', side_effect=AssertionError):
+            np.testing.assert_array_equal(upscale_rgb(self.low, 1.5, strength=0),
+                                          upscale_rgb(self.low, 1.5, 'sr_bicubic'))
+            upscale_rgb(self.low, 3, 'sr_text', 0)
+
+    def test_screen_size(self):
+        for h, w in ((1920, 2560), (2560, 1440), (1000, 960), (3, 3839), (2160, 1920), (1707, 2561)):
+            with self.subTest(size=(h, w)):
+                scale = superres.screen_scale(h, w)
+                self.assertTrue(1 < scale <= 4)
+                self.assertEqual(max(superres.output_size(h, w, scale)), 3840)
+        for size, why in (((2160, 3840), 'đã đủ cỡ 4K'), ((5000, 100), 'đã đủ cỡ 4K'), ((959, 700), 'quá nhỏ')):
+            with self.subTest(size=size), self.assertRaisesRegex(ValueError, why):
+                superres.screen_scale(*size)
+
+    def test_size_limit_names_the_scale(self):
+        superres.check_size(4000, 4000, 1.5)
+        for scale, message in ((3, '×3 .* 4,4 megapixel'), (4, '×4 .* 2,5 megapixel')):
+            with self.assertRaisesRegex(ValueError, message):
+                superres.check_size(2200, 2200, scale)
+
+    def test_benchmark_measures_any_scale(self):
+        # Odd factors used to be able to lose one pixel between the two sizes.
+        for scale in (1.5, 3, 3840/2340, 3840/3001, 3840/1777):
+            report = benchmark_sr(self.ref[:131, :173], ['sr_lanczos'], scale, 1., 'sr_clean', upscale_rgb)
+            with self.subTest(scale=scale):
+                self.assertEqual(len(report['items']), 2)
+                self.assertLessEqual(131-report['reference']['height'], scale)
 
     def test_pixel_shuffle_order(self):
         phases = np.arange(48*2*3, dtype=np.float32).reshape(48, 2, 3)
@@ -112,8 +171,8 @@ class SuperResTests(unittest.TestCase):
         for scale, size in ((2, 20), (4, 36)):
             page = text_page(size)
             low, _ = shrink(page, scale, 'sr_clean')
-            cubic, blend, text = (_scores(page, upscale_rgb(low, scale, m, .5), 8)
-                                  for m in ('sr_bicubic', 'sr_ai', 'sr_text'))
+            cubic, blend, text = (_scores(page, a, 8) for a in (
+                upscale_rgb(low, scale, 'sr_bicubic'), superres._network(low, scale, .5), upscale_rgb(low, scale, 'sr_text', .5)))
             with self.subTest(scale=scale):
                 self.assertGreater(text['psnr'], blend['psnr'])
                 self.assertGreater(text['psnr'], cubic['psnr']+1)
@@ -123,11 +182,96 @@ class SuperResTests(unittest.TestCase):
         low, _ = shrink(text_page(), 4, 'sr_clean')
         gap = lambda big, small: np.abs(cv.resize(big.astype(np.float32), small.shape[1::-1],
                                                   interpolation=cv.INTER_AREA)-small).mean()
-        blend = upscale_rgb(low, 4, 'sr_ai', .5)
+        blend = superres._network(low, 4, .5)
         self.assertLess(gap(superres._match_input(blend, low, 4), low), .5*gap(blend, low))
         grain = np.clip(np.rint(np.random.default_rng(3).normal(128, 3, (60, 60, 3))), 0, 255).astype(np.uint8)
         flat = np.full((240, 240, 3), 128, np.uint8)
         self.assertLess(superres._match_input(flat, grain, 4).std(), .5*grain.std())
+
+    def test_photo_matching_brings_back_detail_but_not_grain(self):
+        # A network result that lost all fine texture, and one that only lost the grain.
+        low = shrink(self.ref, 2, 'sr_clean')[0]
+        soft = superres.interpolate(cv.GaussianBlur(low, (0, 0), 1), 2)
+        noise = superres._noise_floor(soft, low, 2)
+        fixed = superres._match_input(soft, low, 2, noise)
+        self.assertGreater(_scores(self.ref, fixed, 8)['psnr'], _scores(self.ref, soft, 8)['psnr']+1)
+        flat = np.full((160, 160, 3), 128, np.uint8)
+        for sigma in (3, 6):
+            grain = np.clip(np.rint(np.random.default_rng(3).normal(128, sigma, (80, 80, 3))), 0, 255).astype(np.uint8)
+            noise = superres._noise_floor(flat, grain, 2)
+            with self.subTest(sigma=sigma):
+                self.assertGreater(noise, sigma)
+                self.assertLess(superres._match_input(flat, grain, 2, noise).std(), .25*sigma)
+
+    def test_grain_is_not_copied_back_when_black_areas_have_none(self):
+        # Stage photo: grainy skin and wall, clean black below.
+        clean = np.full((192, 192, 3), 150, np.uint8)
+        clean[96:] = 24
+        low = clean[::2, ::2].astype(np.float32)
+        low[:48] += np.random.default_rng(3).normal(0, 6, (48, 96, 1))
+        low = np.uint8(np.clip(np.rint(low), 0, 255))
+        fixed = superres._match_input(clean, low, 2, superres._noise_floor(clean, low, 2))
+        self.assertLess(fixed[:80].std(), 1.5)
+
+    def test_field_of_small_lights_is_not_taken_for_grain(self):
+        # The network keeps the lights but redraws them: that difference must be corrected.
+        rng = np.random.default_rng(5)
+        lights = np.zeros((256, 256, 3), np.float32)
+        lights[::4, ::4] = rng.uniform(300, 1500, (64, 64, 3))
+        lights[200:] = 0
+        ref = np.uint8(np.clip(cv.GaussianBlur(lights, (0, 0), 1.1), 0, 255))
+        low = shrink(ref, 2, 'sr_clean')[0]
+        redrawn = np.uint8(np.clip(superres.interpolate(low, 2)*1.25, 0, 255))
+        self.assertLess(superres._noise_floor(redrawn, low, 2), 2)
+        with patch.object(superres, '_KEPT', 9.):
+            self.assertGreater(superres._noise_floor(redrawn, low, 2), 2)
+
+    def test_blank_areas_do_not_break_the_grain_estimate(self):
+        for level in (0, 60):
+            low = np.full((160, 200, 3), level, np.uint8)
+            low[:, :60] = np.random.default_rng(1).integers(0, 256, (160, 60, 3))
+            noise = superres._noise_floor(superres.interpolate(low, 2), low, 2)
+            self.assertTrue(0 <= noise < 255)
+
+    def test_photo_matching_keeps_soft_letters_sharp(self):
+        # A sharp enlargement of a slightly soft photo is right, not a mistake to undo.
+        page = text_page(30)
+        soft = cv.GaussianBlur(page, (0, 0), .8)
+        low = cv.resize(soft, None, fx=.5, fy=.5, interpolation=cv.INTER_AREA)
+        drift = {}
+        for blur in (.01, superres._SOFTNESS):
+            with patch.object(superres, '_SOFTNESS', blur):
+                noise = superres._noise_floor(page, low, 2)
+                drift[blur] = -_scores(page, superres._match_input(page, low, 2, noise), 8)['psnr']
+        self.assertLess(drift[superres._SOFTNESS], drift[.01]-1)
+
+    def test_photo_matching_leaves_a_visible_jpeg_grid_out(self):
+        low = shrink(self.ref, 2, 'sr_clean')[0]
+        data = cv.imencode('.jpg', low, [cv.IMWRITE_JPEG_QUALITY, 30])[1]
+        marked = cv.imdecode(data, 1)
+        clean, blocky = (superres._noise_floor(superres.interpolate(a, 2), a, 2) for a in (low, marked))
+        self.assertGreater(blocky, clean+1)
+
+    def test_ai_keeps_the_colours_and_detail_of_a_clean_photo(self):
+        # Before the matching step the network alone lost to this by about 1 dB.
+        for scale in (1.5, 2, 4):
+            low = shrink(self.ref, scale, 'sr_clean')[0]
+            network = superres._network(low, 4 if scale == 4 else 2, .5)
+            if scale == 1.5:
+                network = cv.resize(network, self.ref.shape[1::-1], interpolation=cv.INTER_AREA)
+            with self.subTest(scale=scale):
+                self.assertGreater(_scores(self.ref, upscale_rgb(low, scale, 'sr_ai', .5), 8)['psnr'],
+                                   _scores(self.ref, network, 8)['psnr']+.3)
+
+    def test_photo_matching_has_no_seams_and_can_be_stopped(self):
+        low = shrink(self.ref, 2, 'sr_phone')[0]
+        big = superres.interpolate(cv.GaussianBlur(low, (0, 0), 1), 2)
+        whole = superres._match_input(big, low, 2, 1.5)
+        with patch.object(superres, 'TILE', 37):
+            self.assertLessEqual(cv.norm(whole, superres._match_input(big, low, 2, 1.5), cv.NORM_INF), 1)
+        runtime.cancel('photo')
+        with self.assertRaises(runtime.Cancelled), runtime.job('photo'):
+            superres._match_input(big, low, 2, 1.5)
 
     def test_text_mode_has_no_seams_and_needs_no_network_at_zero(self):
         low = shrink(text_page(), 2, 'sr_phone')[0]
@@ -152,7 +296,7 @@ class SuperResTests(unittest.TestCase):
 
     def test_limits_and_checksum(self):
         big = np.zeros((1600, 1600, 3), np.uint8)
-        for args in ((self.low, 3), (self.low, 1), (self.low, 2, 'learned'), (self.low, 2, 'sr_ai', 1.1),
+        for args in ((self.low, 4.1), (self.low, 1), (self.low, float('nan')), (self.low, 2, 'learned'), (self.low, 2, 'sr_ai', 1.1),
                      (self.low, 2, 'sr_ai', float('nan')), (self.low, 2, 'sr_ai', 1., -.1),
                      (self.low, 2, 'sr_ai', 1., float('nan')), (big, 4), (self.low.astype(float), 2)):
             with self.assertRaises(ValueError):
@@ -178,7 +322,7 @@ class UpscaleApiTests(unittest.TestCase):
     def test_upscale_returns_larger_png_and_keeps_alpha(self):
         rgb = photo()[:30, :41]
         rgba = np.dstack((rgb, np.full(rgb.shape[:2], 90, np.uint8)))
-        for scale, method in ((2, 'sr_ai'), (4, 'sr_ai'), (4, 'sr_text')):
+        for scale, method in ((2, 'sr_ai'), (4, 'sr_ai'), (4, 'sr_text'), (3, 'sr_ai')):
             r = self.post('/api/upscale', rgba, scale=str(scale), method=method, strength='.5')
             self.assertEqual(r.status_code, 200, r.data[:300])
             with Image.open(BytesIO(r.data)) as im:
@@ -187,10 +331,25 @@ class UpscaleApiTests(unittest.TestCase):
 
     def test_invalid_requests(self):
         rgb = photo()[:30, :30]
-        for args in ({}, {'scale': '1'}, {'scale': '3'}, {'scale': '2', 'method': 'learned'},
+        for args in ({}, {'scale': '1'}, {'scale': '5'}, {'scale': '2.5'}, {'scale': '2', 'method': 'learned'},
                      {'scale': '2', 'strength': 'nan'}, {'scale': '2', 'strength': 'x'}, {'scale': '2', 'denoise': '1.2'}, {'scale': '2', 'denoise': 'x'}):
             with self.subTest(args=args):
                 self.assertEqual(self.post('/api/upscale', rgb, **args).status_code, 400)
+
+    def test_odd_scale_and_4k(self):
+        rgb = photo()[:30, :41]
+        r = self.post('/api/upscale', np.dstack((rgb, np.full(rgb.shape[:2], 90, np.uint8))), scale='1.5')
+        self.assertIn('sr_ai-1.5x.png', r.headers['Content-Disposition'])
+        with Image.open(BytesIO(r.data)) as im:
+            self.assertEqual((im.size, im.mode), ((62, 45), 'RGBA'))
+        r = self.post('/api/upscale', np.resize(rgb, (60, 1280, 3)), scale='4k', method='sr_bicubic')
+        self.assertIn('sr_bicubic-4k.png', r.headers['Content-Disposition'])
+        with Image.open(BytesIO(r.data)) as im:
+            self.assertEqual(im.size, (3840, 180))
+        for width, why in ((41, 'quá nhỏ'), (3840, 'đã đủ cỡ 4K')):
+            r = self.post('/api/upscale', np.zeros((20, width, 3), np.uint8), scale='4k')
+            self.assertEqual(r.status_code, 400)
+            self.assertIn(why, r.get_json()['error'])
 
     def test_denoise_reaches_the_network(self):
         rgb = photo()[:40, :40]
