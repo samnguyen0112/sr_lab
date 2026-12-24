@@ -1,7 +1,9 @@
 """True super resolution: ×2 / ×4 output with new pixels.
 
-sr_ai uses every subpixel phase of Real-ESRGAN general-x4v3. Bicubic and
-Lanczos are interpolation baselines: they add pixels but no new information.
+sr_ai uses every subpixel phase of Real-ESRGAN general-x4v3. sr_text starts from
+the same blend, then corrects it until it shrinks back to the input, so letters
+keep the strokes that were really there. Bicubic and Lanczos are interpolation
+baselines: they add pixels but no new information.
 Added AI detail is a plausible guess, not evidence of what was in the scene.
 """
 from __future__ import annotations
@@ -14,10 +16,10 @@ import cv2 as cv
 import numpy as np
 
 from engine import Network, as_input
-from runtime import inference_threads, tiles
+from runtime import inference_threads, step, tiles
 
 SCALES = (2, 4)
-SR_METHODS = ('sr_ai', 'sr_lanczos', 'sr_bicubic')
+SR_METHODS = ('sr_ai', 'sr_text', 'sr_lanczos', 'sr_bicubic')
 MAX_OUTPUT_PIXELS = 40_000_000
 MODEL = Path(__file__).resolve().parent / 'models_v4' / 'realesrgan-x4v3-phases.onnx'
 MODEL_SHA256 = '8b0aeecc789485dfd3b1f41ab0534d867ff666c9dbb82b53e78a43e42233544f'
@@ -25,6 +27,10 @@ TILE = 320
 HALO = 34  # 34 adjacent 3×3 convolutions: the exact receptive field.
 _INTERPOLATION = {'sr_bicubic': cv.INTER_CUBIC, 'sr_lanczos': cv.INTER_LANCZOS4}
 _GATE = BoundedSemaphore(1)
+# Back-projection for sr_text, chosen on separate tuning pages (NGHIEN-CUU.md).
+_ROUNDS = 6
+_NOISE_LEVEL = 12.  # grey levels; smaller differences are mostly grain and JPEG
+_REACH = 3*_ROUNDS  # one round looks at most 2 input pixels away; 3 is safe
 
 
 def model_bytes() -> bytes:
@@ -80,10 +86,38 @@ def _network(rgb: np.ndarray, scale: int, strength: float, tile: int = TILE) -> 
     return out
 
 
+def _match_input(big: np.ndarray, rgb: np.ndarray, scale: int) -> np.ndarray:
+    """Iterative back-projection (Irani & Peleg, 1991) with noise coring.
+
+    Shrink the enlarged image, compare it with the input and add the difference
+    back. The weight d²/(d²+T²) passes large differences (a wrong stroke) and
+    holds back small ones, which would copy grain and JPEG marks into the result.
+    """
+    h, w = rgb.shape[:2]
+    out = np.empty_like(big)
+    for y in range(0, h, TILE):
+        for x in range(0, w, TILE):
+            step()  # Stop works here too
+            y0, x0 = max(0, y-_REACH), max(0, x-_REACH)
+            ye, xe = min(h, y+TILE), min(w, x+TILE)
+            seen = rgb[y0:ye+_REACH, x0:xe+_REACH].astype(np.float32)
+            size = seen.shape[1::-1]
+            guess = big[y0*scale:(ye+_REACH)*scale, x0*scale:(xe+_REACH)*scale].astype(np.float32)
+            for _ in range(_ROUNDS):
+                miss = seen-cv.resize(guess, size, interpolation=cv.INTER_AREA)
+                power = miss*miss
+                miss *= power/(power+_NOISE_LEVEL**2)
+                guess += cv.resize(miss, None, fx=scale, fy=scale, interpolation=cv.INTER_CUBIC)
+            core = guess[(y-y0)*scale:(ye-y0)*scale, (x-x0)*scale:(xe-x0)*scale]
+            out[y*scale:ye*scale, x*scale:xe*scale] = np.clip(np.rint(core), 0, 255)
+    return out
+
+
 def upscale_rgb(rgb: np.ndarray, scale: int, method: str = 'sr_ai', strength: float = 1.) -> np.ndarray:
     """Return uint8 RGB with scale× the width and height.
 
-    strength only affects sr_ai: 0 is plain bicubic, 1 is the full network.
+    strength is the share of AI in sr_ai and sr_text: 0 starts from plain
+    bicubic without running the network, 1 from the full network.
     """
     if (not isinstance(rgb, np.ndarray) or rgb.dtype != np.uint8 or rgb.ndim != 3
             or rgb.shape[2] != 3 or min(rgb.shape[:2]) < 1):
@@ -98,8 +132,11 @@ def upscale_rgb(rgb: np.ndarray, scale: int, method: str = 'sr_ai', strength: fl
     if h*w*scale*scale > MAX_OUTPUT_PIXELS:
         limit = MAX_OUTPUT_PIXELS / scale**2 / 1e6
         raise ValueError(f'Phóng ×{scale} chỉ nhận ảnh tối đa {limit:g} megapixel. Hãy cắt nhỏ ảnh hoặc chọn hệ số thấp hơn.')
-    if method != 'sr_ai':
+    if method in _INTERPOLATION:
         return interpolate(rgb, scale, method)
-    if strength == 0 or min(h, w) < 3:
-        return interpolate(rgb, scale)
-    return _network(rgb, scale, float(strength))
+    plain = strength == 0 or min(h, w) < 3
+    out = interpolate(rgb, scale) if plain else _network(rgb, scale, float(strength))
+    if method == 'sr_text':
+        with inference_threads():
+            out = _match_input(out, rgb, scale)
+    return out

@@ -254,6 +254,24 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(len(list(video_io.read_frames(clip, 0, 1))), 6)
         self.assertEqual(self.client.get(f'/api/video/job/{job}/vsr_frame.mp4').status_code, 404)
 
+    def test_flicker_removal_keeps_the_size_or_runs_before_enlarging(self):
+        for scale, name, size in (('1', 'deflicker', (96, 64)), ('2', 'vsr_bicubic', (192, 128))):
+            with self.subTest(scale=scale), patch.object(video_api, 'measure', wraps=video_api.measure) as light:
+                job, r = self.start(scale=scale, deflicker='1', methods='vsr_bicubic')
+                self.assertEqual(r.status_code, 202)
+                status = self.wait(job)
+                self.assertEqual(status['state'], 'done', status['error'])
+                self.assertEqual(light.call_count, 1)
+                self.assertEqual([i['method'] for i in status['result']['items']], [name])
+                self.assertEqual((status['result']['width'], status['result']['height']), size)
+                self.assertIsInstance(status['result']['flicker'], float)
+                r = self.client.get(f'/api/video/job/{job}/{name}.mp4')
+                self.assertEqual(r.status_code, 200)
+                r.close()
+        with patch.object(video_api, 'measure', side_effect=AssertionError):
+            job, _ = self.start(methods='vsr_bicubic')
+            self.assertIsNone(self.wait(job)['result']['flicker'])
+
     def test_stop_cleans_up_and_a_second_job_is_refused(self):
         gate = video_api.WORK
         with gate:  # hold the job at its start
@@ -268,7 +286,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.wait(job)['state'], 'done')
 
     def test_bad_requests_explain_themselves(self):
-        cases = [{'scale': '3'}, {'strength': '2'}, {'strength': 'nan'}, {'length': '21'}, {'start': '9'},
+        cases = [{'scale': '3'}, {'scale': '1'}, {'strength': '2'}, {'strength': 'nan'}, {'length': '21'}, {'start': '9'},
                  {'methods': 'learned'}, {'id': 'missing'}, {'job': '../x'}]
         for values in cases:
             with self.subTest(values):
@@ -297,6 +315,16 @@ class ApiTests(unittest.TestCase):
         r = self.client.get(f"/api/video/clip/{self.clip['id']}/frame?t=99")
         image = cv.imdecode(np.frombuffer(r.data, np.uint8), 1)
         self.assertEqual((r.mimetype, image.shape), ('image/jpeg', (64, 96, 3)))
+
+    def test_benchmark_of_flicker_removal(self):
+        sample = self.client.post('/api/video/sample', data={'flicker': '1'}).json
+        job, _ = self.start('benchmark', id=sample['id'], scale='1')
+        status = self.wait(job)
+        self.assertEqual(status['state'], 'done', status['error'])
+        before, after = status['result']['items']
+        self.assertEqual((before['method'], after['method']), ('original', 'deflicker'))
+        self.assertGreater(after['psnr'], before['psnr']+4)
+        self.assertLess(after['flicker'], .5*before['flicker'])
 
     def test_benchmark_on_the_sample(self):
         sample = self.client.post('/api/video/sample').json

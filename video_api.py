@@ -22,10 +22,11 @@ from uuid import uuid4
 import cv2 as cv
 from flask import Blueprint, abort, jsonify, request, send_file
 
+from deflicker import measure
 from engine import InferenceError, gpu_name
 from runtime import WORK, Cancelled, inference_threads, job, progress, step
 from superres import SCALES
-from video_bench import benchmark_video, make_sample
+from video_bench import benchmark_light, benchmark_video, make_sample
 from video_io import Clip, probe, read_frames, still_jpeg, write_video
 from video_sr import VIDEO_METHODS, FrameNet, upscale_clip
 
@@ -40,6 +41,8 @@ _PHOTO = Path(__file__).resolve().parent/'examples'/'nasa-astronaut.png'
 # estimate shown before a run; corrected by the speed of finished runs.
 _NET = {True: .65, False: 3.4}
 _FUSE, _WRITE, _START = .055, .03, 2.5
+_LIGHT = .02  # both passes of the flicker removal
+STEADY = 'deflicker'  # name of the result that keeps the clip's size
 
 video = Blueprint('video', __name__, url_prefix='/api/video')
 log = logging.getLogger(__name__)
@@ -123,8 +126,8 @@ def _number(name: str, default: str, low: float, high: float, message: str) -> f
 
 def _choices(clip: Clip) -> tuple[int, float, float]:
     scale = request.form.get('scale', '')
-    if scale not in map(str, SCALES):
-        raise ValueError('Chọn hệ số phóng ×2 hoặc ×4.')
+    if scale not in map(str, (1, *SCALES)):
+        raise ValueError('Chọn giữ 1×, phóng ×2 hoặc ×4.')
     strength = _number('strength', '.5', 0, 1, 'Độ mạnh phải trong khoảng 0–100%.')
     start = _number('start', '0', 0, max(0, clip.duration-.05), 'Điểm bắt đầu nằm ngoài video.')
     return int(scale), strength, start
@@ -168,21 +171,33 @@ def _begin(job_id: str, clip_id: str, opened: Opened, work) -> None:
     Thread(target=run, name='video-'+job_id[:8], daemon=True).start()
 
 
-def estimate(clip: Clip, frames: int, scale: int, methods, gpu: bool) -> float:
+def _uses_ai(methods) -> bool:
+    return any(m in VIDEO_METHODS and m != 'vsr_bicubic' for m in methods)
+
+
+def estimate(clip: Clip, frames: int, scale: int, methods, gpu: bool, steady: bool = False) -> float:
     size = clip.width*clip.height/1e6
-    ai = _NET[gpu]*size if any(m != 'vsr_bicubic' for m in methods) else 0
+    ai = _NET[gpu]*size if _uses_ai(methods) else 0
     fusion = _FUSE*size*scale**2 if 'vsr_fusion' in methods else 0
     # The network and the fusion run side by side: the slower one counts.
-    return _START+frames*(max(ai, fusion)+_WRITE*size*scale**2*len(methods))
+    return _START+frames*(max(ai, fusion)+_WRITE*size*scale**2*len(methods)+_LIGHT*size*steady)
 
 
-def _process(clip: Clip, start: float, length: float, scale: int, strength: float, methods, folder: Path) -> dict:
+def _process(clip: Clip, start: float, length: float, scale: int, strength: float, methods, steady: bool,
+             folder: Path) -> dict:
     global _speed
     began = time.perf_counter()
     total, size = clip.frames(length), (clip.width*scale, clip.height*scale)
     sound = (clip, start, length)
-    net = FrameNet() if any(m != 'vsr_bicubic' for m in methods) and strength else None
-    expected = estimate(clip, total, scale, methods, bool(net and net.device))
+    light = None
+    if steady:  # needs the whole part first; reading it twice keeps memory use flat
+        def watched():
+            for frame in read_frames(clip, start, length):
+                step(0, total)
+                yield frame
+        light = measure(watched())
+    net = FrameNet() if _uses_ai(methods) and strength else None
+    expected = estimate(clip, total, scale, methods, bool(net and net.device), steady)
     count = 0
     with ExitStack() as stack:
         before = stack.enter_context(write_video(folder/'original.mp4', clip.width, clip.height, clip.fps, 14, sound))
@@ -193,17 +208,23 @@ def _process(clip: Clip, start: float, length: float, scale: int, strength: floa
             for frame in read_frames(clip, start, length):
                 step(count, total)
                 before(frame)
-                yield frame
+                # Corrected before enlarging: optical flow expects the light to stay the same.
+                yield light(count, frame) if light else frame
                 count += 1
 
-        for method, frame in upscale_clip(frames(), scale, methods, strength, net):
-            write[method](frame)
+        if scale == 1:
+            for frame in frames():
+                write[STEADY](frame)
+        else:
+            for method, frame in upscale_clip(frames(), scale, methods, strength, net):
+                write[method](frame)
         step(count, count)
     seconds = time.perf_counter()-began
     if net and count >= 15:
         _speed = min(4., max(.25, seconds/expected))
     return {'width': size[0], 'height': size[1], 'fps': float(clip.fps), 'frames': count,
             'seconds': round(seconds, 1), 'device': net and net.device or 'CPU',
+            'flicker': round(light.amount, 4) if light else None,
             'items': [{'method': m, 'size': (folder/f'{m}.mp4').stat().st_size} for m in methods]}
 
 
@@ -213,7 +234,7 @@ def _process(clip: Clip, start: float, length: float, scale: int, strength: floa
 def info():
     gpu = gpu_name()
     return jsonify(device=gpu or 'CPU', gpu=bool(gpu), speed=_speed, net=_NET[bool(gpu)], fuse=_FUSE,
-                   write=_WRITE, start=_START, max_seconds=MAX_SECONDS, max_output=MAX_OUTPUT_PIXELS)
+                   write=_WRITE, light=_LIGHT, start=_START, max_seconds=MAX_SECONDS, max_output=MAX_OUTPUT_PIXELS)
 
 
 @video.post('/open')
@@ -237,7 +258,7 @@ def open_clip():
 @video.post('/sample')
 def open_sample():
     folder = Path(tempfile.mkdtemp(dir=_workspace()))
-    noisy, clean = make_sample(_PHOTO, folder)
+    noisy, clean = make_sample(_PHOTO, folder, request.form.get('flicker') == '1')
     clip = probe(noisy)
     return _describe(_remember(Opened(clip, folder, probe(clean))), clip)
 
@@ -261,15 +282,19 @@ def run_clip():
     opened = _opened(clip_id)
     clip = opened.clip
     scale, strength, start = _choices(clip)
-    methods = tuple(dict.fromkeys(request.form.get('methods', 'vsr_fusion').split(',')))
-    if any(m not in VIDEO_METHODS for m in methods):
+    steady = request.form.get('deflicker') == '1'
+    if scale == 1 and not steady:
+        raise ValueError('Giữ 1× chỉ dùng để khử nhấp nháy ánh sáng. Hãy bật mục đó hoặc chọn phóng ×2, ×4.')
+    methods = (STEADY,) if scale == 1 else tuple(dict.fromkeys(request.form.get('methods', 'vsr_fusion').split(',')))
+    if scale > 1 and any(m not in VIDEO_METHODS for m in methods):
         raise ValueError('Phương pháp phóng video không hợp lệ.')
     length = _number('length', '5', .1, MAX_SECONDS, f'Đoạn xử lý dài tối đa {MAX_SECONDS} giây.')
     if clip.width*clip.height*scale**2 > MAX_OUTPUT_PIXELS:
-        raise ValueError(f'Video quá lớn để phóng ×{scale}. Kết quả tối đa là 4K (3840 × 2160 px).')
+        raise ValueError((f'Video quá lớn để phóng ×{scale}.' if scale > 1 else 'Video quá lớn.')
+                         + ' Kết quả tối đa là 4K (3840 × 2160 px).')
     length = min(length, clip.duration-start)
     _begin(job_id, clip_id, opened,
-           lambda folder: _process(clip, start, length, scale, strength, methods, folder))
+           lambda folder: _process(clip, start, length, scale, strength, methods, steady, folder))
     return jsonify(job=job_id), 202
 
 
@@ -281,7 +306,8 @@ def benchmark_clip():
     opened = _opened(clip_id)
     clip = opened.reference or opened.clip
     scale, strength, start = _choices(clip)
-    _begin(job_id, clip_id, opened, lambda folder: benchmark_video(clip, start, scale, strength, folder))
+    _begin(job_id, clip_id, opened, lambda folder: benchmark_light(clip, start, folder) if scale == 1
+           else benchmark_video(clip, start, scale, strength, folder))
     return jsonify(job=job_id), 202
 
 
@@ -299,7 +325,7 @@ def job_status(job_id):
 def job_file(job_id, name):
     with _lock:
         task = _jobs.get(job_id)
-    if task is None or task.state != 'done' or name not in ('original', *VIDEO_METHODS):
+    if task is None or task.state != 'done' or name not in ('original', STEADY, *VIDEO_METHODS):
         abort(404)
     path = task.folder/f'{name}.mp4'
     if not path.is_file():

@@ -6,12 +6,14 @@ from unittest.mock import patch
 
 import cv2 as cv
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 import learned
+import runtime
 import superres
 from app import app
 from benchmark import _scores
+from recommendations import analyze
 from superres import SR_METHODS, upscale_rgb
 from superres_bench import benchmark_sr, shrink
 
@@ -21,6 +23,14 @@ ROOT = Path(__file__).resolve().parents[1]
 def photo():
     with Image.open(ROOT/'examples/nasa-astronaut.png') as im:
         return np.array(im.convert('RGB'))[16:208, 160:352]
+
+
+def text_page(size=36, ink=(20, 20, 20), paper=(250, 248, 240)):
+    im = Image.new('RGB', (640, 400), paper)
+    draw, font = ImageDraw.Draw(im), ImageFont.load_default(size)
+    for n in range(int(360/(1.5*size))):
+        draw.text((20, 20+int(1.5*size*n)), 'Room 305 opens at 7:45, code K82M-5590-ZT'[n:], ink, font)
+    return np.array(im)
 
 
 class SuperResTests(unittest.TestCase):
@@ -76,6 +86,48 @@ class SuperResTests(unittest.TestCase):
         upscale_rgb(self.low, 2)
         self.assertEqual(cv.getNumThreads(), threads)
 
+    def test_text_mode_beats_the_same_ai_blend_on_text(self):
+        for scale, size in ((2, 20), (4, 36)):
+            page = text_page(size)
+            low, _ = shrink(page, scale, 'sr_clean')
+            cubic, blend, text = (_scores(page, upscale_rgb(low, scale, m, .5), 8)
+                                  for m in ('sr_bicubic', 'sr_ai', 'sr_text'))
+            with self.subTest(scale=scale):
+                self.assertGreater(text['psnr'], blend['psnr'])
+                self.assertGreater(text['psnr'], cubic['psnr']+1)
+                self.assertGreater(text['ssim'], cubic['ssim'])
+
+    def test_text_mode_matches_the_input_without_copying_grain(self):
+        low, _ = shrink(text_page(), 4, 'sr_clean')
+        gap = lambda big, small: np.abs(cv.resize(big.astype(np.float32), small.shape[1::-1],
+                                                  interpolation=cv.INTER_AREA)-small).mean()
+        blend = upscale_rgb(low, 4, 'sr_ai', .5)
+        self.assertLess(gap(superres._match_input(blend, low, 4), low), .5*gap(blend, low))
+        grain = np.clip(np.rint(np.random.default_rng(3).normal(128, 3, (60, 60, 3))), 0, 255).astype(np.uint8)
+        flat = np.full((240, 240, 3), 128, np.uint8)
+        self.assertLess(superres._match_input(flat, grain, 4).std(), .5*grain.std())
+
+    def test_text_mode_has_no_seams_and_needs_no_network_at_zero(self):
+        low = shrink(text_page(), 2, 'sr_phone')[0]
+        big = superres.interpolate(low, 2)
+        whole = superres._match_input(big, low, 2)
+        with patch.object(superres, 'TILE', 37):
+            self.assertLessEqual(cv.norm(whole, superres._match_input(big, low, 2), cv.NORM_INF), 1)
+        with patch.object(superres, '_load', side_effect=AssertionError):
+            np.testing.assert_array_equal(upscale_rgb(low, 2, 'sr_text', 0), whole)
+        runtime.cancel('text')
+        with self.assertRaises(runtime.Cancelled), runtime.job('text'):
+            superres._match_input(big, low, 2)
+
+    def test_document_hint(self):
+        for page in (text_page(), text_page(20), text_page(24, (230, 230, 235), (28, 30, 36))):
+            self.assertTrue(analyze(page)['document'])
+            self.assertTrue(analyze(shrink(page, 2, 'sr_phone')[0])['document'])
+        with Image.open(ROOT/'examples/nasa-astronaut.png') as im:
+            whole = np.array(im.convert('RGB'))
+        for other in (whole, photo(), np.full((200, 200, 3), 90, np.uint8), whole[:20, :20]):
+            self.assertFalse(analyze(other)['document'])
+
     def test_limits_and_checksum(self):
         big = np.zeros((1600, 1600, 3), np.uint8)
         for args in ((self.low, 3), (self.low, 1), (self.low, 2, 'learned'), (self.low, 2, 'sr_ai', 1.1),
@@ -102,8 +154,8 @@ class UpscaleApiTests(unittest.TestCase):
     def test_upscale_returns_larger_png_and_keeps_alpha(self):
         rgb = photo()[:30, :41]
         rgba = np.dstack((rgb, np.full(rgb.shape[:2], 90, np.uint8)))
-        for scale in (2, 4):
-            r = self.post('/api/upscale', rgba, scale=str(scale), method='sr_ai', strength='.5')
+        for scale, method in ((2, 'sr_ai'), (4, 'sr_ai'), (4, 'sr_text')):
+            r = self.post('/api/upscale', rgba, scale=str(scale), method=method, strength='.5')
             self.assertEqual(r.status_code, 200, r.data[:300])
             with Image.open(BytesIO(r.data)) as im:
                 self.assertEqual((im.size, im.mode), ((41*scale, 30*scale), 'RGBA'))
@@ -117,8 +169,9 @@ class UpscaleApiTests(unittest.TestCase):
                 self.assertEqual(self.post('/api/upscale', rgb, **args).status_code, 400)
 
     def test_benchmark_route(self):
-        r = self.post('/api/benchmark', photo(), scale='4', methods='sr_lanczos', degradation='sr_phone')
+        r = self.post('/api/benchmark', photo(), scale='4', methods='sr_text,sr_lanczos', degradation='sr_phone')
         self.assertEqual(r.status_code, 200, r.data[:300])
+        self.assertEqual([i['method'] for i in r.get_json()['items']], ['sr_bicubic', 'sr_text', 'sr_lanczos'])
         self.assertEqual(r.get_json()['scale'], 4)
         self.assertEqual(self.post('/api/benchmark', photo(), scale='4', degradation='motion').status_code, 400)
 

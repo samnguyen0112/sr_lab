@@ -29,10 +29,13 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 | Cách phóng | Làm gì |
 |---|---|
 | **Phóng bằng AI** (Real-ESRGAN general-x4v3) | Tạo điểm ảnh mới, đoán thêm cạnh và kết cấu, giảm nhiễu và vết nén. |
+| **Chữ & tài liệu** (AI + đối chiếu ảnh gốc) | Trộn AI với bicubic rồi sửa lại cho khớp ảnh gốc, để nét chữ ít bị vẽ sai. Dùng cho trang chữ, ảnh chụp màn hình, biển hiệu. |
 | **Lanczos**, **Bicubic** | Nội suy, không thêm thông tin. Dùng làm mốc so sánh. |
 
 - **Độ mạnh** trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng giữa nét và đúng; 100% nét nhất nhưng PSNR thường thấp hơn bicubic.
 - **AI có thể bịa chi tiết.** Trong thử nghiệm, chữ nhỏ bị mờ được vẽ lại thành chữ khác. Không dùng để đọc chữ, biển số hay nhận mặt.
+- **Chữ & tài liệu** giảm lỗi đó nhưng không loại bỏ được: phần mềm đọc chữ vẫn sai 5–17% ký tự trong thử nghiệm. Nên để khoảng 50%; ở 0% chế độ này không dùng AI. Với ảnh nhiều nhiễu, kết quả còn hạt nhiều hơn Phóng bằng AI.
+- Nút **Phân tích** cho biết ảnh có giống trang chữ hay không. Tường gạch có thể bị nhận nhầm, chữ viết tay thường bị bỏ sót.
 - Ảnh ra tối đa 40 MP, tức ảnh vào tối đa 10 MP với ×2 và 2,5 MP với ×4. Trên máy đã thử (Core Ultra 7 155H, GPU Intel Arc), mỗi megapixel đầu vào mất khoảng 2 giây với ×2 và 2,5 giây với ×4; nếu chỉ dùng CPU thì khoảng 6 giây với ×2.
 - Nút **Đo PSNR & SSIM** ở chế độ này thu nhỏ ảnh sạch, phóng lại rồi so với bản gốc.
 
@@ -42,7 +45,7 @@ Tab Ảnh có hai chế độ, chọn ở mục **Kích thước ảnh ra**. **G
 
 ## Tab Video (Video Super Resolution)
 
-Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọn ×2 hoặc ×4 rồi bấm chạy. Kết quả là MP4 (H.264), giữ tiếng, kèm vạch kéo Trước/Sau chạy đồng bộ.
+Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọn **Giữ 1×** (chỉ khử nhấp nháy ánh sáng), ×2 hoặc ×4 rồi bấm chạy. Kết quả là MP4 (H.264), giữ tiếng, kèm vạch kéo Trước/Sau chạy đồng bộ.
 
 | Cách phóng | Làm gì |
 |---|---|
@@ -51,9 +54,10 @@ Mở video, kéo **Bắt đầu** và **Độ dài** để chọn đoạn, chọ
 | **Bicubic** | Nội suy, dùng làm mốc so sánh. |
 
 - **So sánh** chạy cả ba cách một lượt. Phát chậm 0,25× để thấy nhấp nháy, tạm dừng rồi chọn 100% để soi chi tiết.
-- **Đo PSNR, SSIM & nhấp nháy** lấy tối đa 24 khung, làm xấu rồi phóng lại, xuất được CSV. Nên chọn video nét.
+- **Khử nhấp nháy ánh sáng** dành cho video có độ sáng nhảy liên tục hoặc sọc sáng tối chạy qua hình: quay dưới đèn LED, đèn huỳnh quang, quay tua nhanh thời gian, phim cũ. Chọn **Giữ 1×** nếu chỉ cần khử, hoặc bật cùng lúc với ×2/×4. Bấm **Thử clip nhấp nháy** để xem ngay. Chỗ đã cháy trắng hoặc đen kịt không lấy lại được chi tiết. Sọc sáng tối **đứng yên** trong hình (ví dụ đèn điện 60 Hz quay ở 30 fps, đèn 50 Hz quay ở 25 fps) không phải nhấp nháy nên vẫn còn. Chỉ bật khi video thật sự nhấp nháy: cảnh toàn mảng màu mịn mà ánh sáng vốn ổn định có thể bị chỉnh sai.
+- **Đo PSNR, SSIM & nhấp nháy** lấy tối đa 24 khung, làm xấu rồi phóng lại, xuất được CSV. Nên chọn video nét. Ở **Giữ 1×**, phép đo giả lập đèn nhấp nháy trên tối đa 48 khung rồi khử.
 - **Giới hạn:** tệp tối đa 512 MiB, mỗi lần tối đa 20 giây, video ra tối đa 3840 × 2160 (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps.
-- **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,2 giây mỗi khung 640 × 360 và 0,9 giây mỗi khung 1280 × 720. Đoạn 10 giây, 30 fps mất khoảng 1 phút và 4,5 phút. Không có GPU Intel (kể cả máy dùng NVIDIA hay AMD) thì tool chạy bằng CPU, cả quá trình chậm hơn khoảng 4 lần.
+- **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,2 giây mỗi khung 640 × 360 và 0,9 giây mỗi khung 1280 × 720. Đoạn 10 giây, 30 fps mất khoảng 1 phút và 4,5 phút. Chỉ khử nhấp nháy thì chạy bằng CPU, khoảng 0,1 giây mỗi khung 1920 × 1080 và 0,4 giây mỗi khung 4K. Không có GPU Intel (kể cả máy dùng NVIDIA hay AMD) thì tool chạy bằng CPU, cả quá trình chậm hơn khoảng 4 lần.
 - **Bộ chạy AI** là OpenVINO: tải thêm khoảng 90 MB, chiếm khoảng 250 MB sau khi cài. Mặc định gói này gửi thống kê sử dụng tới Google Analytics; SR Lab tắt việc đó trước khi nạp gói (`engine.py`) và có test kiểm tra.
 - **Định dạng:** MP4, MOV, MKV, WebM, AVI, TS, FLV. Video HDR của điện thoại được đổi về SDR. Định dạng trình duyệt không phát được thì hiện ảnh tĩnh, vẫn xử lý bình thường.
 - **AI có thể bịa chi tiết**, giống như với ảnh. Không dùng để đọc biển số hay nhận mặt.

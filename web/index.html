@@ -311,6 +311,12 @@ aside{padding:15px 17px}
 #vMeter{flex:1 0 100%;order:9;height:4px;border-radius:2px;background:#ffffff2b;overflow:hidden}
 #vMeter b{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 #vRunMeta{margin:10px 0 0;font-size:12px;color:var(--muted)}
+#vLightWrap{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+#vLightWrap label{display:flex;gap:9px;align-items:center;font-weight:600;font-size:13px;cursor:pointer}
+#vLight{width:16px;height:16px;margin:0;flex:none;accent-color:var(--green);cursor:pointer}
+#vLight:disabled{cursor:default}
+#vLightNote{margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
+#vSampleTools .row{display:flex;gap:6px}
 #vRange{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
 .vRow{display:grid;grid-template-columns:52px minmax(0,1fr) 62px;gap:10px;align-items:center;font-size:13px;margin-top:7px}
 .vRow input{width:100%;height:16px;margin:0;cursor:pointer}
@@ -448,18 +454,19 @@ aside{padding:15px 17px}
 </div>
 </div>
 <div class="card" id="vResults" hidden><div class="between"><h2>Kết quả</h2><span id="vResultMeta" class="tabular"></span></div><div id="vChips"></div><p id="vRunMeta"></p></div>
-<div id="vSampleTools"><div id="vNativeHint"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m8 12 3 3 5-6"/></svg>Video được xử lý trên máy, không gửi lên mạng.</div><button id="vSample" hidden>Thử clip mẫu</button></div>
+<div id="vSampleTools"><div id="vNativeHint"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m8 12 3 3 5-6"/></svg>Video được xử lý trên máy, không gửi lên mạng.</div><div class="row"><button id="vSample" hidden>Thử clip mẫu</button><button id="vSampleLight">Thử clip nhấp nháy</button></div></div>
 <p id="vHint"></p>
 </section>
 <aside class="card">
 <div class="between"><h2>Thiết lập</h2><button id="vReset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
 <div class="native"><div class="between"><span>Kích thước video ra</span><output id="vDims"></output></div>
-<div class="seg" role="group" aria-label="Hệ số phóng video"><button data-vscale="2" aria-pressed="true">Phóng ×2</button><button data-vscale="4" aria-pressed="false">Phóng ×4</button></div></div>
-<div class="group"><p class="label">Cách phóng</p>
+<div class="seg" role="group" aria-label="Hệ số phóng video"><button data-vscale="1" aria-pressed="false">Giữ 1×</button><button data-vscale="2" aria-pressed="true">Phóng ×2</button><button data-vscale="4" aria-pressed="false">Phóng ×4</button></div></div>
+<div class="group" id="vMethodWrap"><p class="label">Cách phóng</p>
 <div class="seg" role="group" aria-label="Chế độ xử lý video"><button id="vSingle" aria-pressed="true">Đơn lẻ</button><button id="vMulti" aria-pressed="false">So sánh</button></div>
 <div id="vMethods" role="group" aria-label="Cách phóng video"></div>
 <p id="vDescription"></p></div>
 <div id="vStrengthWrap"><div class="between"><label for="vStrength" class="label">Độ mạnh AI</label><output id="vStrengthValue" for="vStrength">50%</output></div><input id="vStrength" type="range" min="0" max="100" step="1" value="50"></div>
+<div id="vLightWrap"><label for="vLight"><input id="vLight" type="checkbox" aria-describedby="vLightNote">Khử nhấp nháy ánh sáng</label><p id="vLightNote"></p></div>
 <div id="vRange"><p class="label">Đoạn cần xử lý</p>
 <div class="vRow"><label for="vStart">Bắt đầu</label><input id="vStart" type="range" min="0" max="0" step="0.1" value="0"><output id="vStartValue" for="vStart"></output></div>
 <div class="vRow"><label for="vLength">Độ dài</label><input id="vLength" type="range" min="1" max="20" step="0.1" value="5"><output id="vLengthValue" for="vLength"></output></div>
@@ -490,11 +497,12 @@ aside{padding:15px 17px}
 <li><b>Chọn đoạn cần xử lý</b> bằng Bắt đầu và Độ dài, tối đa 20 giây mỗi lần. Khung xem chỉ phát đúng đoạn đó. Xem dòng ước tính trước khi chạy.</li>
 <li><b>AI ghép khung</b> là Video Super Resolution: phóng từng khung bằng Real-ESRGAN, ước lượng chuyển động (optical flow) để căn 2 khung trước và 2 khung sau, rồi ghép các điểm khớp nhau. Điểm không khớp như vật che khuất hoặc chỗ chuyển cảnh bị bỏ qua.</li>
 <li><b>AI từng khung</b> bỏ bước ghép, còn <b>Bicubic</b> chỉ nội suy. Chọn <b>So sánh</b> để có cả ba.</li>
+<li><b>Khử nhấp nháy ánh sáng</b> dành cho video có độ sáng nhảy liên tục hoặc sọc sáng tối chạy qua hình, thường gặp khi quay dưới đèn LED, đèn huỳnh quang hay quay tua nhanh thời gian. Công cụ bám theo chuyển động để đo ánh sáng đổi bao nhiêu, rồi san về mức trung bình của các khung lân cận. Chọn <b>Giữ 1×</b> nếu chỉ cần khử nhấp nháy, hoặc bật cùng lúc với phóng ×2, ×4.</li>
 <li><b>Độ mạnh AI</b> trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng; 100% nét nhất nhưng dễ bịa chi tiết và nhấp nháy hơn. Không dùng để đọc chữ nhỏ, biển số hay nhận mặt.</li>
 <li><b>So sánh kết quả:</b> kéo vạch chia khi đang phát hoặc tạm dừng, tua từng khung, hoặc phát chậm 0,25× để thấy nhấp nháy. Phím cách để phát hoặc dừng.</li>
 </ol>
-<p><b>Đo PSNR, SSIM và nhấp nháy:</b> lấy tối đa 24 khung làm chuẩn, tạo bản mờ, nhỏ, nhiễu và nén, phóng lại rồi so với chuẩn. <b>Nhấp nháy</b> là mức thay đổi của sai số giữa hai khung liền nhau sau khi bù chuyển động; càng thấp càng ổn định.</p>
-<p><b>Giới hạn:</b> tệp dưới 512 MiB, kết quả tối đa 4K (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps. Kết quả là MP4 H.264, giữ âm thanh của đoạn đã chọn.</p>
+<p><b>Đo PSNR, SSIM và nhấp nháy:</b> lấy tối đa 24 khung làm chuẩn, tạo bản mờ, nhỏ, nhiễu và nén, phóng lại rồi so với chuẩn. Ở <b>Giữ 1×</b>, phép đo giả lập đèn nhấp nháy trên tối đa 48 khung rồi khử. <b>Nhấp nháy</b> là mức thay đổi của sai số giữa hai khung liền nhau sau khi bù chuyển động; càng thấp càng ổn định.</p>
+<p><b>Giới hạn:</b> tệp dưới 512 MiB, kết quả tối đa 4K (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps. Chỗ đã cháy trắng hoặc đen kịt thì khử nhấp nháy không lấy lại được chi tiết; sọc sáng tối đứng yên một chỗ thì vẫn còn. Chỉ bật khử nhấp nháy khi video thật sự nhấp nháy. Kết quả là MP4 H.264, giữ âm thanh của đoạn đã chọn.</p>
 </dialog>
 <dialog id="vReport"><div class="between"><h2>Kết quả đo video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
 <p id="vProtocol"></p><div id="vTableWrap"><table><thead><tr><th>Phương pháp</th><th>PSNR (dB) ↑</th><th>SSIM ↑</th><th>Nhấp nháy ↓</th></tr></thead><tbody id="vRows"></tbody></table></div>
@@ -525,10 +533,11 @@ const methods={
  restore:["Phục hồi kết hợp","Nhiều lỗi","Giảm lỗi JPEG, khử nhiễu rồi khử mờ. Dùng khi ảnh có nhiều lỗi cùng lúc."],
  photo:["Ảnh tự nhiên","Sáng · màu · nét","Chỉnh nhẹ độ sáng, màu và cạnh. Không thay thế khử mờ hoặc phục hồi chi tiết đã mất."],
  sr_ai:["Phóng bằng AI","Real-ESRGAN","Tạo điểm ảnh mới và đoán thêm cạnh, kết cấu. Khoảng 50% là cân bằng, 100% nét nhất. Chữ nhỏ và khuôn mặt có thể bị vẽ sai."],
+ sr_text:["Chữ & tài liệu","AI + đối chiếu","Trộn AI với bicubic rồi sửa lại cho khớp ảnh gốc, để nét chữ ít bị vẽ sai. Khoảng 50% dễ đọc nhất. Vẫn có thể sai: đừng dựa vào kết quả để đọc số hay tên."],
  sr_lanczos:["Lanczos","Nội suy","Nội suy 8×8 điểm lân cận. Nét hơn bicubic một chút, không thêm chi tiết mới."],
  sr_bicubic:["Bicubic","Nội suy · mốc","Nội suy 4×4 điểm lân cận. Mốc so sánh chuẩn khi đánh giá Super Resolution."]
 };
-const srMethods=["sr_ai","sr_lanczos","sr_bicubic"],MAX_OUTPUT=40000000;
+const srMethods=["sr_ai","sr_text","sr_lanczos","sr_bicubic"],MAX_OUTPUT=40000000;
 const degradations={
  restore:[["noise","Nhiễu hạt"],["jpeg","Nén JPEG"],["blur","Mờ mềm"],["motion","Rung có hướng"],["mixed","Hỗn hợp"]],
  upscale:[["sr_clean","Chỉ thu nhỏ"],["sr_phone","Thu nhỏ + mờ, nhiễu, JPEG"]]
@@ -537,7 +546,7 @@ const presets=new Set(["auto","learned","portrait","landscape","phone"]);
 const excludeBenchmark=new Set(["auto","portrait","landscape","phone","photo","detail"]);
 const defaults=["learned","deblur","restore"];
 const useCaseDefault=["auto"];
-const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,motionNote:"",active:null};
+const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,srAnalysis:null,motionNote:"",active:null};
 let sample,cleanSample,sampleName,reportUrl;
 const isDemo=()=>!!sample&&[sample,cleanSample].includes(state.source?.file);
 const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur");
@@ -639,13 +648,13 @@ function update(){
  $("dims").value=s?dims(s.w*state.scale,s.h*state.scale)+" px":"";
  all("[data-scale]").forEach(b=>pressed(b,+b.dataset.scale===state.scale));
  $("methods").hidden=$("advanced").hidden=upscaling();$("srMethods").hidden=!upscaling();
- $("strengthWrap").hidden=upscaling()&&!state.chosen.includes("sr_ai");
+ $("strengthWrap").hidden=upscaling()&&!["sr_ai","sr_text"].some(k=>state.chosen.includes(k));
  pressed($("single"),!state.multi);pressed($("multi"),state.multi);
  for(const area of ["methods","advancedMethods","srMethods"])$(area).classList.toggle("multi",state.multi);
  all("#photoTab .method").forEach(b=>pressed(b,state.chosen.includes(b.dataset.method)));
  $("advancedStatus").textContent=state.chosen.some(k=>!presets.has(k))?"· đã chọn":"";
- $("recommend").hidden=state.multi||!state.chosen.includes("auto");
- $("analysis").textContent=state.analyzing?"Đang đọc đặc trưng ảnh…":state.analysis||"Phân tích cục bộ, chưa thay đổi ảnh.";
+ $("recommend").hidden=state.multi||!upscaling()&&!state.chosen.includes("auto");
+ $("analysis").textContent=state.analyzing?"Đang đọc đặc trưng ảnh…":(upscaling()?state.srAnalysis:state.analysis)||"Phân tích cục bộ, chưa thay đổi ảnh.";
  $("description").textContent=state.multi?"Chọn từ 2 cách. Mỗi cách xử lý riêng trên cùng ảnh gốc.":methods[state.chosen[0]][2];
  $("blurTools").hidden=!usesBlur();
  pressed($("gaussian"),!state.moving);pressed($("directional"),state.moving);
@@ -668,7 +677,7 @@ function update(){
  $("benchInfo").textContent=tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. Ảnh hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(isDemo()?"mẫu sạch":"ảnh này")+" "+state.scale+" lần, phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc.":(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
  $("frameAlert").hidden=!zero&&!tooBig()&&!held;
- $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":tooBig()?"Ảnh quá lớn để phóng ×"+state.scale+". Giới hạn đầu vào là "+(MAX_OUTPUT/state.scale**2/1e6).toLocaleString("vi-VN")+" MP.":upscaling()?"Ở 0%, Phóng bằng AI cho kết quả như bicubic.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
+ $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":tooBig()?"Ảnh quá lớn để phóng ×"+state.scale+". Giới hạn đầu vào là "+(MAX_OUTPUT/state.scale**2/1e6).toLocaleString("vi-VN")+" MP.":upscaling()?"Ở 0%, AI không được dùng. Phóng bằng AI cho kết quả như bicubic, Chữ & tài liệu chỉ nội suy rồi đối chiếu ảnh gốc.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
 }
 async function load(file){
  if(!file||busy())return;
@@ -695,7 +704,7 @@ async function load(file){
    notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.");
   }
   if(state.source)URL.revokeObjectURL(state.source.url);
-  state.source={file,url,w,h};url=null;state.analysis=null;state.motionNote="";
+  state.source={file,url,w,h};url=null;state.analysis=state.srAnalysis=null;state.motionNote="";
   $("fileName").textContent=file===sample?"NASA · Mẫu có nhiễu":file===cleanSample?"NASA · Mẫu sạch":file.name;
   $("fileMeta").textContent=dims(w,h)+" px · "+bytes(file.size);
   
@@ -759,7 +768,7 @@ $("directional").onclick=()=>motionMode(true);
 for(const k of ["strength","angle","motion","blur"])$(k).oninput=parameterChange;
 $("reset").onclick=()=>{
  state.scale=1;fillDegradations();
- state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.analysis=null;state.motionNote="";$("advanced").open=false;
+ state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.analysis=state.srAnalysis=null;state.motionNote="";$("advanced").open=false;
  for(const [key,value] of Object.entries({strength:55,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
  notify();releaseResults();zoom(0);update();
 };
@@ -845,17 +854,18 @@ async function request(path,values,signal){
 }
 $("analyze").onclick=async()=>{
  if(busy()||!state.source)return;
- state.analyzing=true;state.analysis=null;update();
+ state.analyzing=true;state.analysis=state.srAnalysis=null;update();
  try{
-  const r=await request("analyze",{});
+  const r=await request("analyze",{scale:1});
   const info=await r.json();
   const key=info.method||info.recommended_method||info.recommended;
   const label=info.label||methods[key]?.[0];
   const why=typeof info.reason==="string"?info.reason:"";
   const suggested=Number.isFinite(info.strength)&&info.strength>0&&info.strength<=1?"Mức tham khảo: "+Math.round(100*info.strength)+"%.":"";
   if(!label&&!why)throw Error("Chưa nhận được gợi ý cho ảnh này.");
+  state.srAnalysis=info.document?"Ảnh giống trang chữ hoặc ảnh chụp màn hình. Nên chọn Chữ & tài liệu, độ mạnh khoảng 50%.":"Không thấy dấu hiệu rõ của trang chữ. Nếu ảnh có chữ quan trọng, hãy thử Chữ & tài liệu rồi so với Phóng bằng AI.";
   state.analysis=[label&&"Gợi ý: "+label+".",why,suggested].filter(Boolean).join(" ");
- }catch(e){state.analysis="Chưa phân tích được ảnh. Bạn vẫn có thể chọn cách xử lý thủ công."}
+ }catch(e){state.analysis=state.srAnalysis="Chưa phân tích được ảnh. Bạn vẫn có thể chọn cách xử lý thủ công."}
  finally{state.analyzing=false;update()}
 };
 let ticker;

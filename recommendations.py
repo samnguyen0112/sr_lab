@@ -124,6 +124,34 @@ def _grid(patch: np.ndarray) -> float:
     return max(energies)
 
 
+def is_document(gray: np.ndarray, cell: int = 32, side: int = 1600) -> bool:
+    """Does the image look like printed text? A hint, not a certainty.
+
+    A cell counts as text when most of it is one flat paper level, the rest is
+    ink on one side of that level only, and rows cross the ink several times.
+    Regular line patterns such as brick walls can pass; handwriting often fails.
+    """
+    shrink=side/max(gray.shape)
+    if shrink<1:
+        gray=cv.resize(gray,None,fx=shrink,fy=shrink,interpolation=cv.INTER_AREA)
+    rows,cols=(n//cell for n in gray.shape)
+    if not rows or not cols:
+        return False
+    a=gray[:rows*cell,:cols*cell].reshape(rows,cell,cols,cell).swapaxes(1,2).reshape(-1,cell,cell).astype(np.float32)
+    flat=a.reshape(len(a),-1)
+    low,paper,high=np.quantile(flat,(.02,.5,.98),axis=1)
+    spread=high-low
+    d=a-paper[:,None,None]
+    far=np.maximum(20,.35*spread)[:,None,None]
+    dark,light=(d<-far).mean((1,2)),(d>far).mean((1,2))
+    ink=np.where((dark>light)[:,None,None],d<-far,d>far)
+    share,other=np.maximum(dark,light),np.minimum(dark,light)
+    crossings=(ink[:,:,1:]!=ink[:,:,:-1]).sum((1,2))/cell
+    busy=spread>=45
+    text=busy&(share>.05)&(share<.45)&(other<.02)&((np.abs(d)<10).mean((1,2))>.35)&(crossings>1.5)
+    return bool(busy.mean()>=.2 and text.sum()>=.4*busy.sum())
+
+
 @lru_cache(maxsize=1)
 def _detector():
     model=Path(cv.data.haarcascades)/"haarcascade_frontalface_default.xml"
@@ -184,7 +212,7 @@ def analyze(rgb: np.ndarray) -> dict:
         method,strength,reason="phone",.40,(
             "Không thấy một lỗi nổi trội qua các vùng lấy mẫu. Thử chỉnh ảnh điện thoại nhẹ, hoặc giữ gốc nếu ảnh đã ổn.")
     return {"method":method,"label":LABELS[method],"strength":round(strength,2),"reason":reason,
-            "motion":motion,"width":w,"height":h,"signals":{"noise":round(noise,2),"blockiness":round(block,2),
+            "motion":motion,"document":is_document(gray),"width":w,"height":h,"signals":{"noise":round(noise,2),"blockiness":round(block,2),
             "face_count":face,"softness":None if blur is None else round(blur,2),"contrast":round(contrast,2)}}
 
 

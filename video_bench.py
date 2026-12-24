@@ -4,6 +4,8 @@ A clean clip is shrunk, given noise and real H.264 compression, enlarged back
 and compared with the original. Besides PSNR/SSIM per frame it reports flicker:
 how much the error of a frame changes after following the motion to the next
 one. A steady error is hard to notice; one that jumps is seen as shimmering.
+
+benchmark_light() measures the flicker removal alone, at the clip's own size.
 """
 from __future__ import annotations
 
@@ -14,24 +16,39 @@ import cv2 as cv
 import numpy as np
 
 from benchmark import _scores
+from deflicker import measure
 from runtime import step
 from video_io import Clip, probe, read_frames, write_video
 from video_sr import VIDEO_METHODS, upscale_clip
 
 FRAMES = 24
+LIGHT_FRAMES = 48  # the light is averaged over up to 31 frames
 MAX_REFERENCE = 960*540
 _SEED, _BLUR, _NOISE, _CRF, _BORDER = 42, .8, 3., 26, 8
+_LAMP, _HERTZ, _READOUT, _EXPOSURE = .2, 100, 1/60, .08
 
 
-def shrink_clip(frames: list[np.ndarray], scale: int, fps, folder: Path) -> list[np.ndarray]:
-    """Low-resolution phone-like version of clean frames."""
+def lamp(rows: int, frame: int, fps: float, rng: np.random.Generator) -> np.ndarray:
+    """Light on every row under a lamp on 50 Hz mains, which pulses 100 times a second.
+
+    The sensor reads its rows one after another within 1/60 s, so they catch
+    different moments. The exposure of the whole frame also wanders by 8%.
+    """
+    moment = frame/fps+_READOUT*np.arange(rows)/rows
+    return (1+_LAMP*np.cos(2*np.pi*_HERTZ*moment))*np.clip(rng.normal(1, _EXPOSURE), .75, 1.25)
+
+
+def shrink_clip(frames: list[np.ndarray], scale: int, fps, folder: Path, flickering: bool = False) -> list[np.ndarray]:
+    """Phone-like version of clean frames: smaller, noisy, compressed, on request under a flickering lamp."""
     h, w = frames[0].shape[:2]
-    grain = np.random.default_rng(_SEED)
+    grain, exposure = np.random.default_rng(_SEED), np.random.default_rng(_SEED+1)
     path = folder/'degraded.mp4'
     with write_video(path, w//scale, h//scale, fps, crf=_CRF) as write:
-        for frame in frames:
-            low = cv.resize(cv.GaussianBlur(frame, (0, 0), _BLUR*scale/2), (w//scale, h//scale),
-                            interpolation=cv.INTER_AREA)
+        for n, frame in enumerate(frames):
+            low = frame if scale == 1 else cv.resize(
+                cv.GaussianBlur(frame, (0, 0), _BLUR*scale/2), (w//scale, h//scale), interpolation=cv.INTER_AREA)
+            if flickering:  # light multiplies linear brightness; pixels store about its 2.2th root
+                low = np.minimum(low*lamp(h//scale, n, float(fps), exposure)[:, None, None]**(1/2.2), 255)
             write(np.uint8(np.clip(np.rint(low+grain.normal(0, _NOISE, low.shape)), 0, 255)))
     clip = probe(path)
     out = list(read_frames(clip, 0, len(frames)/float(clip.fps)))
@@ -57,6 +74,13 @@ def flicker(reference: list[np.ndarray], output: list[np.ndarray]) -> float:
         previous = cv.remap(error[t-1], grid+back, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
         changes.append(np.abs(error[t]-previous)[inner].mean())
     return float(np.mean(changes))
+
+
+def _measured(method: str, reference: list[np.ndarray], frames: list[np.ndarray]) -> dict:
+    rows = [_scores(a, b, _BORDER) for a, b in zip(reference, frames)]
+    return {'method': method, 'flicker': round(flicker(reference, frames), 3),
+            **{key: float(np.mean([r[key] for r in rows])) if all(r[key] is not None for r in rows) else None
+               for key in ('psnr', 'ssim')}}
 
 
 def benchmark_video(clip: Clip, start: float, scale: int, strength: float, folder: Path) -> dict:
@@ -86,10 +110,7 @@ def benchmark_video(clip: Clip, start: float, scale: int, strength: float, folde
     items = []
     for method, frames in result.items():
         step(len(low), len(low))
-        rows = [_scores(a, b, _BORDER) for a, b in zip(reference, frames)]
-        items.append({'method': method, 'flicker': round(flicker(reference, frames), 3),
-                      **{key: float(np.mean([r[key] for r in rows])) if all(r[key] is not None for r in rows) else None
-                         for key in ('psnr', 'ssim')}})
+        items.append(_measured(method, reference, frames))
     return {'items': items, 'scale': scale, 'strength': strength, 'frames': len(low), 'seconds': round(seconds, 2),
             'reference': {'width': w, 'height': h},
             'degraded': {'width': w//scale, 'height': h//scale},
@@ -97,7 +118,38 @@ def benchmark_video(clip: Clip, start: float, scale: int, strength: float, folde
                          'h264_crf': _CRF, 'border_px': _BORDER, 'channel': "BT.601 full-range Y'"}}
 
 
-def make_sample(photo: Path, folder: Path) -> tuple[Path, Path]:
+def benchmark_light(clip: Clip, start: float, folder: Path) -> dict:
+    """Put a clean clip under a flickering lamp, correct it and compare with the original."""
+    length = min(LIGHT_FRAMES/float(clip.fps), clip.duration-start)
+    k = min(1., (MAX_REFERENCE/(clip.width*clip.height))**.5)
+    h, w = (int(n*k)//2*2 for n in (clip.height, clip.width))
+    if min(h, w) < 40:
+        raise ValueError('Video chuẩn cần ít nhất 40 px mỗi chiều để đo.')
+    y, x = (clip.height-h)//2, (clip.width-w)//2
+    reference = [np.ascontiguousarray(f[y:y+h, x:x+w]) for f in read_frames(clip, start, length)]
+    if len(reference) < 5:
+        raise ValueError('Cần ít nhất 5 khung hình để đo. Hãy chọn điểm bắt đầu sớm hơn.')
+    flickering = shrink_clip(reference, 1, clip.fps, folder, True)
+    reference = reference[:len(flickering)]
+    t = time.perf_counter()
+    light = measure(flickering)
+    steady = []
+    for n, frame in enumerate(flickering):
+        step(n, len(flickering))
+        steady.append(light(n, frame))
+    seconds = time.perf_counter()-t
+    items = []
+    for method, frames in (('original', flickering), ('deflicker', steady)):
+        step(len(flickering), len(flickering))
+        items.append(_measured(method, reference, frames))
+    return {'items': items, 'scale': 1, 'strength': None, 'frames': len(steady), 'seconds': round(seconds, 2),
+            'reference': {'width': w, 'height': h}, 'degraded': {'width': w, 'height': h},
+            'protocol': {'synthetic': True, 'lamp': _LAMP, 'lamp_hz': _HERTZ, 'exposure_sigma': _EXPOSURE,
+                         'noise_sigma': _NOISE, 'seed': _SEED, 'h264_crf': _CRF, 'border_px': _BORDER,
+                         'channel': "BT.601 full-range Y'"}}
+
+
+def make_sample(photo: Path, folder: Path, flickering: bool = False) -> tuple[Path, Path]:
     """Hand-held pan over the NASA photo: (small noisy clip, clean ×2 reference)."""
     image = cv.cvtColor(cv.imdecode(np.fromfile(photo, np.uint8), cv.IMREAD_COLOR), cv.COLOR_BGR2RGB)
     w, h, n, fps = 448, 336, 96, 24
@@ -113,7 +165,7 @@ def make_sample(photo: Path, folder: Path) -> tuple[Path, Path]:
         move = np.float32([[c, -s, w/2-c*cx+s*cy], [s, c, h/2-s*cx-c*cy]])
         frames.append(cv.warpAffine(image, move, (w, h), flags=cv.INTER_CUBIC, borderMode=cv.BORDER_REFLECT_101))
     clean, noisy = folder/'sample-clean.mp4', folder/'sample.mp4'
-    for path, clip_frames, crf in ((clean, frames, 10), (noisy, shrink_clip(frames, 2, fps, folder), 14)):
+    for path, clip_frames, crf in ((clean, frames, 10), (noisy, shrink_clip(frames, 2, fps, folder, flickering), 14)):
         fh, fw = clip_frames[0].shape[:2]
         with write_video(path, fw, fh, fps, crf=crf) as write:
             for frame in clip_frames:

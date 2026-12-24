@@ -55,6 +55,44 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 
 **Giới hạn.** Chữ nhỏ có thể bị vẽ thành ký tự khác, lông và vân mịn bị làm phẳng. Bộ thử chỉ có 5 ảnh suy giảm mô phỏng, chưa có ảnh điện thoại thật và chưa đo LPIPS. Nên bổ sung Set5, Set14 hoặc DIV2K nếu cần so với các bài báo.
 
+### Chế độ Chữ & tài liệu
+
+**Vấn đề.** AI 100% vẽ nét chữ sắc nhưng sai: dấu chấm của chữ i biến mất, dấu ngã thành dấu ngang. Mạng không bị buộc phải khớp với ảnh nhỏ đã cho.
+
+**Cách làm** (`superres._match_input`). Bắt đầu từ bản trộn bicubic + AI như trên, rồi lặp 6 lần *chiếu ngược* ([Irani và Peleg, 1991](https://doi.org/10.1016/1049-9652(91)90045-L)):
+
+1. Thu nhỏ ảnh đang có bằng trung bình ô, lấy ảnh gốc trừ đi được sai số `d`.
+2. Nhân `d` với trọng số `d² / (d² + T²)`, T = 12 mức xám.
+3. Phóng `d` bằng bicubic rồi cộng vào ảnh.
+
+Sai số lớn thường là nét chữ bị vẽ sai nên được sửa gần như trọn vẹn. Sai số nhỏ thường là hạt nhiễu và vết JPEG nên bị giữ lại, nếu không chúng sẽ bị chép ngược vào ảnh ra. Chia ô có chồng lấn 18 px nên không có đường nối. Phần này thêm 2,6–3,7 giây cho ảnh ra 40 MP.
+
+**Chọn tham số** trên 12 trang riêng (Arial, Times, Calibri, Tahoma, Arial đậm). Đã thử và bỏ: chặn theo min/max lân cận, khử nén bằng DnCNN-3 trước, đẩy điểm ảnh về hai mức mực/giấy. Cả ba đều không giảm lỗi đọc so với cách trên.
+
+**Cách đo.** 12 trang tiếng Anh dựng bằng 6 phông khác (Verdana, Georgia, Cambria đậm, Segoe UI, Trebuchet, Arial nghiêng), có chữ sáng trên nền tối và nền sáng không đều. Thu nhỏ rồi phóng lại như bảng trên, sau đó cho bộ đọc chữ (OCR) có sẵn của Windows đọc. Tỉ lệ lỗi ký tự là số ký tự phải thêm, xóa hoặc sửa, chia cho độ dài câu gốc; ngay cả trang gốc cũng bị đọc sai 1,7% (cỡ chữ của phép ×2) và 0,4% (×4).
+
+| Lỗi ký tự khi đọc (thấp hơn là tốt) | Bicubic | Lanczos | AI 50% | AI 100% | Chữ & tài liệu 50% |
+|---|---|---|---|---|---|
+| ×2, chỉ thu nhỏ | 12,0% | 10,0% | 9,0% | 10,5% | **6,2%** |
+| ×2, điện thoại | 27,8% | 25,2% | 17,9% | 22,2% | **16,8%** |
+| ×4, chỉ thu nhỏ | 6,9% | 5,4% | 7,0% | 9,4% | **5,2%** |
+| ×4, điện thoại | 17,8% | 15,2% | 16,5% | 17,9% | **13,0%** |
+
+PSNR / SSIM trên cùng 12 trang:
+
+| Phép thử | Bicubic | AI 50% | Chữ & tài liệu 50% |
+|---|---|---|---|
+| ×2, chỉ thu nhỏ | 22,27 / 0,901 | 25,21 / 0,958 | **25,79 / 0,959** |
+| ×2, điện thoại | 20,56 / 0,808 | **23,77 / 0,925** | 22,83 / 0,883 |
+| ×4, chỉ thu nhỏ | 20,35 / 0,839 | 22,90 / 0,920 | **23,31 / 0,921** |
+| ×4, điện thoại | 18,97 / 0,750 | **21,72 / 0,883** | 21,08 / 0,832 |
+
+**Đọc kết quả.** So với AI 50%, số trang đọc tốt hơn / kém hơn là 12/0, 7/4, 7/2 và 11/0 theo thứ tự bốn phép thử. Ở ảnh sạch, PSNR cũng tăng. Ở ảnh có nhiễu, PSNR giảm 0,6–0,9 dB vì một phần hạt quay lại, dù chữ dễ đọc hơn: hai thước đo này không luôn đi cùng nhau. Trang chữ `page` của scikit-image ở ×4 (ca thua ở trên) được kéo từ 18,10 lên 18,48 dB nhưng vẫn chưa bằng bicubic (18,53).
+
+**Gợi ý trang chữ** (`recommendations.is_document`). Chia ảnh thành ô 32×32; một ô giống chữ khi phần lớn là một mức nền phẳng, mực chỉ nằm về một phía của mức nền và mỗi hàng cắt qua mực nhiều lần. Trên dữ liệu không dùng khi chọn ngưỡng, nó nhận đúng 30/30 bản dựng trang chữ và không báo nhầm tệp nào trong 36 tệp ảnh nền của Windows. Khi chọn ngưỡng đã thấy nó nhầm ảnh tường gạch và tên lửa, và bỏ sót ảnh chụp chữ viết tay, nên đây chỉ là gợi ý.
+
+**Giới hạn.** Trang thử đều dựng bằng phông máy tính, lỗi là mô phỏng; chưa đo trên ảnh chụp tài liệu thật (cong, bóng đổ, nghiêng). OCR trên máy thử chỉ có tiếng Anh, nên dấu tiếng Việt mới được đo bằng PSNR/SSIM (4 trang), chưa đo khả năng đọc.
+
 ## 6. Ước lượng độ mờ cho chế độ Tự động
 
 **Cách đo.** Làm mờ ảnh thêm một lần bằng Gaussian σ₀ = 1 rồi so độ dốc ở các cạnh mạnh. Cạnh nét yếu đi nhiều, cạnh vốn đã mờ gần như không đổi. Với tỉ số độ dốc R, độ mờ ước lượng là σ = σ₀ / √(R² − 1) ([Zhuo & Sim, 2011](https://doi.org/10.1016/j.patcog.2011.03.009)). Lấy phân vị 25% trong mỗi vùng và vùng nét nhất trong tối đa 9 vùng, nên ảnh chỉ mờ hậu cảnh không bị coi là ảnh mờ.
@@ -138,6 +176,52 @@ Bản 1× ở mục 2 lấy trung bình cả 16 vị trí nên bỏ phần thôn
 **Đọc kết quả.** Ở 50%, ghép khung giảm nhấp nháy 19% với ×2 và 24% với ×4 so với phóng từng khung, và tốt hơn trên cả 5 clip. PSNR chỉ tăng 0,1–0,2 dB: lợi ích chính của ghép khung là **độ ổn định theo thời gian**, không phải độ nét từng khung. Ở 100%, AI từng khung có PSNR thấp hơn bicubic ở cả ×2 và ×4 vì mạng vẽ thêm chi tiết không trùng bản gốc, giống mục 5; ghép khung kéo lại được một phần.
 
 **Giới hạn.** Cả 8 clip đều dựng từ ảnh tĩnh, với rung tay và một vật di chuyển được mô phỏng; chưa đo trên video quay thật, nơi chuyển động phức tạp hơn và có nhòe chuyển động. Ghép khung không khử được nhòe chuyển động. Mới thử trên GPU Intel Arc, chưa thử NVIDIA hay AMD.
+
+### Khử nhấp nháy ánh sáng
+
+**Vấn đề.** Đây là nhấp nháy của *ánh sáng*, khác với chi tiết rung do AI ở trên. Đèn dùng điện 50 Hz sáng tối 100 lần mỗi giây. Cảm biến điện thoại đọc từng hàng một, nên mỗi hàng bắt một thời điểm khác nhau và hình có sọc sáng tối chạy dọc. Ở 30 fps, mẫu sọc lặp lại sau 3 khung; ở 24 fps là 6 khung. Phim tua nhanh và phim cũ thì cả khung sáng tối thất thường.
+
+**Cách làm** (`deflicker.py`), đọc video hai lượt. Lượt đầu, trên bản thu nhỏ cạnh dài 160 px:
+1. Tính luồng quang học giữa hai khung liền nhau trên ảnh đã bỏ phần sáng mượt, để sọc sáng không bị hiểu nhầm là chuyển động.
+2. Tại các điểm khớp nhau, lấy log(khung sau / khung trước). Trung vị của cả ảnh cho biết khung sáng lên bao nhiêu; trung vị từng hàng cho biết sọc; trung vị từng ô của lưới 6×6 cho biết vùng nào sáng lên khác phần còn lại. Hàng hoặc ô có tỉ số phân tán mạnh, thường do vật đi ngang, được tin ít hơn. Sọc và ô chỉ được dùng khi đủ rõ (trên 1% và 0,6%).
+3. Cộng dồn các thay đổi này thành đường sáng theo thời gian của từng hàng, từng ô, rồi làm mượt bằng hồi quy tuyến tính cục bộ với cửa sổ Gauss σ = 5 khung (ý tưởng của [Cleveland, 1979](https://doi.org/10.1080/01621459.1979.10481038)).
+
+Lượt hai nhân mỗi hàng, mỗi ô, mỗi kênh màu với exp(đường mượt − đường gốc). Điểm từ mức 245 trở lên được làm tối ít dần, vì chỗ đã cháy trắng không mang thông tin về đèn. Sọc có thể nằm ngang hoặc dọc tùy máy quay ngang hay đứng; công cụ chọn hướng có sọc rõ hơn. Bước này chạy **trước** khi phóng, vì ghép khung cần độ sáng ổn định để tìm chuyển động.
+
+**Chỗ không được làm mượt.** Video được tách đoạn ở nơi chuyển cảnh (độ giống nhau sau khi căn dưới 0,35; khi thử, chuyển cảnh cho tối đa 0,23 và cùng cảnh tối thiểu 0,58) và ở nơi đèn bật tắt (độ sáng đổi hẳn trên 0,2 theo log, và bước nhảy đó lớn gấp đôi mọi bước nhảy gần đấy). Đoạn sáng dần được giữ nhờ hồi quy theo đường thẳng.
+
+**Đã thử và bỏ:** Scale-Time Equalization ([Delon, 2006](https://doi.org/10.1109/TIP.2005.860328)), bản tự viết lại, làm mượt histogram của từng khung theo thời gian. Cách này không cần biết chuyển động nhưng nhầm vật đi ngang với ánh sáng đổi, và không xử lý được sọc.
+
+**Kết quả** trên 12 cảnh không dùng khi chọn tham số. Mỗi cảnh có 3 kiểu chuyển động (cầm tay, lia máy, vật lớn đi ngang), 60 khung 320×192, 30 fps, nhiễu σ = 2, nén H.264 CRF 23. Nhấp nháy đo như ở trên:
+
+| Loại lỗi (36 clip mỗi dòng) | PSNR trước | Scale-Time Equalization | **Cách đang dùng** | Nhấp nháy trước → sau |
+|---|---|---|---|---|
+| Phơi sáng nhảy ngẫu nhiên | 30,31 | 33,44 | **34,23** | 8,97 → 1,84 |
+| Đèn 50 Hz, có sọc | 27,90 | 28,25 | **33,26** | 11,90 → 3,13 |
+| Phim cũ, đổi cả độ tương phản | 29,74 | 33,35 | **33,59** | 9,82 → 2,41 |
+| Một đèn nháy ở góc hình | 33,33 | 33,49 | **35,36** | 4,21 → 1,81 |
+| Không nhấp nháy | 37,31 | 36,04 | **37,30** | 1,04 → 1,05 |
+
+**Đọc kết quả.** 142/144 clip nhấp nháy có PSNR cao hơn trước khi xử lý; hai clip kém đi đều thuộc loại đèn ở góc, nhiều nhất 0,43 dB. Trên 36 clip ổn định, PSNR giảm nhiều nhất 0,06 dB; Scale-Time Equalization giảm tới 7,3 dB khi có vật lớn đi ngang. Với phim cũ, nhấp nháy còn lại nhiều hơn Scale-Time Equalization (2,41 so với 1,86), vì cách đang dùng chỉ chỉnh độ sáng, không chỉnh độ tương phản.
+
+**Kết hợp với phóng ×2** (8 clip dưới đèn nhấp nháy, AI ghép khung 50%): bật khử nhấp nháy tăng PSNR từ 28,25 lên 31,88 dB và giảm nhấp nháy từ 8,26 xuống 1,95.
+
+**Thử trên video thật** lấy từ mạng. Không có bản chuẩn để tính PSNR, nên chỉ đo *độ sáng nhảy*: bám theo chuyển động từ khung này sang khung kế, lấy phần sáng tối mượt còn chênh, tính trung bình theo mức xám. Phép đo dùng luồng quang học riêng, tính trên ảnh lớn hơn.
+
+| Video | Vai trò | Độ sáng nhảy trước → sau |
+|---|---|---|
+| [Đèn trong nhà chập chờn do biến áp](https://commons.wikimedia.org/wiki/File:Residential_power_transformer_causing_whole_house_flickering,_pulsating_lights.webm) (TomStonehunter, CC BY-SA 4.0) | dùng khi sửa | 4,10 → **0,73** (−82%) |
+| Phim cũ [Winter Scenes in Holland](https://github.com/ChenyangLEI/All-In-One-Deflicker) (tệp thử của All-In-One-Deflicker) | dùng khi sửa | 3,73 → **1,26** (−66%) |
+| [Đèn giảng đường, phơi sáng ngắn](https://commons.wikimedia.org/wiki/File:Lichtflimmern,_je_nach_Belichtungszeit_20240823_C0997.webm) (PantheraLeo1359531, CC BY 4.0) | dùng khi sửa | 0,73 → **0,42** (−42%) |
+| [A Railway Collision, 1900](https://commons.wikimedia.org/wiki/File:A_Railway_Collision_(1900)_-_yt.webm) (phạm vi công cộng) | **chỉ để kiểm tra** | 3,60 → **1,22** (−66%) |
+| [How Bridget Made the Fire, 1900](https://commons.wikimedia.org/wiki/File:How_Bridget_Made_the_Fire_(1900).webm) (phạm vi công cộng) | **chỉ để kiểm tra** | 3,09 → **1,30** (−58%) |
+| [Davey Jones' Locker, 1900](https://commons.wikimedia.org/wiki/File:Davey_Jones%27_Locker_(1900).webm) (phạm vi công cộng) | **chỉ để kiểm tra** | 3,16 → **1,80** (−43%) |
+
+Sáu đoạn tua nhanh đã được tác giả làm mượt sẵn, lấy từ [Sveti Jost](https://commons.wikimedia.org/wiki/File:Sveti_Jost_Time_Lapse_1.webm), [DC In Motion](https://commons.wikimedia.org/wiki/File:DC_In_Motion_1.webm) và [Time-Lapsing thru Europe](https://commons.wikimedia.org/wiki/File:Time-Lapsing_thru_Europe.webm), không đoạn nào nháy hơn trước quá 0,01 mức.
+
+Video thật đã làm lộ hai điểm yếu mà mô phỏng không cho thấy, và cả hai đã được sửa: ánh sáng nháy khác nhau giữa các vùng (bản đầu chỉ có một mức chỉnh cho mỗi hàng, để sót 1,96 ở clip đầu và 2,81 ở clip thứ hai), và cú nháy mạnh của phim cũ bị nhầm là đèn vừa tắt.
+
+**Giới hạn.** Ba clip thật giữ lại để kiểm tra đều là phim cũ; hai clip quay dưới đèn thật đều đã dùng khi sửa. Clip giảng đường gần như chỉ quay các bóng đèn trên nền đen, nên sọc chạy qua cảnh bình thường vẫn chỉ được kiểm tra bằng mô phỏng. Sọc **đứng yên** không được khử: [clip đèn trồng cây](https://commons.wikimedia.org/wiki/File:RollingShutterGrowLight.webm) (Justin Ormont, CC BY-SA 4.0) có đèn nháy 120 lần mỗi giây quay ở 30 fps, nên sọc nằm yên một chỗ và công cụ coi là một phần của cảnh. Ở lưới điện 50 Hz, điều này xảy ra khi quay 25 hoặc 50 fps. Lưới 6×6 không bám được vùng sáng nhỏ hơn một ô. Video **vốn không nhấp nháy** có thể bị chỉnh sai nếu cảnh toàn mảng màu mịn, ít chi tiết: trong 8 cảnh dùng khi chọn tham số, một cảnh như vậy (`img20`, hình nền của Windows) giảm 1,8 dB khi lia máy và 2,0 dB khi có vật lớn đi ngang; đo lại với vật khác và không nén thì giảm tới 3,7 dB. Bản đầu, chưa chỉnh theo vùng, giảm 1,4 và 0,2 dB ở hai clip đó. Bảy cảnh còn lại không đổi đáng kể. Vì vậy chỉ nên bật khi video thật sự nhấp nháy. Nhấp nháy chậm khó phân biệt với ánh sáng đổi thật nên chỉ giảm một phần: theo cửa sổ làm mượt, nhịp 15 khung còn 11%, nhịp 30 khung (1 giây ở 30 fps) còn 58%.
 
 ### Đã thử: RealBasicVSR
 

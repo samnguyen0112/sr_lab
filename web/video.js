@@ -5,6 +5,7 @@ const vMethods={
  vsr_frame:["AI từng khung","Real-ESRGAN","Phóng riêng từng khung như ảnh tĩnh. Nét tương đương nhưng chi tiết dễ rung."],
  vsr_bicubic:["Bicubic","Nội suy · mốc","Chỉ nội suy, không thêm chi tiết. Rất nhanh, dùng làm mốc so sánh."]
 };
+const vName=id=>id==="original"?"Video gốc":id==="deflicker"?"Khử nhấp nháy":vMethods[id][0];
 const vNew=()=>({chosen:["vsr_fusion"],multi:false,scale:2});
 const v={...vNew(),clip:null,sample:false,outputs:null,view:"source",active:null,zoom:0,frame:0,playing:false,
  sound:true,job:null,opening:false,playable:true,info:null,percent:null};
@@ -15,7 +16,8 @@ const comma=(n,d=1)=>n.toLocaleString("vi-VN",{minimumFractionDigits:d,maximumFr
 const clock=s=>Math.floor(s/60)+":"+(s%60<10?"0":"")+comma(Math.floor(s%60*10+1e-6)/10);
 const span=s=>s>=90?"khoảng "+Math.round(s/60)+" phút":"khoảng "+Math.max(1,Math.round(s))+" giây";
 const vStart=()=>+$("vStart").value,vLength=()=>+$("vLength").value;
-const usesAI=()=>v.chosen.some(id=>id!=="vsr_bicubic");
+const usesAI=()=>v.scale>1&&v.chosen.some(id=>id!=="vsr_bicubic");
+const steady=()=>v.scale===1||$("vLight").checked;
 function vNotify(msg){$("vNotice").hidden=!msg;$("vNoticeText").textContent=msg||"";if(msg)$("vNotice").scrollIntoView({block:"nearest"})}
 $("vDismiss").onclick=()=>vNotify();
 
@@ -172,13 +174,14 @@ async function showSource(){
 function vHint(){
  $("vHint").textContent=showing()?"Video gốc được trình duyệt kéo giãn để đặt cùng khung. Tạm dừng, chọn 100% rồi kéo vạch để soi chi tiết; phát chậm 0,25× để thấy nhấp nháy.":
   !v.playable?"Trình duyệt không phát được định dạng này nên chỉ hiện ảnh tĩnh. Video vẫn xử lý bình thường và kết quả là MP4 xem được.":
+  v.sample==="light"?"Clip mẫu giả lập quay dưới đèn điện 50 Hz: sọc sáng tối chạy dọc hình và độ sáng nhảy nhẹ. Bấm nút khử nhấp nháy để thử.":
   v.sample?"Clip mẫu được tạo từ ảnh NASA, thêm rung tay, nhiễu và nén H.264. Bấm nút phóng để thử.":
   "Khung xem chỉ phát đoạn sẽ xử lý. Kéo Bắt đầu và Độ dài để chọn đoạn khác.";
 }
 async function vPair(a,b){
  vPause();v.view="result";v.active=b==="original"?a:b;
  $("vBefore").value=a;$("vAfter").value=b;
- const name=id=>id==="original"?"Video gốc":vMethods[id][0],o=v.outputs;
+ const name=vName,o=v.outputs;
  for(const [node,id,other,side] of [[$("vLeftBadge"),a,b,"Trái"],[$("vRightBadge"),b,a,"Phải"]]){
   node.dataset.kind=id==="original"?"before":other==="original"?"after":"method";
   node.textContent=id==="original"?"Trước · Video gốc":(other==="original"?"Sau":side)+" · "+name(id);
@@ -206,37 +209,40 @@ function dropResults(){
 function estimate(){
  const i=v.info;if(!i||!v.clip)return 0;
  const mp=v.clip.width*v.clip.height/1e6,out=mp*v.scale**2,ai=usesAI()&&+$("vStrength").value>0;
- const n=Math.max(1,Math.round(vLength()*v.clip.fps));
- return i.start+n*(Math.max(ai?i.net*mp:0,v.chosen.includes("vsr_fusion")?i.fuse*out:0)+i.write*out*v.chosen.length)*i.speed;
+ const n=Math.max(1,Math.round(vLength()*v.clip.fps)),light=steady()?i.light*mp:0;
+ if(v.scale===1)return 1+n*(light+i.write*mp);
+ return i.start+n*(Math.max(ai?i.net*mp:0,v.chosen.includes("vsr_fusion")?i.fuse*out:0)+i.write*out*v.chosen.length+light)*i.speed;
 }
 const vTooBig=()=>!!v.clip&&v.clip.width*v.clip.height*v.scale**2>(v.info?.max_output||8294400);
 function vUpdate(){
- const c=v.clip,n=v.chosen.length,busy=vBusy();
+ const c=v.clip,n=v.chosen.length,busy=vBusy(),same=v.scale===1;
  $("vDims").value=c?dims(c.width*v.scale,c.height*v.scale)+" px":"";
  all("[data-vscale]").forEach(b=>pressed(b,+b.dataset.vscale===v.scale));
  pressed($("vSingle"),!v.multi);pressed($("vMulti"),v.multi);
  $("vMethods").classList.toggle("multi",v.multi);
  all("#vMethods .method").forEach(b=>pressed(b,v.chosen.includes(b.dataset.method)));
  $("vDescription").textContent=v.multi?"Hai cách AI dùng chung một lần chạy mạng, nên so sánh chỉ lâu hơn một chút.":vMethods[v.chosen[0]][2];
- $("vStrengthWrap").hidden=!usesAI();$("vStrengthValue").value=$("vStrength").value+"%";
- all("#videoTab aside button,#videoTab aside input,#vOpen,#vChoose,#vSample").forEach(el=>el.disabled=busy);
+ $("vMethodWrap").hidden=same;$("vStrengthWrap").hidden=!usesAI();$("vStrengthValue").value=$("vStrength").value+"%";
+ all("#videoTab aside button,#videoTab aside input,#vOpen,#vChoose,#vSample,#vSampleLight").forEach(el=>el.disabled=busy);
+ if(same){$("vLight").checked=true;$("vLight").disabled=true}
+ $("vLightNote").textContent=same?"Giữ nguyên kích thước, chỉ san đều độ sáng. Muốn phóng to thì chọn ×2 hoặc ×4.":"Bật khi độ sáng nhảy liên tục hoặc có sọc sáng tối chạy qua hình, như quay dưới đèn LED.";
  if(c){
   const s=vStart(),l=vLength(),end=Math.min(c.duration,s+l);
   $("vStartValue").value=clock(s);$("vLengthValue").value=comma(l)+" giây";
-  $("vPart").textContent=Math.round((end-s)*c.fps)+" khung hình"+(v.info&&!vTooBig()?", chạy trên "+(v.info.gpu?"GPU ":"")+v.info.device+".":".");
+  $("vPart").textContent=Math.round((end-s)*c.fps)+" khung hình"+(v.info&&!vTooBig()?", chạy trên "+(same?"CPU":(v.info.gpu?"GPU ":"")+v.info.device)+".":".");
   $("vEstimate").textContent=v.info&&!vTooBig()?"Ước tính "+span(estimate())+".":"";
  }
  const image=!!state.job,zero=usesAI()&&+$("vStrength").value===0;
  $("vAlert").hidden=!(vTooBig()||image||zero);
- $("vAlert").textContent=vTooBig()?"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px.":image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
- $("vRunLabel").textContent=v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale+" bằng "+vMethods[v.chosen[0]][0];
- $("vRun").disabled=busy||!c||vTooBig()||image||v.multi&&n<2;
+ $("vAlert").textContent=vTooBig()?(same?"Video quá lớn. Kết quả tối đa là 4K (3840 × 2160 px).":"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px."):image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
+ $("vRunLabel").textContent=same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale+" bằng "+vMethods[v.chosen[0]][0];
+ $("vRun").disabled=busy||!c||vTooBig()||image||!same&&v.multi&&n<2;
  $("vBench").disabled=busy||!c||image;
- $("vBenchInfo").textContent=v.sample?"Dùng bản sạch của clip mẫu làm chuẩn.":"Lấy tối đa 24 khung từ điểm bắt đầu làm chuẩn, làm xấu rồi phóng lại. Nên chọn video nét.";
+ $("vBenchInfo").textContent=same?"Lấy tối đa 48 khung"+(v.sample?" bản sạch của clip mẫu":" từ điểm bắt đầu")+" làm chuẩn, giả lập đèn nhấp nháy rồi khử. Nên chọn video có ánh sáng ổn định.":steady()?"Phép đo này chỉ đo phần phóng. Muốn đo khử nhấp nháy, chọn Giữ 1×.":v.sample?"Dùng bản sạch của clip mẫu làm chuẩn.":"Lấy tối đa 24 khung từ điểm bắt đầu làm chuẩn, làm xấu rồi phóng lại. Nên chọn video nét.";
  for(const id of ["vPlay","vPrev","vNext","vTimeline","vSpeed","vMute"])$(id).disabled=!c||id==="vPlay"&&!v.playable&&!showing();
  $("vMute").hidden=!c?.audio;$("vMuteIcon").setAttribute("href",v.sound?"#sound":"#mute");
  $("vMute").setAttribute("aria-label",v.sound?"Tắt tiếng":"Bật tiếng");$("vMute").title=v.sound?"Tắt tiếng":"Bật tiếng";
- $("vSample").hidden=v.sample;
+ $("vSample").hidden=v.sample==="plain";$("vSampleLight").hidden=v.sample==="light";
  $("vTabNote").textContent=v.job?(v.percent==null?" · …":" · "+v.percent+"%"):"";
 }
 for(const [id,[name,family,text]] of Object.entries(vMethods)){
@@ -247,7 +253,10 @@ for(const [id,[name,family,text]] of Object.entries(vMethods)){
 }
 $("vSingle").onclick=()=>{if(v.multi){v.multi=false;v.chosen=[v.chosen[0]||"vsr_fusion"];vUpdate()}};
 $("vMulti").onclick=()=>{if(!v.multi){v.multi=true;v.chosen=Object.keys(vMethods);vUpdate()}};
-all("[data-vscale]").forEach(b=>b.onclick=()=>{v.scale=+b.dataset.vscale;vUpdate()});
+// At 1× the box is ticked and locked; leaving 1× brings back the user's own choice.
+let lightChoice=false;
+$("vLight").onchange=()=>{lightChoice=$("vLight").checked;vUpdate()};
+all("[data-vscale]").forEach(b=>b.onclick=()=>{v.scale=+b.dataset.vscale;$("vLight").checked=lightChoice;vUpdate()});
 $("vStrength").oninput=vUpdate;
 const tenths=x=>Math.max(0,Math.floor(x*10+1e-6)/10);
 // Both sliders move freely: the one being dragged shortens or shifts the other.
@@ -260,7 +269,7 @@ function part(e){
 }
 $("vStart").oninput=$("vLength").oninput=part;
 function vDefaults(){
- Object.assign(v,vNew());$("vStrength").value=50;
+ Object.assign(v,vNew());$("vStrength").value=50;$("vLight").checked=lightChoice=false;
  if(v.clip){
   const most=Math.min(v.info?.max_seconds||20,Math.max(.1,tenths(v.clip.duration))),least=Math.min(1,most);
   Object.assign($("vLength"),{min:least,max:most,value:Math.min(5,most)});
@@ -276,7 +285,7 @@ async function answer(resp){
  return data;
 }
 const vError=e=>e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message;
-async function openVideo(file){
+async function openVideo(file,light=false){
  if(vBusy())return;
  if(file&&tab!=="video")showTab("video",false);
  vNotify();vPause();v.opening=true;$("vProgress").hidden=false;$("vCancel").hidden=true;
@@ -287,21 +296,24 @@ async function openVideo(file){
   if(file){
    const body=new FormData();body.append("video",file);
    clip=await answer(await fetch("/api/video/open",{method:"POST",body}));
-  }else clip=await answer(await fetch("/api/video/sample",{method:"POST"}));
+  }else{
+   const body=new FormData();if(light)body.append("flicker","1");
+   clip=await answer(await fetch("/api/video/sample",{method:"POST",body}));
+  }
   const data=file||await fetch("/api/video/clip/"+clip.id+"/file").then(r=>r.blob());
   dropResults();if(v.clip)URL.revokeObjectURL(v.clip.url);
-  v.clip={...clip,url:URL.createObjectURL(data),name:file?file.name:"nasa-clip-mau.mp4"};v.sample=!file;v.frame=0;
-  $("vFileName").textContent=file?file.name:"NASA · Clip mẫu";
+  v.clip={...clip,url:URL.createObjectURL(data),name:file?file.name:light?"nasa-clip-nhap-nhay.mp4":"nasa-clip-mau.mp4"};v.sample=file?"":light?"light":"plain";v.frame=0;
+  $("vFileName").textContent=file?file.name:light?"NASA · Clip nhấp nháy":"NASA · Clip mẫu";
   $("vFileMeta").textContent=[dims(clip.width,clip.height)+" px",comma(clip.fps,clip.fps%1?2:0)+" fps",clock(clip.duration),bytes(data.size),clip.audio?"có tiếng":"không tiếng",clip.hdr&&"HDR "+clip.hdr+" → SDR"].filter(Boolean).join(" · ");
-  const keep={chosen:v.chosen,multi:v.multi,scale:v.scale},strength=$("vStrength").value;
-  vDefaults();Object.assign(v,keep);$("vStrength").value=strength;
+  const keep={chosen:v.chosen,multi:v.multi,scale:light?1:v.scale},strength=$("vStrength").value,wanted=light||lightChoice;
+  vDefaults();Object.assign(v,keep);$("vStrength").value=strength;$("vLight").checked=lightChoice=wanted;
   vZoom(0);await showSource();
  }catch(e){vNotify(vError(e))}
  finally{v.opening=false;$("vProgress").hidden=true;$("vCancel").hidden=false;vUpdate()}
 }
 $("vOpen").onclick=$("vChoose").onclick=()=>$("vFile").click();
 $("vFile").onchange=e=>{if(e.target.files[0])openVideo(e.target.files[0]);e.target.value=""};
-$("vSample").onclick=()=>openVideo();
+$("vSample").onclick=()=>openVideo();$("vSampleLight").onclick=()=>openVideo(null,true);
 
 // --- Running ------------------------------------------------------------
 function vBar(share){$("vMeter").hidden=share==null;$("vMeter").firstElementChild.style.width=100*(share||0)+"%"}
@@ -325,7 +337,7 @@ async function follow(id,label){
 async function vWork(path,values,label,finish){
  const id=crypto.randomUUID().replaceAll("-","");
  vNotify();vPause();v.job=id;v.percent=null;$("vProgress").hidden=false;$("vCancel").disabled=false;vBar(null);
- $("vProgressText").textContent=usesAI()?"Đang nạp mô hình AI…":label+"…";vUpdate();
+ $("vProgressText").textContent=path==="run"&&steady()?"Đang đo độ sáng từng khung…":usesAI()?"Đang nạp mô hình AI…":label+"…";vUpdate();
  try{
   const body=new FormData();
   for(const [k,x] of Object.entries({id:v.clip.id,job:id,scale:v.scale,strength:+$("vStrength").value/100,start:vStart(),...values}))body.append(k,x);
@@ -337,20 +349,21 @@ async function vWork(path,values,label,finish){
 }
 $("vRun").onclick=()=>{
  if($("vRun").disabled)return;
- const scale=v.scale,ordered=Object.keys(vMethods).filter(m=>v.chosen.includes(m));
- vWork("run",{length:vLength(),methods:ordered.join(",")},"Đang phóng",async(r,id)=>{
+ const scale=v.scale,light=steady(),ordered=scale===1?["deflicker"]:Object.keys(vMethods).filter(m=>v.chosen.includes(m));
+ vWork("run",{length:vLength(),methods:ordered.join(","),deflicker:light?1:0},scale===1?"Đang khử nhấp nháy":"Đang phóng",async(r,id)=>{
   const files=new Map();
   for(const name of ["original",...ordered]){
    const resp=await fetch("/api/video/job/"+id+"/"+name+".mp4");if(!resp.ok)throw Error("Không tải được kết quả "+name+".");
    const blob=await resp.blob();files.set(name,{url:URL.createObjectURL(blob),size:blob.size});
   }
   dropResults();v.outputs={...r,scale,files};v.frame=0;
-  for(const id of ["vBefore","vAfter"])$(id).replaceChildren(...[...files.keys()].map(k=>new Option(k==="original"?"Video gốc":vMethods[k][0],k)));
+  for(const id of ["vBefore","vAfter"])$(id).replaceChildren(...[...files.keys()].map(k=>new Option(vName(k),k)));
   for(const m of ordered){
-   const b=make("button",vMethods[m][0]);b.dataset.result=m;b.append(make("small",bytes(files.get(m).size)));
+   const b=make("button",vName(m));b.dataset.result=m;b.append(make("small",bytes(files.get(m).size)));
    b.onclick=()=>vPair(showing()&&$("vBefore").value!==m?$("vBefore").value:"original",m);$("vChips").append(b);
   }
-  $("vRunMeta").textContent="Xử lý "+r.frames+" khung trong "+(r.seconds>=90?comma(r.seconds/60)+" phút":comma(r.seconds)+" giây")+" bằng "+(r.device==="CPU"?"CPU":"GPU "+r.device)+".";
+  $("vRunMeta").textContent="Xử lý "+r.frames+" khung trong "+(r.seconds>=90?comma(r.seconds/60)+" phút":comma(r.seconds)+" giây")+" bằng "+(r.device==="CPU"?"CPU":"GPU "+r.device)+"."+
+   (r.flicker==null?"":r.flicker<.01?" Video gần như không nhấp nháy (độ sáng lệch trung bình "+comma(100*r.flicker)+"%), nên hầu như không có gì thay đổi.":" Đã san phần độ sáng nhấp nháy, trung bình "+comma(100*r.flicker)+"% mỗi khung.");
   await vPair("original",ordered[0]);
   if(tab==="video"&&matchMedia("(max-width:915px)").matches)$("vStage").scrollIntoView({block:"start",behavior:"smooth"});
  });
@@ -366,11 +379,11 @@ addEventListener("beforeunload",e=>{if(v.job)e.preventDefault()});
 let vCsvUrl;
 function showVideoReport(r){
  const p=r.protocol;
- $("vProtocol").textContent="Lấy "+r.frames+" khung "+dims(r.reference.width,r.reference.height)+" px làm chuẩn"+(v.sample?" (bản sạch của clip mẫu)":"")+". Làm mờ σ="+comma(p.blur_sigma)+", thu nhỏ "+r.scale+" lần, thêm nhiễu σ="+comma(p.noise_sigma,0)+", nén H.264 CRF "+p.h264_crf+", rồi phóng lại từ "+dims(r.degraded.width,r.degraded.height)+" px. Độ mạnh AI "+Math.round(100*r.strength)+"%.";
+ $("vProtocol").textContent=r.scale===1?"Lấy "+r.frames+" khung "+dims(r.reference.width,r.reference.height)+" px làm chuẩn"+(v.sample?" (bản sạch của clip mẫu)":"")+". Giả lập đèn điện 50 Hz với độ sáng dao động ±"+Math.round(100*p.lamp)+"%, phơi sáng lệch ngẫu nhiên σ="+Math.round(100*p.exposure_sigma)+"%, nhiễu σ="+comma(p.noise_sigma,0)+", nén H.264 CRF "+p.h264_crf+", rồi khử nhấp nháy.":"Lấy "+r.frames+" khung "+dims(r.reference.width,r.reference.height)+" px làm chuẩn"+(v.sample?" (bản sạch của clip mẫu)":"")+". Làm mờ σ="+comma(p.blur_sigma)+", thu nhỏ "+r.scale+" lần, thêm nhiễu σ="+comma(p.noise_sigma,0)+", nén H.264 CRF "+p.h264_crf+", rồi phóng lại từ "+dims(r.degraded.width,r.degraded.height)+" px. Độ mạnh AI "+Math.round(100*r.strength)+"%.";
  const best={psnr:Math.max(...r.items.map(i=>i.psnr??-1)),ssim:Math.max(...r.items.map(i=>i.ssim??-1)),flicker:Math.min(...r.items.map(i=>i.flicker))};
  const csv=["method,scale,strength,frames,reference_w,reference_h,degraded_w,degraded_h,noise_sigma,h264_crf,psnr_db,ssim,flicker"];
  $("vRows").replaceChildren(...r.items.map(i=>{
-  const row=make("tr");row.append(make("td",vMethods[i.method][0]));
+  const row=make("tr");row.append(make("td",i.method==="original"?"Trước khi khử":vName(i.method)));
   for(const [k,d] of [["psnr",2],["ssim",4],["flicker",2]]){const cell=make("td",i[k]==null?"—":i[k].toFixed(d));if(i[k]===best[k])cell.className="best";row.append(cell)}
   csv.push([i.method,r.scale,r.strength,r.frames,r.reference.width,r.reference.height,r.degraded.width,r.degraded.height,p.noise_sigma,p.h264_crf,i.psnr,i.ssim,i.flicker].join(","));
   return row;
