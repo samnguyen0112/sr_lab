@@ -1,7 +1,7 @@
 "use strict";
 /* Runs on the phone, beside the page. Pages and photos still go straight to the computer. When it cannot
    be reached, this says so instead of leaving a blank screen. Photos picked in Android's share menu wait
-   here until the page takes them (sharedFiles in index.html), also while the computer is off. */
+   here until the page takes them (sharedFiles in main.js), also while the computer is off. */
 const SHARED="sr-lab-shared";
 addEventListener("install",()=>skipWaiting());
 addEventListener("activate",e=>e.waitUntil(clients.claim()));

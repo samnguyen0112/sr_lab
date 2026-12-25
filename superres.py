@@ -93,7 +93,7 @@ def load_network(denoise: float = 1.) -> Network:
 
 
 def output_size(h: int, w: int, scale: float) -> tuple[int, int]:
-    """Height and width after enlarging. web/index.html rounds the same way."""
+    """Height and width after enlarging. web/main.js rounds the same way."""
     return int(h*scale+.5), int(w*scale+.5)
 
 

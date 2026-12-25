@@ -136,6 +136,21 @@ class PageTests(unittest.TestCase):
             page = reply.get_data(as_text=True)
         self.assertLess(page.index('src="/phone.js"'), page.index('src="/video.js"'))
 
+    def test_style_and_main_script_are_files_of_their_own(self):
+        client = app.test_client()
+        for path, kind in (('/style.css', 'text/css'), ('/main.js', 'text/javascript')):
+            with client.get(path) as reply:
+                self.assertEqual((reply.status_code, reply.mimetype), (200, kind))
+                # A phone would go on using an old copy beside a new page otherwise.
+                self.assertEqual(reply.headers['Cache-Control'], 'no-store')
+                self.assertEqual(reply.headers['X-Content-Type-Options'], 'nosniff')
+        page = client.get('/').get_data(as_text=True)
+        self.assertNotIn('<style', page)
+        self.assertLess(page.index('href="/style.css"'), page.index('</head>'))
+        # The scripts share their names, so main.js, which the others build on, comes first.
+        self.assertEqual(re.findall(r'<script src="/(\w+)\.js"></script>', page),
+                         ['main', 'phone', 'video', 'batch', 'area', 'crop', 'map', 'resume'])
+
 
 class ChangeTests(unittest.TestCase):
     """The page says so when a result can hardly be told from the photo."""

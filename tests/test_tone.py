@@ -164,10 +164,11 @@ class ToneTests(unittest.TestCase):
         self.assertNotEqual(info['method'], 'tone')
 
     def test_page_offers_it_but_does_not_score_it(self):
-        page = app.test_client().get('/').get_data(as_text=True)
-        self.assertIn(' tone:["Sáng & màu"', page)
+        with app.test_client().get('/main.js') as reply:
+            script = reply.get_data(as_text=True)
+        self.assertIn(' tone:["Sáng & màu"', script)
         for name in ('presets', 'excludeBenchmark'):
-            line = next(s for s in page.splitlines() if s.startswith(f'const {name}='))
+            line = next(s for s in script.splitlines() if s.startswith(f'const {name}='))
             self.assertIn('"tone"', line)
 
 

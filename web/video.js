@@ -430,4 +430,4 @@ function showVideoReport(r){
 }
 
 playIcon();vUpdate();
-if(location.hash==="#video")showTab("video",false); // its sample opens once nothing is left to bring back (index.html)
+if(location.hash==="#video")showTab("video",false); // its sample opens once nothing is left to bring back (main.js)

@@ -212,10 +212,11 @@ class ShadowTests(unittest.TestCase):
             np.testing.assert_array_equal(np.array(im), restore_image(under(self.photo, 2), 'shadows', info['strength']))
         # Not a restoration: there is no reference to score it against.
         self.assertEqual(send('/api/benchmark', methods='shadows').status_code, 400)
-        page = app.test_client().get('/').get_data(as_text=True)
-        self.assertIn(' shadows:["Nâng vùng tối"', page)
+        with app.test_client().get('/main.js') as reply:
+            script = reply.get_data(as_text=True)
+        self.assertIn(' shadows:["Nâng vùng tối"', script)
         for name in ('presets', 'excludeBenchmark'):
-            line = next(s for s in page.splitlines() if s.startswith(f'const {name}='))
+            line = next(s for s in script.splitlines() if s.startswith(f'const {name}='))
             self.assertIn('"shadows"', line)
 
 

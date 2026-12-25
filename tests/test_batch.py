@@ -149,8 +149,10 @@ class BatchTests(unittest.TestCase):
         reply.close()
         page = self.client.get('/').get_data(as_text=True)
         self.assertIn('src="/batch.js"', page)
+        with self.client.get('/main.js') as reply:
+            script += reply.get_data(as_text=True)
         ids = set(re.findall(r'\bid="(\w+)"', page))
-        self.assertLessEqual(set(re.findall(r'\$\("(\w+)"\)', script+page)), ids)
+        self.assertLessEqual(set(re.findall(r'\$\("(\w+)"\)', script)), ids)
 
 
 if __name__ == '__main__':

@@ -108,7 +108,7 @@ class OpenTests(unittest.TestCase):
         self.assertEqual(post('/api/restore', data, 'a.jpg', method='deblock', strength='0').status_code, 400)
         with Image.open(BytesIO(post('/api/open', data, 'a.jpg').data)) as im:
             small = np.array(im)
-        self.assertEqual(small.shape[:2], (4605, 3474))  # sizeFor(4300, 5700) in index.html gives the same
+        self.assertEqual(small.shape[:2], (4605, 3474))  # sizeFor(4300, 5700) in web/main.js gives the same
         box = (300, 500, 900, 1100)
         for fields, want in (({}, small), ({'crop': ','.join(map(str, box))}, small[500:1100, 300:900])):
             with self.subTest(fields):

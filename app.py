@@ -94,7 +94,12 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/<any(phone,video,batch,area,crop,map,resume,sw):name>.js')
+@app.get('/style.css')
+def style():
+    return send_file(ROOT/'web'/'style.css',mimetype='text/css')
+
+
+@app.get('/<any(main,phone,video,batch,area,crop,map,resume,sw):name>.js')
 def script(name):
     return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
 
@@ -183,7 +188,7 @@ def read_image(shrink=False):
         g.shrunk = fit < 1
         meta = capture_date(src)
         src = ImageOps.exif_transpose(src)
-        w,h = [max(1,int(n*fit)) for n in src.size] if fit < 1 else src.size  # sizeFor in index.html
+        w,h = [max(1,int(n*fit)) for n in src.size] if fit < 1 else src.size  # sizeFor in web/main.js
         g.full = 0 if crop is None else w*h
         part = None if crop is None else read_crop(crop,h,w)
         if part and fit == 1:  # before the conversions below, which then have less to do
