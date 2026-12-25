@@ -47,6 +47,21 @@ Chuẩn bị: chạy lại `START-WINDOWS.bat` trên máy tính, bật Tailscale
 - [ ] **G1.** Chọn 5 ảnh, **Xử lý cả 5 ảnh**, rồi **Lưu 5 ảnh**: đủ 5 ảnh trong ứng dụng Ảnh.
 - [ ] **G2.** Bật **Chỗ đã đổi**, rồi chạm lần lượt các ảnh trong danh sách: bản đồ đổi theo từng ảnh.
 
+## I. Khóa máy, đổi ứng dụng, mất mạng (iPhone)
+
+Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
+
+- [ ] **I1.** Bấm chạy, khóa máy khoảng 10 giây rồi mở lại: trang tự lấy kết quả, không báo lỗi.
+- [ ] **I2.** Bấm chạy, sang ứng dụng khác khoảng 10 giây rồi quay lại: cũng vậy.
+- [ ] **I3.** Bấm chạy, bật chế độ máy bay 5 giây rồi tắt: hiện "Mất kết nối, đang nối lại…", sau đó ra kết quả.
+- [ ] **I4.** Chạy 5 ảnh, khóa máy giữa chừng rồi mở lại: danh sách chạy tiếp tới hết.
+- [ ] **I5.** Chạy ảnh lớn mà không chạm vào máy: màn hình không tự tắt. Thử cả trong Safari và khi mở từ biểu tượng.
+
+## K. Hạt phim
+
+- [ ] **K1.** Mục **Khác**, kéo **Hạt phim** lên 30% rồi chạy lại: ảnh có hạt mịn, dòng kết quả ghi **Hạt phim 30%**.
+- [ ] **K2.** Bấm **Chỉnh tiếp từ ảnh này**: thanh Hạt phim về **Tắt**, để hạt không bị thêm hai lần.
+
 ## H. Android (bỏ qua nếu không dùng)
 
 - [ ] **H1.** Trong Chrome, mở menu ⋮ rồi **Thêm vào màn hình chính** và chọn **Cài đặt**.

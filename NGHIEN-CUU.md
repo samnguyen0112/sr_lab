@@ -731,3 +731,41 @@ Trình duyệt tự so ảnh gốc với kết quả, nên không gửi thêm g�
 **Khi phóng to** có hai cách so. So ở cỡ ảnh gốc thì AI ×2 và ×4 chỉ hiện 1%, bằng bicubic, vì mạng phóng được sửa cho khớp với ảnh gốc ở cỡ đó. Vì vậy bản đồ so ở cỡ kết quả, với ảnh gốc được trình duyệt phóng thường: trên ảnh mẫu, bicubic 4–5%, AI ×2 10%, AI ×4 ở mức 100% là 13%. Trình duyệt nội suy khác bicubic của tool, nên phép phóng thường cũng không về 0; trên hai ảnh thật là 1–10%.
 
 Ảnh 12 MP mất khoảng 0,1 giây và ảnh phóng ×2 khoảng 0,35 giây trên máy tính. Chưa đo trên điện thoại.
+
+## 16. Hạt phim
+
+Hạt được thêm sau mọi bước khác, kể cả sau khi phóng, nên không bước nào khử nó đi. Hạt giống nhau ở ba kênh màu, mạnh nhất ở vùng sáng vừa (độ lệch chuẩn 24 mức xám ở 100%) và bằng 0 ở đen, trắng hẳn. Bán kính hạt là cạnh dài chia 3600, ít nhất 0,45 px, để ảnh lớn và ảnh nhỏ trông giống nhau khi xem vừa màn hình.
+
+- Xem ba ảnh thật ở 20, 40 và 70%: 20% chỉ thấy khi xem 100%, 40% thấy rõ mà mặt người vẫn ổn, 70% đã sạn trên da.
+- Ảnh 16 MP mất khoảng 0,6 giây. Một ảnh 5 MP lưu JPG tăng từ 1,8 lên 2,6 MiB ở mức 40%.
+- Cùng một ảnh luôn ra cùng một hạt. Tự động không bao giờ tự bật, và `X-Changed` đo trước khi thêm hạt.
+
+## 17. Mô hình AI chuyên làm rõ chữ: đã thử, không đưa vào
+
+Khảo sát và đo ngày 2026-12-25. Trong các mô hình tìm được, chỉ [Restormer cho chữ mờ](https://huggingface.co/VaishV/RestormerForTextDeblurring) được tải và chạy thử.
+
+| Mô hình | Giấy phép | Dung lượng | Nhận xét |
+|---|---|---|---|
+| [Restormer cho chữ mờ](https://huggingface.co/VaishV/RestormerForTextDeblurring) | MIT | 105 MB | Học riêng trên chữ bị mờ. **Đã đo, xem dưới.** |
+| [DocRes](https://github.com/ZZZHANG-jx/DocRes) | MIT | 183 MB | Mô hình phục hồi tài liệu, có chế độ khử mờ nhưng đó không phải điểm mạnh. Chưa thử. |
+| [NAFNet của OpenCV](https://huggingface.co/opencv/deblurring_nafnet) | MIT | 92 MB | Học trên ảnh rung chung, không phải chữ. Chưa thử. |
+| [1x Focus](https://openmodeldb.info/models/1x-Focus) | CC BY-NC-SA | chưa tra | Khử mờ chung, không cho dùng thương mại. Chưa thử. |
+| [TiGeSR](https://huggingface.co/mxluocv/TiGeSR) | Apache 2.0 | trên 3 GB | Mô hình khuếch tán, quá nặng cho máy này. Chưa thử. |
+
+**Cách thử.** Trọng số được đổi sang OpenVINO và cho kết quả khớp với PyTorch (lệch lớn nhất 0,0003). Mô hình có tác dụng rõ nhất với chữ tối, nền sáng, cỡ nhỏ, nên được đo ở điều kiện thuận lợi nhất tìm được: đổi ảnh thành chữ tối trên nền trắng đều, thu còn 33% rồi phóng lại. Thu còn 25%, 42% hoặc chỉ đảo màu đều không hơn.
+
+Tỉ lệ ký tự Tesseract đọc sai, bỏ dấu tiếng Việt, cùng bộ đo với mục 13:
+
+| Cách | 24 trang giả lập | Riêng trang mờ 7 px (chữ sáng / tối) | Ảnh thật, trung bình 7 cỡ đọc | Chữ số sai (8 trang) |
+|---|---|---|---|---|
+| Không làm gì | 0,232 | 0,571 / 0,618 | 0,454 | 0,28 |
+| **Làm rõ chữ mờ 55%** (đang dùng) | 0,153 | 0,328 / 0,353 | **0,393** | **0,18** |
+| Restormer | **0,138** | 0,269 / 0,273 | 0,488 | 0,24 |
+| Làm rõ chữ mờ rồi Restormer | chỉ đo 8 trang: ngang nhau | – | 0,395 | 0,23 |
+
+**Vì sao không đưa vào.**
+- Trên ảnh thật, Restormer làm chữ khó đọc hơn cả khi để nguyên. Có thể vì điện thoại đã tăng nét và làm cháy sáng ảnh, khác với kiểu mờ mà nó học.
+- Nó có thể vẽ thành ký tự khác mà trông vẫn sắc nét: khi chạy thẳng trên một trang giả lập, "14:35" thành "14:36" và "the" thành "tho". Cách đang dùng không đoán chữ; nét dính thì vẫn dính.
+- Mỗi ô 256 × 256 mất 1,25 giây trên GPU của máy. Tám trang và ảnh thật mất 77 giây, còn cách đang dùng mất 12 giây.
+
+Giới hạn của phép đo: chỉ có một ảnh thật, và chữ số chỉ đếm trên 8 trang. Nếu thử lại, nên có thêm vài ảnh chữ mờ thật chụp bằng điện thoại.
