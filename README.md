@@ -19,9 +19,10 @@ Cài một lần:
 
 1. Cài [Tailscale](https://tailscale.com/download) trên máy tính và điện thoại, đăng nhập **cùng một tài khoản**.
 2. Trên máy tính, mở PowerShell mới và chạy `tailscale serve --bg 7860`. Lần đầu, lệnh có thể đưa một đường dẫn để bật HTTPS: mở ra và đồng ý. Tên máy tính sẽ nằm trong danh sách chứng chỉ công khai, nên nếu tên máy có thông tin riêng thì [đổi tên trong Tailscale](https://tailscale.com/docs/how-to/set-up-https-certificates) trước.
-3. Lệnh in ra địa chỉ dạng `https://ten-may.tail1234.ts.net`. Mở địa chỉ đó trên điện thoại và lưu vào màn hình chính.
+3. Lệnh in ra địa chỉ dạng `https://ten-may.tail1234.ts.net`. Mở địa chỉ đó trên điện thoại.
+4. Đưa SR Lab ra màn hình chính để mở như một ứng dụng: trên iPhone, dùng Safari, bấm **Chia sẻ** rồi **Thêm vào MH chính**; trên Android, dùng Chrome, mở menu ⋮ rồi **Thêm vào màn hình chính** (hoặc **Cài đặt ứng dụng**). Nếu đã thêm từ trước, xóa biểu tượng cũ rồi thêm lại để có biểu tượng mới.
 
-Những lần sau chỉ cần chạy tool trên máy tính và bật Tailscale trên điện thoại. Muốn ngắt hẳn: `tailscale serve --https=443 off`.
+Những lần sau chỉ cần chạy tool trên máy tính và bật Tailscale trên điện thoại. Khi chưa kết nối được, trang nói rõ là không tới được máy tính hay tool chưa chạy, rồi tự mở lại khi có kết nối. Muốn ngắt hẳn: `tailscale serve --https=443 off`.
 
 - **Xem ảnh:** ảnh nằm trên, thiết lập là hàng nút ngay dưới ảnh, bấm lại nút đang mở để thu gọn và nhường chỗ cho ảnh.
 

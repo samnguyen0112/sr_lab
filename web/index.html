@@ -7,7 +7,14 @@
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
 <title>SR Lab 4 · Phục hồi và phóng to ảnh, video</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="SR Lab">
+<script>
+// Through Tailscale only: on the computer, other tools may share this address.
+if(location.protocol==="https:")navigator.serviceWorker?.register("/sw.js").catch(()=>{});
+</script>
 <script>
 // Phones, small tablets held upright and phones on their side get the .phone layout (see phone.js).
 const phone=matchMedia("(max-width:700px),(max-width:915px) and (pointer:coarse),(max-height:500px) and (pointer:coarse)");
@@ -785,7 +792,7 @@ aside{padding:15px 17px}
 </div>
 </main>
 <dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
-<p class="touchonly"><b>Trên điện thoại:</b> kéo ngang trên ảnh để so trước/sau. Giữ ngón tay trên ảnh để xem ảnh gốc, nhả ra để xem trọn kết quả. Chụm hai ngón hoặc chạm hai lần để phóng, chạm một lần để xem toàn màn hình. Thiết lập nằm ở hàng nút dưới ảnh, bấm lại nút đang mở để thu gọn.</p>
+<p class="touchonly"><b>Trên điện thoại:</b> kéo ngang trên ảnh để so trước/sau. Giữ ngón tay trên ảnh để xem ảnh gốc, nhả ra để xem trọn kết quả. Chụm hai ngón hoặc chạm hai lần để phóng, chạm một lần để xem toàn màn hình. Thiết lập nằm ở hàng nút dưới ảnh, bấm lại nút đang mở để thu gọn. Để mở như một ứng dụng: trên iPhone, bấm Chia sẻ của Safari rồi <b>Thêm vào MH chính</b>; trên Android, mở menu của Chrome rồi <b>Thêm vào màn hình chính</b>.</p>
 <ol>
 <li><b>Chọn ảnh</b>, kéo thả hoặc dán từ clipboard. Ảnh được xử lý trong ứng dụng chạy trên máy của bạn.</li>
 <li><b>Nhiều ảnh cùng lúc:</b> chọn hoặc kéo thả nhiều tệp để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>. Mọi ảnh dùng chung một thiết lập; <b>Tự động</b> vẫn chọn cách riêng cho từng ảnh. Kết quả tự lưu vào một thư mục mới cho mỗi lượt chạy, ảnh gốc giữ nguyên. Bấm tên ảnh đã xong để so trước/sau, kể cả khi danh sách còn đang chạy. Trên điện thoại, xong cả lượt thì bấm <b>Lưu … ảnh</b> để đưa hết về máy.</li>

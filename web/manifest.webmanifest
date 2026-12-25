@@ -1,0 +1,17 @@
+{
+ "name": "SR Lab",
+ "short_name": "SR Lab",
+ "description": "Phục hồi và phóng to ảnh, video bằng máy tính của bạn",
+ "lang": "vi",
+ "id": "/",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#f1f3f0",
+ "theme_color": "#ffffff",
+ "icons": [
+  {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}

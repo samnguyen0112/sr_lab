@@ -1,5 +1,6 @@
 """Use from a phone: requests that arrive through `tailscale serve`, and single photos saved as JPG."""
 from io import BytesIO
+import json
 import unittest
 
 import numpy as np
@@ -20,6 +21,33 @@ def picture(mode='RGB', alpha=128):
     f = BytesIO()
     image.save(f, 'PNG', exif=exif)
     return f.getvalue()
+
+
+class HomeScreenTests(unittest.TestCase):
+    def get(self, path):
+        with app.test_client().get(path, base_url=PAGE) as reply:
+            self.assertEqual(reply.status_code, 200, path)
+            return reply.data, reply.mimetype
+
+    def test_icons_exist_in_the_sizes_the_manifest_promises(self):
+        data, kind = self.get('/manifest.webmanifest')
+        self.assertEqual(kind, 'application/manifest+json')
+        manifest = json.loads(data)
+        self.assertEqual((manifest['short_name'], manifest['display'], manifest['start_url']), ('SR Lab', 'standalone', '/'))
+        self.assertEqual({i.get('purpose', 'any') for i in manifest['icons']}, {'any', 'maskable'})
+        for icon in manifest['icons']+[{'src': '/apple-touch-icon.png', 'sizes': '180x180', 'type': 'image/png'}]:
+            data, kind = self.get(icon['src'])
+            with Image.open(BytesIO(data)) as image:
+                self.assertEqual((f'{image.width}x{image.height}', kind), (icon['sizes'], icon['type']))
+                if icon.get('purpose') == 'maskable' or 'apple' in icon['src']:
+                    self.assertEqual(image.mode, 'RGB')  # phones cut the shape themselves; holes would turn black
+
+    def test_page_names_them_and_the_helper_is_a_script_for_the_whole_site(self):
+        page = self.get('/')[0].decode()
+        for part in ('rel="manifest" href="/manifest.webmanifest"', 'rel="apple-touch-icon" href="/apple-touch-icon.png"',
+                     'location.protocol==="https:")navigator.serviceWorker'):
+            self.assertIn(part, page)
+        self.assertEqual(self.get('/sw.js')[1], 'text/javascript')
 
 
 class AccessTests(unittest.TestCase):

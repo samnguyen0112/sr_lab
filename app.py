@@ -73,9 +73,19 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/<any(phone,video,batch,area,crop):name>.js')
+@app.get('/<any(phone,video,batch,area,crop,sw):name>.js')
 def script(name):
     return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
+
+
+@app.get('/manifest.webmanifest')
+def manifest():
+    return send_file(ROOT/'web'/'manifest.webmanifest',mimetype='application/manifest+json')
+
+
+@app.get('/<any("icon-192","icon-512","icon-maskable","apple-touch-icon"):name>.png')
+def icon(name):
+    return send_file(ROOT/'web'/f'{name}.png',mimetype='image/png')
 
 
 @app.get('/api/sample')
