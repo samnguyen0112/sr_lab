@@ -369,12 +369,10 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
     Pages of print are the exception: there JPEG marks and faint grain are worth removing.
     """
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
-    if is_print(gray):
-        noise=page_noise(gray)
-        if noise>=PAGE_SOILED:
-            return "ml_denoise",_page_strength(noise),{}
-        return ("letters",LETTERS_STRENGTH,{}) if needs_letters(gray) else ("",0.,{})
-    noise=float(np.median([_noise(p) for p in _crops(gray)]))
+    printed=is_print(gray)
+    noise=page_noise(gray) if printed else float(np.median([_noise(p) for p in _crops(gray)]))
+    if printed and noise>=PAGE_SOILED:
+        return "ml_denoise",_page_strength(noise),{}
     if noise>=NOISE_HEAVY:
         if _grainless(rgb):
             return "",0.,{}
@@ -384,6 +382,8 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
         return "deblur",SHAKE_STRENGTH,{"motion":float(motion["length"]),"angle":float(motion["angle"])}
     if needs_letters(gray):
         return "letters",LETTERS_STRENGTH,{}
+    if printed:
+        return "",0.,{}
     dose,_=grain_dose(rgb,gray)
     return ("ml_denoise",dose,{}) if dose else ("",0.,{})
 

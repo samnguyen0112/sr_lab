@@ -797,6 +797,6 @@ Dưới 2,5 thì chỉ chỉnh nhẹ như trang sạch. Từ đó trở lên th�
 | Hạt σ 5 | 34,63 / 0,9780 | **39,81 / 0,9978** |
 | Hạt σ 10 | 32,62 / 0,9639 | **35,12 / 0,9958** |
 
-**Trước khi phóng ×2** cũng dùng cùng mức đó. Trước đây trang nén được phóng luôn. Đo với AI 55% trên 4 trang, SSIM khi phóng luôn → khi khử ở mức gần nhất: Q85 0,927 → 0,957 (mức 0,20), Q70 0,883 → 0,954 (0,50), Q40 0,832 → 0,927 (0,50), hạt σ 10 0,933 → 0,961 (0,35).
+**Trước khi phóng ×2** cũng dùng cùng mức đó. Trước đây trang nén được phóng luôn. Đo với AI 55% trên 4 trang, SSIM khi phóng luôn → khi khử ở mức gần nhất: Q85 0,927 → 0,957 (mức 0,20), Q70 0,883 → 0,954 (0,50), Q40 0,832 → 0,927 (0,50), hạt σ 10 0,933 → 0,961 (0,35). Trang chữ sạch nhưng rung theo đường thẳng thì vẫn được Khử mờ trước khi phóng, như ở 1×.
 
 **Giới hạn.** Chỉ đo trên trang dựng bằng máy; chưa có ảnh chụp trang giấy thật. Trang chữ rất nhỏ chụp nghiêng khoảng 3° thì vẫn đi đường cũ. Trong 34 ảnh thật không ảnh nào giống trang chữ, nên kết quả của chúng không đổi. Trang nén rất nặng (Q20) vẫn được khử nhẹ hơn mức tốt nhất.

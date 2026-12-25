@@ -58,6 +58,7 @@ Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
 - [ ] **I5.** Chạy ảnh lớn mà không chạm vào máy: màn hình không tự tắt. Thử cả trong Safari và khi mở từ biểu tượng.
 - [ ] **I6.** Bấm chạy một ảnh, vuốt bỏ hẳn SR Lab rồi mở lại ngay: ảnh và thiết lập trở lại, rồi ra kết quả.
 - [ ] **I7.** Làm như I6 khi đang chạy 5 ảnh: danh sách trở lại và tự chạy tiếp.
+- [ ] **I8.** Làm như I6 với ảnh lớn, rồi bấm **Dừng** khi trang đang chạy tiếp: dừng ngay, chạy lượt khác được liền.
 
 ## K. Hạt phim
 

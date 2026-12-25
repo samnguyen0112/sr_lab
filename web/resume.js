@@ -3,7 +3,7 @@
    the settings and the tickets of the last run therefore stay on the phone for an hour, so that the page can
    go on with it and fetch what the computer finished meanwhile (replies.py). */
 const KEPT="sr-lab-run",KEPT_MS=60*60*1000;
-const keep={on:touch&&remote&&"caches" in globalThis,note:null,files:null,step:"",old:{},queue:Promise.resolve()};
+const keep={on:touch&&remote&&"caches" in globalThis,note:null,files:null,step:"",old:{},job:"",queue:Promise.resolve()};
 const keepFields=["strength","filmAmount","denoise","blur","motion","angle","first","firstStrength","format"];
 
 function keepLater(work){
@@ -13,6 +13,7 @@ function keepLater(work){
 function keepRun(kind,more){
  // A run starts: "photo", "list" or "video", whose file is on the computer already.
  if(!keep.on)return;
+ if(kind==="photo"&&keep.note?.kind==="list")return; // one photo of an open list is tried: the list matters more
  if(kind==="photo"&&isDemo())return keepForget();
  const src=state.source,files=kind==="list"?batch.items.map(i=>i.file):kind==="photo"?[src.file,...(src.origin?[src.origin]:[])]:[];
  const same=keep.files&&files.length===keep.files.length&&files.every((f,i)=>f===keep.files[i]),marks=kind==="photo"&&areaActive()?area.mask.slice():null;
@@ -35,8 +36,12 @@ function keepNote(){
  const text=JSON.stringify(note);
  keepLater(async()=>(await caches.open(KEPT)).put("/run/note",new Response(text)));
 }
+function keepJob(){
+ // The computer still knows an interrupted run by its old id, which Stop and the percentage need.
+ const id=keep.job||crypto.randomUUID();keep.job="";return id;
+}
 const keepStep=id=>{keep.step=id}; // the method or photo that the next request is for
-function keepTicket(ticket){if(keep.note&&keep.step){keep.note.tickets[keep.step]=ticket;keepNote()}}
+function keepTicket(ticket){if(keep.note&&!keep.note.done&&keep.step){keep.note.tickets[keep.step]=ticket;keepNote()}}
 function keepOld(){
  // The ticket this step had before the page was thrown away.
  const ticket=keep.old[keep.step];delete keep.old[keep.step];
@@ -49,6 +54,14 @@ function keepForget(){
  keep.note=keep.files=null;keepLater(()=>caches.delete(KEPT));
 }
 
+async function keepAside(){
+ // Photos shared from another app come first. A video goes on beside them; a photo run would only be in the way.
+ const note=keep.on&&await caches.match("/run/note",{cacheName:KEPT}).then(r=>r?.json());
+ if(!note)return "";
+ if(note.kind==="video"&&Date.now()-note.at<=KEPT_MS)return recallVideo(note);
+ if(!note.done&&note.job){const body=new FormData();body.append("job",note.job);navigator.sendBeacon("/api/cancel",body)}
+ keepForget();return "";
+}
 async function recall(){
  // Bring back what the last run left. Returns what to tell the user, if anything.
  if(!keep.on||!await caches.has(KEPT))return "";
@@ -61,14 +74,14 @@ async function recall(){
  state.multi=note.multi;setScale(note.scale);
  Object.assign(state,{chosen:note.chosen,moving:note.moving,denoiseAuto:note.denoiseAuto});
  for(const k of keepFields)$(k).value=note.fields[k];
- keep.files=files;keep.old=note.tickets;
+ keep.files=files;keep.old=note.tickets;keep.job=note.job||"";
  if(note.kind==="list"){
   await addPhotos(note.list.map(i=>files[i.n]));
   batch.items.forEach((item,k)=>Object.assign(item,{id:note.list[k].id,saved:note.list[k].saved,error:note.list[k].error}));
   Object.assign(batch,note.batch,{seq:Math.max(...batch.items.map(i=>i.id))});
   showSaved(batch.items[0]);update();
   if(!note.done&&batch.items.some(i=>batchState(i,batchKey())==="wait"))runBatch();
-  else if(toPhone&&!android)fetchShare();
+  else{keep.old={};keep.job="";if(toPhone&&!android)fetchShare()}
   return "";
  }
  if(!await load(files[0],true,files[1]&&{origin:files[1],steps:note.steps}))return "";
@@ -78,8 +91,8 @@ async function recall(){
   Object.assign(area,{on:true,w,h,mask});$("areaCanvas").width=w;$("areaCanvas").height=h;areaChanged();
  }
  update();
- const there=async ticket=>(await fetch("/api/reply/"+ticket,{method:"HEAD"}).catch(()=>null))?.status===200,tickets=Object.values(note.tickets);
- if(!note.done||tickets.length&&(await Promise.all(tickets.map(there))).every(Boolean)){run(false);return ""}
- keep.old={};
+ const there=async ticket=>(await fetch("/api/reply/"+ticket,{method:"HEAD"}).catch(()=>null))?.status,tickets=Object.values(note.tickets);
+ if(!note.done||tickets.length&&(await Promise.all(tickets.map(there))).every(s=>s===200||s===202)){run(false);return ""}
+ keep.old={};keep.job="";
  return "Trang vừa được tải lại. Ảnh và thiết lập đã mở lại; bấm chạy để có kết quả.";
 }

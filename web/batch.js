@@ -135,8 +135,7 @@ async function runBatch(){
  if(!todo.length){todo=[...batch.items];batch.id=""}
  if(!batch.id||batch.key!==key)Object.assign(batch,{id:crypto.randomUUID(),key,folder:null});
  for(const item of todo)item.saved=item.error=null;
- keepRun("list");
- const controller=new AbortController(),signal=controller.signal;controller.id=crypto.randomUUID();
+ const controller=new AbortController(),signal=controller.signal;controller.id=keepJob();keepRun("list",{job:controller.id});
  if(phone.matches)openPanel(views.photo,"");
  state.job=controller;batch.running=true;batch.left=0;$("progress").hidden=false;
  let since;light(true);
@@ -172,7 +171,7 @@ async function runBatch(){
 $("batchRun").onclick=()=>batch.running?$("cancel").click():runBatch();
 $("batchKeep").onclick=keepResults;
 $("batchAdd").onclick=()=>$("file").click();
-$("batchClose").onclick=()=>{Object.assign(batch,{items:[],shown:null,id:"",folder:null});$("batchList").replaceChildren();keepForget();update()};
+$("batchClose").onclick=()=>{Object.assign(batch,{items:[],shown:null,id:"",folder:null});$("batchList").replaceChildren();if(keep.note?.kind!=="video")keepForget();update()};
 $("batchShow").onclick=async()=>{
  const r=await fetch("/api/batch/"+batch.folder.id+"/show",{method:"POST"}).catch(()=>null);
  if(!r?.ok)notify("Không mở được thư mục "+batch.folder.path+". Có thể nó đã bị xóa hoặc đổi tên.");

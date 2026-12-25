@@ -332,7 +332,7 @@ async function follow(id,label){
   await new Promise(r=>setTimeout(r,400));
   let r,s;
   try{r=await reach("/api/video/job/"+id,{signal:AbortSignal.timeout?.(15000)});if(r.ok)s=await r.json();lost=0}
-  catch(e){if(++lost>(remote?300:25))throw e;if(lost===5)$("vProgressText").textContent="Mất kết nối, đang nối lại…";continue} // a long run should survive a phone that locks
+  catch(e){if(++lost>(remote?300:25))throw TypeError(e.message);if(lost===5)$("vProgressText").textContent="Mất kết nối, đang nối lại…";continue} // a long run should survive a phone that locks
   if(r.status===404)throw Error("SR Lab đã được mở lại nên lượt chạy này không còn. Hãy mở lại video rồi chạy lại.");
   if(!r.ok)await answer(r);
   if(s.state==="done")return s.result;
@@ -354,11 +354,12 @@ async function vWork(path,values,label,finish,going){
  try{
   const body=new FormData();
   for(const [k,x] of Object.entries({id:v.clip.id,job:id,scale:v.scale,strength:+$("vStrength").value/100,start:vStart(),...values}))body.append(k,x);
-  if(path==="run")keepRun("video",{job:id,clip:v.clip,sample:v.sample,view:{scale:v.scale,chosen:v.chosen,multi:v.multi},ordered:values.methods.split(","),fields:Object.fromEntries(vFields.map(k=>[k,$(k).value])),light:$("vLight").checked,lightChoice});
+  const mine=()=>path==="run"&&keepRun("video",{job:id,clip:v.clip,sample:v.sample,view:{scale:v.scale,chosen:v.chosen,multi:v.multi},ordered:values.methods.split(","),fields:Object.fromEntries(vFields.map(k=>[k,$(k).value])),light:$("vLight").checked,lightChoice});
   if(!going)await answer(await fetch("/api/video/"+path,{method:"POST",body}));
+  mine(); // not before: a refused run must not take the place of the one going on
   const result=await follow(id,label);
   v.job=null;await finish(result,id);if(path==="run")keepDone();
- }catch(e){vNotify(vError(e));if(path==="run"&&!(e instanceof TypeError))keepForget()}
+ }catch(e){vNotify(vError(e));if(keep.note?.job===id&&!(e instanceof TypeError))keepForget()}
  finally{light(false);v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate()}
 }
 const vShow=(scale,ordered)=>async(r,id)=>{
@@ -384,8 +385,16 @@ $("vRun").onclick=()=>{
 const vDoing=scale=>scale===1?"Đang khử nhấp nháy":"Đang phóng",vFields=["vStart","vLength","vStrength"];
 async function recallVideo(n){
  // The run went on without the page: follow it, or show its result.
- const r=await reach("/api/video/job/"+n.job).catch(()=>null),s=r?.ok?await r.json():null;
- if(!s||!["running","done"].includes(s.state)){keepForget();return r?.status===404?"SR Lab đã được mở lại nên lượt chạy video trước không còn. Hãy mở lại video rồi chạy lại.":""}
+ keep.note=n;
+ let r;
+ for(let tries=1;!r;tries++){ // the phone may need a moment to connect again
+  r=await reach("/api/video/job/"+n.job,{signal:AbortSignal.timeout?.(8000)}).catch(()=>null);
+  if(!r&&tries>12)return "Chưa kết nối được SR Lab. Video của lượt trước vẫn được nhớ, hãy tải lại trang khi có mạng.";
+  if(!r){notify("Đang nối lại với SR Lab…");await pause(1500)}
+ }
+ notify();
+ const s=r.ok?await r.json():null;
+ if(!s||!["running","done"].includes(s.state)){keepForget();return r.status===404?"SR Lab đã được mở lại nên lượt chạy video trước không còn. Hãy mở lại video rồi chạy lại.":s?.error?"Video của lượt trước: "+s.error:""}
  showTab("video",false);vTake(n.clip,"/api/video/clip/"+n.clip.id+"/file",n.sample);
  vDefaults();Object.assign(v,n.view);for(const k of vFields)$(k).value=n.fields[k];
  $("vLight").checked=n.light;lightChoice=n.lightChoice;
@@ -400,7 +409,7 @@ $("vCancel").onclick=()=>{
  const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body);
 };
 // A phone finds its run again when it is back (resume.js).
-addEventListener("pagehide",()=>{if(v.job&&!keep.on){const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body)}});
+addEventListener("pagehide",()=>{if(v.job&&(keep.note?.job!==v.job||keep.note.done)){const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body)}});
 addEventListener("beforeunload",e=>{if(v.job)e.preventDefault()});
 let vCsvUrl;
 function showVideoReport(r){

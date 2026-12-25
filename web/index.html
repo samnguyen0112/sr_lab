@@ -1294,12 +1294,16 @@ async function missed(ticket,signal){
  let lost=0,unknown=0;
  for(;;){
   signal?.throwIfAborted();
+  // A dead connection may never answer. The reply itself may take long, so only its start is limited.
+  const own=new AbortController(),stop=()=>own.abort(),late=setTimeout(stop,15000);
+  signal?.addEventListener("abort",stop);
   try{
-   const r=await reach("/api/reply/"+ticket,{signal});
-   lost=0;
+   const r=await reach("/api/reply/"+ticket,{signal:own.signal});
+   clearTimeout(late);lost=0;
    if(r.status===404){if(++unknown>2)return null}
    else if(r.status!==202)return new Response(await r.blob(),r);
   }catch(e){if(signal?.aborted)throw signal.reason;if(++lost>20)throw TypeError(e.message);$("progressText").textContent="Mất kết nối, đang nối lại…"}
+  finally{clearTimeout(late);signal?.removeEventListener("abort",stop)}
   await pause(lost?1500:700,signal);
  }
 }
@@ -1307,7 +1311,7 @@ async function deliver(url,body,signal){
  if(!remote)return fetch(url,{method:"POST",body,signal}); // on the computer itself there is no connection to lose
  const old=keepOld(),kept=old&&await missed(old,signal); // sent before the phone threw the page away (resume.js)
  if(kept)return kept;
- for(let tries=1;;tries++){
+ for(let tries=0;;){
   const ticket=crypto.randomUUID();keepTicket(ticket);
   const direct=new AbortController(),stop=()=>direct.abort(signal.reason);
   let away=false,back;
@@ -1324,7 +1328,7 @@ async function deliver(url,body,signal){
    direct.abort(); // whatever else went wrong here is the connection
    const reply=await missed(ticket,signal);
    if(reply)return reply;
-   if(tries>2)throw TypeError(e.message); // it never arrived: send it again
+   if(e.message!=="returned"&&++tries>2)throw TypeError(e.message); // it never arrived: send it again
   }finally{signal?.removeEventListener("abort",stop);document.removeEventListener("visibilitychange",back)}
  }
 }
@@ -1419,14 +1423,14 @@ async function run(benchmark){
  if(busy()||!state.source||$(benchmark?"bench":"run").disabled)return;
  notify();
  const [w,h]=outSize(input());
- const controller=new AbortController(),signal=controller.signal;controller.id=crypto.randomUUID();state.job=controller;light(true);update();$("progress").hidden=false;
+ const controller=new AbortController(),signal=controller.signal;controller.id=keepJob();state.job=controller;light(true);update();$("progress").hidden=false;
  try{
   if(benchmark){
    track("Đang đo PSNR và SSIM");
    const res=await request("benchmark",{methods:measuring().join(","),degradation:$("degradation").value},signal);
    const data=await res.json();signal.throwIfAborted();showBenchmark(data);
   }else{
-   releaseResults();keepRun("photo");
+   releaseResults();keepRun("photo",{job:controller.id});
    const ordered=Object.keys(methods).filter(m=>state.chosen.includes(m));
    for(const [idx,id] of ordered.entries()){
     keepStep(id);track("Đang chạy "+methods[id][0]+(ordered.length>1?" · "+(idx+1)+"/"+ordered.length:""));
@@ -1458,7 +1462,7 @@ async function sharedFiles(){
 }
 addEventListener("DOMContentLoaded",()=>{update();
 const lost=location.search==="?share";if(lost)history.replaceState(null,"","/");
-const shared=sharedFiles().catch(()=>[]).then(files=>{if(files.length){keepForget();openFiles(files)}else return recall().catch(()=>keepForget())}).finally(()=>{if(tab==="video"&&!v.clip&&!v.opening)openVideo()});
+const shared=sharedFiles().catch(()=>[]).then(async files=>{if(files.length){const said=await keepAside().catch(()=>"");await openFiles(files);return said}else return recall().catch(()=>keepForget())}).finally(()=>{if(tab==="video"&&!v.clip&&!v.opening)openVideo()});
 sampleFile().then(async file=>{sample=file;await shared;if(!state.source&&!state.reading)await load(file);else update()}).catch(()=>{
  $("toggleSample").hidden=true;
  if(!state.source)$("hint").textContent="Chọn ảnh để bắt đầu. Ảnh mẫu NASA chưa được nạp.";

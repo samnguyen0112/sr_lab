@@ -6,6 +6,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from deblur import make_psf
 from recommendations import analyze, before_upscaling, is_print, page_noise
 
 WORDS = ('Hop dong so 0471 co hieu luc tu ngay 08/10; ben B giao hang truoc 17 gio 30 tai kho so 9. '
@@ -84,6 +85,14 @@ class PageTests(unittest.TestCase):
                     method, strength, _ = before_upscaling(damage)
                     self.assertEqual(method, 'ml_denoise')
                     self.assertTrue(low <= strength <= high, strength)
+
+    def test_a_shaken_page_is_repaired_before_enlarging(self):
+        for name, rgb in (('white', page(size=28)), ('dark', page(True, 28))):
+            shaken = cv.filter2D(rgb, -1, make_psf(0, 5, 0), borderType=cv.BORDER_REPLICATE)
+            with self.subTest(name):
+                self.assertTrue(is_print(cv.cvtColor(shaken, cv.COLOR_RGB2GRAY)))
+                self.assertEqual(before_upscaling(shaken)[0], 'deblur')
+            self.assertEqual(before_upscaling(rgb)[0], '', name)
 
 
 if __name__ == '__main__':

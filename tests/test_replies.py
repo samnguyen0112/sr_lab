@@ -4,6 +4,7 @@ from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
+import weakref
 
 import numpy as np
 from PIL import Image
@@ -113,6 +114,24 @@ class ReplyTests(unittest.TestCase):
             replies.finish('eeeeeeee', 200, [], b'0'*500)
             self.assertEqual(list(replies._replies), ['dddddddd', 'eeeeeeee'])
             self.assertIs(replies.find(working), replies.WORKING)
+
+    def test_a_reply_that_made_room_leaves_the_memory(self):
+        class Headers(list):  # unlike bytes, these can be watched
+            pass
+        old = Headers()
+        gone = weakref.ref(old)
+        with patch.object(replies, 'KEEP_BYTES', 100):
+            replies.begin('aaaaaaaa')
+            replies.finish('aaaaaaaa', 200, old, b'0'*60)
+            del old
+            self.assertIsNotNone(gone())
+            replies.begin('bbbbbbbb')
+            replies.finish('bbbbbbbb', 200, [], b'0'*60)
+            for _ in range(100):
+                if gone() is None:
+                    break
+                Event().wait(.05)
+        self.assertIsNone(gone())
 
     def test_nobody_waits_for_a_reply_that_never_came(self):
         with patch.object(replies, 'finish', side_effect=MemoryError), self.assertLogs(app.logger, 'ERROR'):
