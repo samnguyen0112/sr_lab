@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from deblur import make_psf
-from recommendations import analyze, before_upscaling, is_print, page_noise
+from recommendations import analyze, before_upscaling, is_document, is_print, page_noise
 
 WORDS = ('Hop dong so 0471 co hieu luc tu ngay 08/10; ben B giao hang truoc 17 gio 30 tai kho so 9. '
          'Tong cong 14.350.000 dong, trong do phu cap an trua 780.000 va thuong 2.150.000. ')
@@ -20,6 +20,61 @@ def page(dark=False, size=12):
     for n, y in enumerate(range(16, 620, int(size*1.45))):
         draw.text((20, y), (WORDS*3)[n*7 % 60:][:140], fill=ink, font=font)
     return np.array(image)
+
+
+def table(size=16):
+    image = Image.new('RGB', (900, 640), (255, 255, 255))
+    draw, font, seen = ImageDraw.Draw(image), ImageFont.load_default(size), np.random.default_rng(0)
+    for y in range(16, 610, int(size*1.45)):
+        for x in range(20, 880, 110):
+            draw.text((x, y), f'{seen.integers(10, 999)}.{seen.integers(0, 999):03d}', fill=(25, 25, 28), font=font)
+    return np.array(image)
+
+
+def turned(picture, degrees):
+    h, w = picture.shape[:2]
+    return cv.warpAffine(picture, cv.getRotationMatrix2D((w/2, h/2), degrees, 1), (w, h), borderMode=cv.BORDER_REPLICATE)
+
+
+def from_aside(picture, by=.05):
+    h, w = picture.shape[:2]
+    corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+    moved = np.float32([[w*by, h*by/2], [w*(1-by*.4), 0], [w, h], [0, h*(1-by)]])
+    return cv.warpPerspective(picture, cv.getPerspectiveTransform(corners, moved), (w, h), borderMode=cv.BORDER_REPLICATE)
+
+
+def bricks(wide=28, tall=10, joint=2):
+    wall = np.full((960, 1280), 120, np.uint8)
+    for n, y in enumerate(range(0, 960, tall)):
+        wall[y:y+joint] = 200
+        for x in range(n % 2*wide//2, 1280, wide):
+            wall[y:y+tall, x:x+joint] = 200
+    return cv.GaussianBlur(wall, (0, 0), .7)
+
+
+def fence(rails, step=20, wide=6):
+    seen = np.full((960, 1280), 70, np.uint8)
+    for x in range(0, 1280, step):
+        seen[:, x:x+wide] = 205
+    for y in rails:
+        seen[y:y+14] = 205
+    return cv.GaussianBlur(seen, (0, 0), .7)
+
+
+def tower(across, down, wide, tall, lit):
+    seen, some = np.full((960, 1280), 18, np.uint8), np.random.default_rng(0)
+    for y in range(4, 960, down):
+        for x in range(4, 1280, across):
+            if some.random() < lit:
+                seen[y:y+tall, x:x+wide] = some.integers(150, 250)
+    return cv.GaussianBlur(seen, (0, 0), .7)
+
+
+def street_lights(count=8000):
+    seen, some = np.full((960, 1280), 12, np.uint8), np.random.default_rng(0)
+    for x, y, r, light in zip(some.integers(0, 1280, count), some.integers(0, 960, count), some.integers(1, 3, count), some.integers(120, 255, count)):
+        cv.circle(seen, (int(x), int(y)), int(r), int(light), -1, cv.LINE_AA)
+    return seen
 
 
 def grainy(rgb, level):
@@ -49,6 +104,52 @@ class PageTests(unittest.TestCase):
             for x in range(n % 2*20, 640, 40):
                 wall[y:y+14, x:x+2] = 200
         self.assertFalse(is_print(cv.GaussianBlur(wall, (0, 0), .7)))
+
+    def test_a_page_turned_by_hand_is_still_a_page(self):
+        for name, rgb in self.pages.items():
+            for degrees in (-6, -4.5, -3, 3, 4.5, 6):
+                for seen in (turned(rgb, degrees), grainy(turned(rgb, degrees), 10), squeezed(turned(rgb, degrees), 40),
+                             from_aside(turned(rgb, degrees))):
+                    with self.subTest(name, degrees=degrees):
+                        self.assertTrue(is_print(cv.cvtColor(seen, cv.COLOR_RGB2GRAY)))
+
+    def test_columns_of_numbers_are_a_page(self):
+        # Their columns line up like the windows of a building.
+        for degrees in (-2, 0, 2):
+            self.assertTrue(is_print(cv.cvtColor(turned(table(), degrees), cv.COLOR_RGB2GRAY)), degrees)
+
+    def test_walls_fences_and_city_lights_are_not_print_however_they_lean(self):
+        # Every one of these gets past is_document, so only the gaps between lines can tell them from print.
+        for name, seen in {'bricks': bricks(), 'larger bricks': bricks(34, 12), 'fence': fence(()), 'fence with rails': fence(range(60, 960, 130)),
+                           'street lights': street_lights()}.items():
+            for degrees in (-6, -4, -2, 0, 2, 4, 6):
+                with self.subTest(name, degrees=degrees):
+                    leaning = turned(seen, degrees)
+                    self.assertTrue(is_document(leaning))
+                    self.assertFalse(is_print(leaning))
+
+    def test_straightening_does_not_take_lit_windows_for_print(self):
+        # Rows of windows do have gaps between them. Unlike letters, they return in the same columns.
+        for name, seen in {'some lit': tower(9, 14, 5, 7, .7), 'most lit': tower(10, 12, 5, 6, .9)}.items():
+            for degrees in (-6, -5, 5, 6):
+                for by in (0, .1):
+                    with self.subTest(name, degrees=degrees, by=by):
+                        leaning = from_aside(turned(seen, degrees), by)
+                        self.assertTrue(is_document(leaning))
+                        self.assertFalse(is_print(leaning))
+
+    def test_a_strip_too_low_to_compare_columns_is_not_straightened(self):
+        strip = turned(tower(9, 14, 5, 7, .7), 5)[400:500]
+        self.assertTrue(is_document(strip))
+        self.assertFalse(is_print(strip))
+
+    def test_a_turned_clean_page_is_left_alone(self):
+        for name, rgb in self.pages.items():
+            for degrees in (-5, 4):
+                with self.subTest(name, degrees=degrees):
+                    seen = turned(rgb, degrees)
+                    self.assertEqual(analyze(seen)['method'], 'phone')
+                    self.assertEqual(before_upscaling(seen)[0], '')
 
     def test_a_clean_page_has_no_noise(self):
         for name, rgb in self.pages.items():

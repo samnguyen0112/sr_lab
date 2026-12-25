@@ -67,6 +67,7 @@ BUSY_SHARE = .15  # of the photo with texture that stands out from the grain
 # can fool the grain estimate, but .13 or more of their neighbours are identical.
 ALIKE_CLEAN = .10
 PAGE_SOILED = 2.5  # grain or JPEG marks on the paper; clean pages have 0, JPEG quality 95 about 1.9
+ALIKE_COLUMNS = .56  # turned pages have up to .53 (typewriter fonts), lit windows .57-.98
 SHAKE_STRENGTH = .75
 LETTERS_STRENGTH = .55
 # A right repair still shows a trace of the shake it reduced (see motion.echo); a wrong
@@ -107,7 +108,7 @@ def _ink(gray: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 def is_print(gray: np.ndarray, wide: int = 96, tall: int = 64, side: int = 1600) -> bool:
     """is_document, and empty rows between lines of words. Scattered lights and brick walls have none.
 
-    Small print turned by some 3 degrees fails as well.
+    A page that fails is looked at once more as if it were turned by up to 7 degrees, or seen from aside.
     """
     if not is_document(gray):
         return False
@@ -120,7 +121,47 @@ def is_print(gray: np.ndarray, wide: int = 96, tall: int = 64, side: int = 1600)
     ink=_ink(np.ascontiguousarray(gray))[0][:down*tall,:across*wide]
     rows=ink.reshape(down,tall,across,wide).mean(axis=3).swapaxes(1,2).reshape(-1,tall)
     rows=rows[rows.mean(axis=1)>.04]
-    return bool(len(rows)) and .1<=float(np.median((rows<.02).mean(axis=1)))<=.7
+    if not len(rows):
+        return False
+    return .1<=float(np.median((rows<.02).mean(axis=1)))<=.7 or _turned_print(ink,wide,tall)
+
+
+def _leaning(parts: np.ndarray, tilt: float) -> np.ndarray:
+    """Share of ink on lines down each part, leaning by tilt degrees. See _parts."""
+    count,strip=parts.shape[1],8
+    lean=np.tan(np.radians(tilt))*strip
+    return sum(np.roll(parts[:,i],round(lean*(i-(count-1)/2)),axis=1) for i in range(count))/count
+
+
+def _parts(ink: np.ndarray, reach: int) -> np.ndarray:
+    """Ink cut into parts of reach rows, each summed up in strips of 8 rows."""
+    return ink[:len(ink)//reach*reach].reshape(-1,reach//8,8,ink.shape[1]).mean(axis=2,dtype=np.float32)
+
+
+def _turned_print(ink: np.ndarray, wide: int, tall: int) -> bool:
+    """Do empty rows show up once the ink is straightened, without columns that repeat further down?
+
+    Rows of lit windows and of bars return in the same columns, letters do not. Tables do as well, so
+    this must not judge pages that pass without straightening. A tilt picked from many finds
+    some gaps by chance, up to .11 between scattered lights. Most turned pages have .16 or more.
+    """
+    if len(ink)<2*tall:
+        return False
+    across=_parts(np.ascontiguousarray(ink.T),wide)
+    rows=np.stack([_leaning(across,tilt).reshape(-1,tall) for tilt in range(-7,8)])
+    rows=rows[:,rows[7].mean(axis=1)>.04]
+    if not rows.shape[1] or not .14<=float(np.median((rows<.02).mean(axis=2),axis=1).max())<=.7:
+        return False
+    down=_parts(ink,tall)
+    # Seen from aside, columns lean more than rows and each by its own angle.
+    alike=[]
+    for tilt in range(-16,17):
+        columns=_leaning(down,tilt)
+        below=np.roll(columns[1:],round(np.tan(np.radians(tilt))*tall),axis=1)
+        a,b=(c.reshape(-1,wide)-c.reshape(-1,wide).mean(axis=1,keepdims=True) for c in (columns[:-1],below))
+        alike.append((a*b).sum(axis=1)/np.sqrt((a*a).sum(axis=1)*(b*b).sum(axis=1)+1e-3))
+    used=ink[:-tall].reshape(-1,tall,ink.shape[1]//wide,wide).mean(axis=(1,3)).ravel()>.04
+    return bool(used.any()) and float(np.median(np.max(alike,axis=0)[used]))<ALIKE_COLUMNS
 
 
 def page_noise(gray: np.ndarray, side: int = 2048) -> float:

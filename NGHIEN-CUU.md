@@ -776,7 +776,7 @@ Giới hạn của phép đo: chỉ có một ảnh thật, và chữ số chỉ
 
 **Lỗi.** Cách ước lượng hạt cũ tìm chỗ phẳng trong ảnh. Trang chữ dày gần như không có chỗ phẳng, nên nó đo trúng nét chữ: cả sáu trang nền trắng, dù sạch hoàn toàn, đều bị cho là có hạt 15–33 mức xám và bị khử ở mức 0,44–0,70. Trang nền tối thì ngược lại, có hạt thật cũng chỉ được chỉnh nhẹ.
 
-**Cách đo mới** (`recommendations.page_noise`, chỉ dùng khi ảnh giống trang chữ và giữa các dòng có hàng trống). Đèn LED và tường gạch có thể giống trang chữ nhưng không có hàng trống nào, nên không đi đường này. Lấy trung vị 31 × 31 làm màu giấy, bỏ các nét chữ và viền của chúng, rồi đo độ lệch của phần giấy còn lại. Phép đo dùng hiệu chéo giữa bốn điểm ảnh cạnh nhau, vì nếu chỉ so với màu giấy thì chữ hơi mềm nét cũng bị coi là bẩn (10–18 thay vì 0,2–1,2). Giấy trắng cắt mất nửa số hạt nên được bù lại.
+**Cách đo mới** (`recommendations.page_noise`, chỉ dùng khi ảnh giống trang chữ và giữa các dòng có hàng trống). Đèn rải rác và tường gạch có thể giống trang chữ nhưng không có hàng trống nào, nên không đi đường này. Lấy trung vị 31 × 31 làm màu giấy, bỏ các nét chữ và viền của chúng, rồi đo độ lệch của phần giấy còn lại. Phép đo dùng hiệu chéo giữa bốn điểm ảnh cạnh nhau, vì nếu chỉ so với màu giấy thì chữ hơi mềm nét cũng bị coi là bẩn (10–18 thay vì 0,2–1,2). Giấy trắng cắt mất nửa số hạt nên được bù lại.
 
 | Trang | Sạch | JPEG Q95 | Q85 | Q70 | Q40 | Hạt σ 5 | Hạt σ 10 | Hơi mềm nét |
 |---|---|---|---|---|---|---|---|---|
@@ -799,4 +799,15 @@ Dưới 2,5 thì chỉ chỉnh nhẹ như trang sạch. Từ đó trở lên th�
 
 **Trước khi phóng ×2** cũng dùng cùng mức đó. Trước đây trang nén được phóng luôn. Đo với AI 55% trên 4 trang, SSIM khi phóng luôn → khi khử ở mức gần nhất: Q85 0,927 → 0,957 (mức 0,20), Q70 0,883 → 0,954 (0,50), Q40 0,832 → 0,927 (0,50), hạt σ 10 0,933 → 0,961 (0,35). Trang chữ sạch nhưng rung theo đường thẳng thì vẫn được Khử mờ trước khi phóng, như ở 1×.
 
-**Giới hạn.** Chỉ đo trên trang dựng bằng máy; chưa có ảnh chụp trang giấy thật. Trang chữ rất nhỏ chụp nghiêng khoảng 3° thì vẫn đi đường cũ. Trong 34 ảnh thật không ảnh nào giống trang chữ, nên kết quả của chúng không đổi. Trang nén rất nặng (Q20) vẫn được khử nhẹ hơn mức tốt nhất.
+**Giới hạn.** Chỉ đo trên trang dựng bằng máy; chưa có ảnh chụp trang giấy thật. Trong 34 ảnh thật không ảnh nào giống trang chữ, nên kết quả của chúng không đổi. Trang nén rất nặng (Q20) vẫn được khử nhẹ hơn mức tốt nhất.
+
+**Trang chụp nghiêng** (`recommendations._turned_print`). Trang chữ nhỏ nghiêng từ 3° làm các hàng trống biến mất. Ảnh trượt phép thử thẳng nay được xét thêm một lần:
+
+1. Nắn thử 15 góc từ −7° đến 7°, lấy góc có nhiều hàng trống nhất. Trang chữ nghiêng thường có từ 0,16 trở lên; đèn rải rác có tới 0,11 do ngẫu nhiên, hàng rào có thanh ngang 0,09. Ngưỡng là 0,14.
+2. Xem các cột có lặp lại ở đoạn 64 px bên dưới không. Cửa sổ sáng đèn và song sắt lặp đúng cột (tương quan 0,57–1,0), chữ thì không (nhiều nhất 0,53, ở phông đơn cách). Ngưỡng là 0,56. Mỗi chỗ được chọn góc riêng trong khoảng ±16°, vì tòa nhà chụp chếch có các cột chụm lại.
+
+Bảng số liệu cũng lặp cột (0,7–0,95), nên bước 2 chỉ dùng cho ảnh trượt phép thử thẳng. Nhờ vậy mọi ảnh trước đây được nhận là trang chữ vẫn được nhận như cũ.
+
+Quét hơn 1.100 ảnh (trang chữ và bảng ở nhiều góc, có hạt, nén, nhòe, cong, chụp chếch; gạch, hàng rào, đèn, tòa nhà; ảnh thật): nhận thêm 45 ảnh, tất cả đều là trang chữ hoặc bảng. Tự động trên ba trang nghiêng 4° và −6°, PSNR trước → sau: sạch 40,3 → 48,0 dB, hạt σ 5 37,4 → 40,7, hạt σ 10 34,5 → 35,8, JPEG Q70 31,7 → 31,9 (có trang kém đi 1,3 dB).
+
+Còn lại: chữ 12 px giãn dòng sát (1,15) nghiêng 6° chỉ có 0,12 hàng trống nên vẫn bị bỏ sót, bảng chữ nhỏ có đường kẻ nghiêng từ 3° cũng vậy. Bước này thêm khoảng 10 ms. Phép thử thẳng từ trước đã nhận nhầm tòa nhà có cửa sổ sáng đèn đều hàng, song ngắn và lưới đèn LED khi chụp gần thẳng; phần này chưa sửa.
