@@ -66,6 +66,7 @@ BUSY_SHARE = .15  # of the photo with texture that stands out from the grain
 # Grain leaves almost no two neighbours alike (.00-.03). Clean pages of small text
 # can fool the grain estimate, but .13 or more of their neighbours are identical.
 ALIKE_CLEAN = .10
+PAGE_SOILED = 2.5  # grain or JPEG marks on the paper; clean pages have 0, JPEG quality 95 about 1.9
 SHAKE_STRENGTH = .75
 LETTERS_STRENGTH = .55
 # A right repair still shows a trace of the shake it reduced (see motion.echo); a wrong
@@ -96,6 +97,53 @@ def _noise(patch: np.ndarray) -> float:
     if vals.size<36:
         return 0.
     return float(np.median(np.abs(vals-np.median(vals)))/.67449)
+
+
+def _ink(gray: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    paper=cv.medianBlur(gray,31)
+    return cv.absdiff(gray,paper)>40,paper
+
+
+def is_print(gray: np.ndarray, wide: int = 96, tall: int = 64, side: int = 1600) -> bool:
+    """is_document, and empty rows between lines of words. Scattered lights and brick walls have none.
+
+    Small print turned by some 3 degrees fails as well.
+    """
+    if not is_document(gray):
+        return False
+    shrink=side/max(gray.shape)
+    if shrink<1:
+        gray=cv.resize(gray,None,fx=shrink,fy=shrink,interpolation=cv.INTER_AREA)
+    down,across=gray.shape[0]//tall,gray.shape[1]//wide
+    if not down or not across:
+        return False
+    ink=_ink(np.ascontiguousarray(gray))[0][:down*tall,:across*wide]
+    rows=ink.reshape(down,tall,across,wide).mean(axis=3).swapaxes(1,2).reshape(-1,tall)
+    rows=rows[rows.mean(axis=1)>.04]
+    return bool(len(rows)) and .1<=float(np.median((rows<.02).mean(axis=1)))<=.7
+
+
+def page_noise(gray: np.ndarray, side: int = 2048) -> float:
+    """Deviation in grey levels of the plain paper between the strokes of a page, from grain or JPEG marks.
+
+    Dense small print leaves _noise nothing but strokes to look at, so it takes clean pages for very
+    grainy ones. The diagonal difference passes over shading and the soft edges of slightly blurred print.
+    """
+    h,w=gray.shape
+    if min(h,w)<32:
+        return 0.
+    y,x=max(0,h-side)//2,max(0,w-side)//2
+    gray=np.ascontiguousarray(gray[y:y+side,x:x+side])
+    ink,paper=_ink(gray)
+    ink=cv.dilate(ink.astype(np.uint8),np.ones((3,3),np.uint8))
+    a=gray.astype(np.float32)
+    diag=(a[:-1,:-1]-a[1:,:-1]-a[:-1,1:]+a[1:,1:])*.5
+    plain=(ink[:-1,:-1]|ink[1:,:-1]|ink[:-1,1:]|ink[1:,1:])==0
+    if plain.sum()<100:
+        return 0.
+    # White or black paper cuts off half of the noise, which leaves 34% of its variance.
+    ends=(paper>=250)|(paper<=5)
+    return float(np.sqrt(np.mean(diag[plain]**2*np.where(ends[:-1,:-1][plain],2.93,1.))))
 
 
 def _grain_level(gray: np.ndarray, cell: int = 24) -> float:
@@ -184,6 +232,11 @@ def _shake(gray: np.ndarray, limit: float) -> dict | None:
     sure=(match>=MOTION_SURE and length<MAX_LENGTH-1 and along is not None and along>=limit
           and across is not None and along>=aspect*across and _repair_fits(gray,length,angle))
     return {"length":length,"angle":angle,"match":round(match,2),"sure":sure}
+
+
+def _page_strength(noise: float) -> float:
+    """FFDNet strength for a page, from page_noise: too much of it blurs small print."""
+    return min(.70,max(.20,noise*noise/100))
 
 
 def _grain_strength(noise: float) -> float:
@@ -313,8 +366,14 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
     ai is the network's share in the enlarged photo (0 for bicubic, Lanczos). The
     network removes some fine grain too, so heavy grain needs more here when that
     share is small. Clear grain gets the strength that takes it away in any case.
+    Pages of print are the exception: there JPEG marks and faint grain are worth removing.
     """
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
+    if is_print(gray):
+        noise=page_noise(gray)
+        if noise>=PAGE_SOILED:
+            return "ml_denoise",_page_strength(noise),{}
+        return ("letters",LETTERS_STRENGTH,{}) if needs_letters(gray) else ("",0.,{})
     noise=float(np.median([_noise(p) for p in _crops(gray)]))
     if noise>=NOISE_HEAVY:
         if _grainless(rgb):
@@ -367,7 +426,8 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     h,w=gray.shape
     patches=list(_crops(gray))
-    noise=float(np.median([_noise(p) for p in patches]))
+    document,printed=is_document(gray),is_print(gray)
+    noise=page_noise(gray) if printed else float(np.median([_noise(p) for p in patches]))
     grain=_grain_level(gray)
     block=blockiness(gray)
     faces=_faces(gray)
@@ -375,7 +435,7 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     dark=_dark_strength(gray,faces)
     @cache
     def dose():  # takes a second or more, so only the branches that need it ask
-        return 0. if dark else grain_dose(rgb,gray)[0]
+        return 0. if dark or printed else grain_dose(rgb,gray)[0]
     blur=_blur(gray)
     limit=_blur_limit(gray)
     blurred=blur is not None and blur>=limit
@@ -384,7 +444,6 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     too_soft=blurred and blur>=_blur_limit(gray,full)
     motion=_shake(gray,limit)
     contrast=float(np.median([np.std(p) for p in patches]))
-    document=is_document(gray)
     if noise<7.2 and not (motion and motion["sure"]) and needs_letters(gray):
         method,strength,reason="letters",LETTERS_STRENGTH,(
             "Ảnh chụp chữ bị mờ. Tách các nét chữ dính nhau và bỏ quầng sáng; nét đã dính hẳn thì không lấy lại được, nên đừng dựa vào kết quả để đọc số hay tên.")
@@ -394,6 +453,9 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
         method,strength,reason="shadows",dark,(
             "Mặt hoặc phần lớn ảnh bị tối. Nâng sáng vùng tối, giữ vùng đang sáng."
             +(" Ảnh có hạt nên được khử hạt trước, vì làm sáng sẽ khiến hạt lộ rõ." if grainy else ""))
+    elif printed and noise>=PAGE_SOILED:
+        method,strength,reason="ml_denoise",_page_strength(noise),(
+            "Trang chữ có hạt hoặc vết nén quanh nét chữ. Mức khử theo đúng độ bẩn của nền giấy để nét nhỏ không bị mờ.")
     elif noise>=7.2:
         method,strength,reason="ml_denoise",max(_grain_strength(noise),dose()),(
             "Một số vùng ít cạnh có hạt rõ. Thử khử nhiễu trước; kiểm tra tóc và chữ nhỏ ở 100%.")

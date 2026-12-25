@@ -64,6 +64,11 @@ Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
 - [ ] **K1.** Mục **Khác**, kéo **Hạt phim** lên 30% rồi chạy lại: ảnh có hạt mịn, dòng kết quả ghi **Hạt phim 30%**.
 - [ ] **K2.** Bấm **Chỉnh tiếp từ ảnh này**: thanh Hạt phim về **Tắt**, để hạt không bị thêm hai lần.
 
+## L. Trang chữ nhỏ
+
+- [ ] **L1.** Chụp màn hình một trang nhiều chữ nhỏ, chạy Tự động: chữ vẫn sắc như gốc, không bị nhòe.
+- [ ] **L2.** Lấy một ảnh trang chữ đã gửi qua Zalo, chạy Tự động: vết bẩn quanh chữ giảm, chữ không mờ đi.
+
 ## H. Android (bỏ qua nếu không dùng)
 
 - [ ] **H1.** Trong Chrome, mở menu ⋮ rồi **Thêm vào màn hình chính** và chọn **Cài đặt**.

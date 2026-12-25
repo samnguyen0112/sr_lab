@@ -152,7 +152,7 @@ Bản đầu chưa có điều kiện 1. Nó tốt trên 15 ảnh dùng để ch
 Phục hồi AI 1× là chính mạng dùng để phóng, nên chạy trước chỉ làm phẳng ảnh thêm một lần. Vì vậy nó không có trong danh sách.
 
 **Quy tắc Tự động** (`recommendations.before_upscaling`), không khớp thì phóng thẳng:
-1. Nhiễu ước lượng từ 9 mức xám (nhiễu thật khoảng σ = 13): khử nhiễu bằng FFDNet với σ = nhiễu × (1,4 − 0,8 × Độ mạnh). AI càng chiếm nhiều thì bước này càng nhẹ, vì mạng phóng cũng khử nhiễu. Nếu mức ở phần "Hạt vừa phải" cao hơn thì dùng mức đó. Trang chữ sạch dễ bị ước lượng nhầm là nhiễu, nên ảnh có từ 10% điểm ảnh giống hệt điểm bên cạnh được bỏ qua.
+1. Nhiễu ước lượng từ 9 mức xám (nhiễu thật khoảng σ = 13): khử nhiễu bằng FFDNet với σ = nhiễu × (1,4 − 0,8 × Độ mạnh). AI càng chiếm nhiều thì bước này càng nhẹ, vì mạng phóng cũng khử nhiễu. Nếu mức ở phần "Hạt vừa phải" cao hơn thì dùng mức đó. Trang chữ có cách đo riêng, xem mục 18; ảnh khác có từ 10% điểm ảnh giống hệt điểm bên cạnh thì được bỏ qua.
 2. Nhiễu dưới 3,8 và chắc chắn có rung thẳng (mục 7): khử rung ở mức 75%.
 3. Ảnh chụp chữ bị mờ (mục 13): làm rõ chữ ở mức 55%.
 4. Có hạt nhìn thấy được nhưng chưa tới mức ở điểm 1: khử vừa đủ để hạt mất đi, xem "Hạt vừa phải" bên dưới.
@@ -576,7 +576,7 @@ Mỗi ô ghi PSNR / SSIM / nhấp nháy:
 
 AI từ 50% trở lên hơn cách cổ điển ở cả 75 ca, cả PSNR lẫn SSIM. Mức 100% chỉ hơn 80% chưa tới 0,1 dB nên chọn 80%. Nhìn bằng mắt, cách cổ điển còn để lại ô vuông, AI xóa gần hết. Mảng màu vỡ ô vẫn còn vì DnCNN-3 chỉ sửa độ sáng. Ảnh 12 MP mất khoảng 9 giây thay vì 0,5 giây.
 
-Ngưỡng 12 không đổi: 18 ảnh sạch được thử và các ảnh từ Q30 trở lên đều không vượt; 34 ảnh thật cao nhất 9,4 nên không ảnh nào đi đường này. Trang chữ nén nặng cũng chỉ đạt 0,1–3,7 nên không được nhận ra; với chúng, hãy tự chọn Giảm nén AI.
+Ngưỡng 12 không đổi: 18 ảnh sạch được thử và các ảnh từ Q30 trở lên đều không vượt; 34 ảnh thật cao nhất 9,4 nên không ảnh nào đi đường này. Trang chữ nén nặng cũng chỉ đạt 0,1–3,7 nên không đi đường này; từ mục 18, chúng được khử theo độ bẩn của nền giấy.
 
 **Kiểm tra** quy tắc 20–35% trên 28 ảnh, hạt mô phỏng rồi lưu JPEG Q95. PSNR chỉ tính các ảnh được chọn khử hạt:
 
@@ -769,3 +769,34 @@ Tỉ lệ ký tự Tesseract đọc sai, bỏ dấu tiếng Việt, cùng bộ �
 - Mỗi ô 256 × 256 mất 1,25 giây trên GPU của máy. Tám trang và ảnh thật mất 77 giây, còn cách đang dùng mất 12 giây.
 
 Giới hạn của phép đo: chỉ có một ảnh thật, và chữ số chỉ đếm trên 8 trang. Nếu thử lại, nên có thêm vài ảnh chữ mờ thật chụp bằng điện thoại.
+
+## 18. Trang chữ nhỏ bị nhầm là nhiều hạt
+
+Đo ngày 2026-12-25 trên 8 trang chữ dựng bằng máy (sáu trang nền trắng, hai trang nền tối, cỡ chữ 10–16 px).
+
+**Lỗi.** Cách ước lượng hạt cũ tìm chỗ phẳng trong ảnh. Trang chữ dày gần như không có chỗ phẳng, nên nó đo trúng nét chữ: cả sáu trang nền trắng, dù sạch hoàn toàn, đều bị cho là có hạt 15–33 mức xám và bị khử ở mức 0,44–0,70. Trang nền tối thì ngược lại, có hạt thật cũng chỉ được chỉnh nhẹ.
+
+**Cách đo mới** (`recommendations.page_noise`, chỉ dùng khi ảnh giống trang chữ và giữa các dòng có hàng trống). Đèn LED và tường gạch có thể giống trang chữ nhưng không có hàng trống nào, nên không đi đường này. Lấy trung vị 31 × 31 làm màu giấy, bỏ các nét chữ và viền của chúng, rồi đo độ lệch của phần giấy còn lại. Phép đo dùng hiệu chéo giữa bốn điểm ảnh cạnh nhau, vì nếu chỉ so với màu giấy thì chữ hơi mềm nét cũng bị coi là bẩn (10–18 thay vì 0,2–1,2). Giấy trắng cắt mất nửa số hạt nên được bù lại.
+
+| Trang | Sạch | JPEG Q95 | Q85 | Q70 | Q40 | Hạt σ 5 | Hạt σ 10 | Hơi mềm nét |
+|---|---|---|---|---|---|---|---|---|
+| Độ bẩn đo được | 0 | 1,8–2,0 | 5,0–5,5 | 7,3–8,8 | 7,4–9,3 | 3,4–3,6 | 5,7–6,7 | 0,2–1,2 |
+
+Dưới 2,5 thì chỉ chỉnh nhẹ như trang sạch. Từ đó trở lên thì khử bằng FFDNet ở mức (độ bẩn)² ÷ 100, trong khoảng 0,20–0,70.
+
+**Tự động trước và sau khi sửa,** PSNR (dB) / SSIM trung bình trên 5 trang:
+
+| Trang | Trước | Sau |
+|---|---|---|
+| Sạch | 37,36 / 0,9967 | **45,44 / 0,9988** |
+| JPEG Q95 | 36,76 / 0,9949 | **41,61 / 0,9962** |
+| JPEG Q85 | 34,03 / 0,9841 | **36,80 / 0,9953** |
+| JPEG Q70 | 30,18 / 0,9649 | **31,84 / 0,9901** |
+| JPEG Q40 | 25,59 / 0,9334 | **26,49 / 0,9661** |
+| JPEG Q20 | 22,04 / 0,8864 | **22,18 / 0,8971** |
+| Hạt σ 5 | 34,63 / 0,9780 | **39,81 / 0,9978** |
+| Hạt σ 10 | 32,62 / 0,9639 | **35,12 / 0,9958** |
+
+**Trước khi phóng ×2** cũng dùng cùng mức đó. Trước đây trang nén được phóng luôn. Đo với AI 55% trên 4 trang, SSIM khi phóng luôn → khi khử ở mức gần nhất: Q85 0,927 → 0,957 (mức 0,20), Q70 0,883 → 0,954 (0,50), Q40 0,832 → 0,927 (0,50), hạt σ 10 0,933 → 0,961 (0,35).
+
+**Giới hạn.** Chỉ đo trên trang dựng bằng máy; chưa có ảnh chụp trang giấy thật. Trang chữ rất nhỏ chụp nghiêng khoảng 3° thì vẫn đi đường cũ. Trong 34 ảnh thật không ảnh nào giống trang chữ, nên kết quả của chúng không đổi. Trang nén rất nặng (Q20) vẫn được khử nhẹ hơn mức tốt nhất.
