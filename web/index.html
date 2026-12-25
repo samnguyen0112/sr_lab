@@ -1114,6 +1114,7 @@ async function load(file,force,from){
    [w,h]=w*h>25000000?await preview():sizeFor(w,h); // the screen copy also spares the phone's memory
    notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.");
   }
+  if(!force&&keep.note?.kind!=="video")keepForget(); // a video goes on while photos are looked at
   if(state.source)URL.revokeObjectURL(state.source.url);
   state.source={file,url,w,h,shrink,...from};if(from&&!cropActive())area.image=area.loading=null;else areaClear();cropClear();url=null;batch.shown=null;state.analysis=state.srAnalysis=null;state.motionNote="";
   $("fileName").textContent=file===sample?"NASA · Mẫu có nhiễu":file===cleanSample?"NASA · Mẫu sạch":file.name;
@@ -1304,8 +1305,11 @@ async function missed(ticket,signal){
 }
 async function deliver(url,body,signal){
  if(!remote)return fetch(url,{method:"POST",body,signal}); // on the computer itself there is no connection to lose
+ const old=keepOld(),kept=old&&await missed(old,signal); // sent before the phone threw the page away (resume.js)
+ if(kept)return kept;
  for(let tries=1;;tries++){
-  const ticket=crypto.randomUUID(),direct=new AbortController(),stop=()=>direct.abort(signal.reason);
+  const ticket=crypto.randomUUID();keepTicket(ticket);
+  const direct=new AbortController(),stop=()=>direct.abort(signal.reason);
   let away=false,back;
   signal?.addEventListener("abort",stop);
   // After a while in the background the old connection may be dead without saying so.
@@ -1422,10 +1426,10 @@ async function run(benchmark){
    const res=await request("benchmark",{methods:measuring().join(","),degradation:$("degradation").value},signal);
    const data=await res.json();signal.throwIfAborted();showBenchmark(data);
   }else{
-   releaseResults();
+   releaseResults();keepRun("photo");
    const ordered=Object.keys(methods).filter(m=>state.chosen.includes(m));
    for(const [idx,id] of ordered.entries()){
-    track("Đang chạy "+methods[id][0]+(ordered.length>1?" · "+(idx+1)+"/"+ordered.length:""));
+    keepStep(id);track("Đang chạy "+methods[id][0]+(ordered.length>1?" · "+(idx+1)+"/"+ordered.length:""));
     const res=await request(upscaling()?"upscale":"restore",{method:id,format:$("format").value},signal),blob=await res.blob(),url=URL.createObjectURL(blob);
     try{
      const img=new Image();img.src=url;await img.decode();signal.throwIfAborted();
@@ -1438,10 +1442,10 @@ async function run(benchmark){
    else if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});
   }
  }catch(e){notify(signal.aborted?"Đã dừng xử lý.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
- finally{light(false);track();state.job=null;$("progress").hidden=true;update();vUpdate()}
+ finally{if(!benchmark)keepDone();light(false);track();state.job=null;$("progress").hidden=true;update();vUpdate()}
 }
 $("run").onclick=()=>run(false);$("bench").onclick=()=>run(true);$("cancel").onclick=()=>{stopServer();state.job?.abort()};
-addEventListener("pagehide",stopServer);
+addEventListener("pagehide",()=>{if(!keep.on||!keep.note||keep.note.done)stopServer()}); // a phone comes back for the result (resume.js)
 async function sharedFiles(){
  // Photos picked in Android's share menu, left by sw.js.
  const name="sr-lab-shared";
@@ -1454,11 +1458,11 @@ async function sharedFiles(){
 }
 addEventListener("DOMContentLoaded",()=>{update();
 const lost=location.search==="?share";if(lost)history.replaceState(null,"","/");
-const shared=sharedFiles().catch(()=>[]).then(files=>{if(files.length)openFiles(files)});
+const shared=sharedFiles().catch(()=>[]).then(files=>{if(files.length){keepForget();openFiles(files)}else return recall().catch(()=>keepForget())}).finally(()=>{if(tab==="video"&&!v.clip&&!v.opening)openVideo()});
 sampleFile().then(async file=>{sample=file;await shared;if(!state.source&&!state.reading)await load(file);else update()}).catch(()=>{
  $("toggleSample").hidden=true;
  if(!state.source)$("hint").textContent="Chọn ảnh để bắt đầu. Ảnh mẫu NASA chưa được nạp.";
-}).finally(()=>{if(lost)notify("Chưa nhận được ảnh chia sẻ. Hãy chia sẻ lại lần nữa.")})});
+}).finally(async()=>{const said=lost?"Chưa nhận được ảnh chia sẻ. Hãy chia sẻ lại lần nữa.":await shared;if(said)notify(said)})});
 </script>
 <script src="/phone.js"></script>
 <script src="/video.js"></script>
@@ -1466,5 +1470,6 @@ sampleFile().then(async file=>{sample=file;await shared;if(!state.source&&!state
 <script src="/area.js"></script>
 <script src="/crop.js"></script>
 <script src="/map.js"></script>
+<script src="/resume.js"></script>
 </body>
 </html>

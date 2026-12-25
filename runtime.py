@@ -123,15 +123,19 @@ def tiles(h: int, w: int, size: int):
     step(len(corners), len(corners))
 
 
+def stay_awake(on: bool) -> None:
+    if sys.platform == 'win32':  # ES_CONTINUOUS, with or without ES_SYSTEM_REQUIRED; counts for this thread
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if on else 0x80000000)
+
+
 @contextmanager
 def awake():
     """Keep Windows from going to sleep on its own meanwhile. The screen may still turn off."""
-    tell = ctypes.windll.kernel32.SetThreadExecutionState if sys.platform == 'win32' else lambda flags: None
-    tell(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    stay_awake(True)
     try:
         yield
     finally:
-        tell(0x80000000)
+        stay_awake(False)
 
 
 @contextmanager

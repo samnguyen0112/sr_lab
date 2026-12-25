@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 import app as server
+import runtime
 import replies
 from app import app
 
@@ -120,6 +121,33 @@ class ReplyTests(unittest.TestCase):
             except MemoryError:
                 pass
         self.assertIsNone(replies.find(self.ticket))
+
+    def test_the_computer_stays_awake_while_it_works_on_a_photo(self):
+        said, real = [], server.restore_image
+
+        def noted(*args, **kwargs):
+            said.append('work')
+            return real(*args, **kwargs)
+        with patch.object(runtime, 'stay_awake', said.append), patch.object(server, 'restore_image', noted):
+            self.assertEqual(send(self.ticket).status_code, 200)
+            self.assertEqual(said, [True, 'work', False])
+            said.clear()
+            with patch.object(server, 'restore_image', side_effect=ValueError('Ảnh này không xử lý được.')):
+                self.assertEqual(send(str(uuid4())).status_code, 400)
+            self.assertEqual(said, [True, False])
+
+    def test_asking_for_a_reply_without_its_photo(self):
+        # The page looks this way whether a finished result is still there (resume.js).
+        send(self.ticket)
+        ask = lambda ticket: app.test_client().head('/api/reply/'+ticket, base_url=PAGE)
+        self.assertEqual((ask(self.ticket).status_code, ask(self.ticket).data), (200, b''))
+        self.assertEqual(ask(str(uuid4())).status_code, 404)
+
+    def test_the_page_loads_what_brings_a_run_back(self):
+        client = app.test_client()
+        self.assertIn('src="/resume.js"', client.get('/').get_data(as_text=True))
+        with client.get('/resume.js') as reply:
+            self.assertEqual((reply.status_code, reply.mimetype), (200, 'text/javascript'))
 
     def test_forgotten_after_a_while(self):
         with patch.object(replies, 'KEEP_SECONDS', .05):

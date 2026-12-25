@@ -27,7 +27,7 @@ from engine import InferenceError
 from film import film_grain
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
-from runtime import WORK, Cancelled, cancel, current_stage, job, only, progress, stage, step
+from runtime import WORK, Cancelled, awake, cancel, current_stage, job, only, progress, stage, step
 from superres import PHOTO_SCALES, SR_METHODS, check_size, interpolate, screen_scale, upscale_rgb
 from superres_bench import SR_DEGRADATIONS, benchmark_sr
 from video_api import MAX_UPLOAD as MAX_VIDEO_UPLOAD, video
@@ -94,7 +94,7 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/<any(phone,video,batch,area,crop,map,sw):name>.js')
+@app.get('/<any(phone,video,batch,area,crop,map,resume,sw):name>.js')
 def script(name):
     return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
 
@@ -124,7 +124,7 @@ def sample():
 @contextmanager
 def work():
     # Registered before waiting for the lock, so a queued job can be stopped too.
-    with job(request.form.get('job','')[:64]), WORK:
+    with job(request.form.get('job','')[:64]), WORK, awake():
         step()
         yield
 

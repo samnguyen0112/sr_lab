@@ -56,6 +56,8 @@ Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
 - [ ] **I3.** Bấm chạy, bật chế độ máy bay 5 giây rồi tắt: hiện "Mất kết nối, đang nối lại…", sau đó ra kết quả.
 - [ ] **I4.** Chạy 5 ảnh, khóa máy giữa chừng rồi mở lại: danh sách chạy tiếp tới hết.
 - [ ] **I5.** Chạy ảnh lớn mà không chạm vào máy: màn hình không tự tắt. Thử cả trong Safari và khi mở từ biểu tượng.
+- [ ] **I6.** Bấm chạy một ảnh, vuốt bỏ hẳn SR Lab rồi mở lại ngay: ảnh và thiết lập trở lại, rồi ra kết quả.
+- [ ] **I7.** Làm như I6 khi đang chạy 5 ảnh: danh sách trở lại và tự chạy tiếp.
 
 ## K. Hạt phim
 

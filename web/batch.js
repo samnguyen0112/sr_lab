@@ -22,6 +22,7 @@ async function addPhotos(files){
  if(!photos.length){notify("Không thấy ảnh PNG, JPG, HEIC, WebP hoặc BMP trong các tệp vừa chọn. Video thì mở từng tệp một.");return}
  if(tab!=="photo")showTab("photo");
  if(!batch.root)fetch("/api/batch").then(r=>r.json()).then(r=>{batch.root=r.folder;update()}).catch(()=>{});
+ if(keep.note?.kind==="photo")keepForget();
  let first;
  for(const file of photos){
   let item=batch.items.find(i=>sameFile(i.file,file));
@@ -109,6 +110,7 @@ async function keepResults(){
    const a=make("a");a.href=item.saved.url;a.download=item.saved.name;a.click();
    item.saved.kept=true;update();
   }
+  keepNote();
   return;
  }
  const group=nextShare();
@@ -121,6 +123,7 @@ async function keepResults(){
  try{
   await navigator.share({files:group.map(({saved:s})=>new File([s.blob],s.name,{type:s.blob.type}))});
   for(const {saved} of group){saved.kept=true;saved.blob=null}
+  keepNote();
   notify();fetchShare();
  }catch(e){if(e.name!=="AbortError")notify("Không mở được bảng chia sẻ. Hãy thử lại, hoặc bấm tên từng ảnh rồi tải.")}
 }
@@ -132,13 +135,14 @@ async function runBatch(){
  if(!todo.length){todo=[...batch.items];batch.id=""}
  if(!batch.id||batch.key!==key)Object.assign(batch,{id:crypto.randomUUID(),key,folder:null});
  for(const item of todo)item.saved=item.error=null;
+ keepRun("list");
  const controller=new AbortController(),signal=controller.signal;controller.id=crypto.randomUUID();
  if(phone.matches)openPanel(views.photo,"");
  state.job=controller;batch.running=true;batch.left=0;$("progress").hidden=false;
  let since;light(true);
  try{
   for(const [n,item] of todo.entries()){
-   item.running=true;update();
+   item.running=true;keepStep(item.id);update();
    const box=$("batchList"),top=item.row.offsetTop-box.offsetTop;
    if(phone.matches)item.row.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});
    else if(top<box.scrollTop||top+item.row.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=top-box.clientHeight/2;
@@ -156,11 +160,11 @@ async function runBatch(){
    }finally{item.running=false}
    // The first photo also prepares the model, so it is left out of the estimate.
    if(n)batch.left=(performance.now()-since)/n*(todo.length-n-1)/1000;else since=performance.now();
-   showSaved(item);
+   showSaved(item);keepNote();
    if(toPhone&&!android&&item.saved)fetchShare();
   }
  }catch(e){notify(signal.aborted?"Đã dừng. Các ảnh xong trước đó vẫn được lưu.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
- finally{track();state.job=null;batch.running=false;$("progress").hidden=true;update();vUpdate();
+ finally{keepDone();track();state.job=null;batch.running=false;$("progress").hidden=true;update();vUpdate();
   light(false);
   if(toPhone&&!android){await batch.fetching;await fetchShare()}
  }
@@ -168,7 +172,7 @@ async function runBatch(){
 $("batchRun").onclick=()=>batch.running?$("cancel").click():runBatch();
 $("batchKeep").onclick=keepResults;
 $("batchAdd").onclick=()=>$("file").click();
-$("batchClose").onclick=()=>{Object.assign(batch,{items:[],shown:null,id:"",folder:null});$("batchList").replaceChildren();update()};
+$("batchClose").onclick=()=>{Object.assign(batch,{items:[],shown:null,id:"",folder:null});$("batchList").replaceChildren();keepForget();update()};
 $("batchShow").onclick=async()=>{
  const r=await fetch("/api/batch/"+batch.folder.id+"/show",{method:"POST"}).catch(()=>null);
  if(!r?.ok)notify("Không mở được thư mục "+batch.folder.path+". Có thể nó đã bị xóa hoặc đổi tên.");

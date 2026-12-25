@@ -290,6 +290,12 @@ async function answer(resp){
  return data;
 }
 const vError=e=>e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message;
+function vTake(clip,url,sample){
+ dropResults();if(v.clip)URL.revokeObjectURL(v.clip.url);
+ v.clip={...clip,url};v.sample=sample;v.frame=0;
+ $("vFileName").textContent=clip.title;
+ $("vFileMeta").textContent=[dims(clip.width,clip.height)+" px",comma(clip.fps,clip.fps%1?2:0)+" fps",clock(clip.duration),bytes(clip.size),clip.audio?"có tiếng":"không tiếng",clip.hdr&&"HDR "+clip.hdr+" → SDR"].filter(Boolean).join(" · ");
+}
 async function openVideo(file,light=false){
  if(vBusy())return;
  if(file&&tab!=="video")showTab("video",false);
@@ -306,12 +312,10 @@ async function openVideo(file,light=false){
    clip=await answer(await fetch("/api/video/sample",{method:"POST",body}));
   }
   const data=file||await fetch("/api/video/clip/"+clip.id+"/file").then(r=>r.blob());
-  dropResults();if(v.clip)URL.revokeObjectURL(v.clip.url);
-  v.clip={...clip,url:URL.createObjectURL(data),name:file?file.name:light?"nasa-clip-nhap-nhay.mp4":"nasa-clip-mau.mp4"};v.sample=file?"":light?"light":"plain";v.frame=0;
-  $("vFileName").textContent=file?file.name:light?"NASA · Clip nhấp nháy":"NASA · Clip mẫu";
-  $("vFileMeta").textContent=[dims(clip.width,clip.height)+" px",comma(clip.fps,clip.fps%1?2:0)+" fps",clock(clip.duration),bytes(data.size),clip.audio?"có tiếng":"không tiếng",clip.hdr&&"HDR "+clip.hdr+" → SDR"].filter(Boolean).join(" · ");
-  const keep={chosen:v.chosen,multi:v.multi,scale:light?1:v.scale},strength=$("vStrength").value,wanted=light||lightChoice;
-  vDefaults();Object.assign(v,keep);$("vStrength").value=strength;$("vLight").checked=lightChoice=wanted;
+  if(keep.note?.kind==="video")keepForget();
+  vTake({...clip,name:file?file.name:light?"nasa-clip-nhap-nhay.mp4":"nasa-clip-mau.mp4",title:file?file.name:light?"NASA · Clip nhấp nháy":"NASA · Clip mẫu",size:data.size},URL.createObjectURL(data),file?"":light?"light":"plain");
+  const mine={chosen:v.chosen,multi:v.multi,scale:light?1:v.scale},strength=$("vStrength").value,wanted=light||lightChoice;
+  vDefaults();Object.assign(v,mine);$("vStrength").value=strength;$("vLight").checked=lightChoice=wanted;
   vZoom(0);await showSource();
  }catch(e){vNotify(vError(e))}
  finally{v.opening=false;$("vProgress").hidden=true;$("vCancel").hidden=false;vUpdate()}
@@ -343,45 +347,60 @@ async function follow(id,label){
   $("vProgressText").textContent=(measuring?"Bước 1/2: đang đo độ sáng":(s.stages>1?"Bước 2/2: "+label.toLowerCase():label))+" "+v.percent+"% · khung "+s.done+"/"+s.total+(left>=3?" · còn "+span(left):"");
  }
 }
-async function vWork(path,values,label,finish){
- const id=crypto.randomUUID().replaceAll("-","");
+async function vWork(path,values,label,finish,going){
+ const id=going||crypto.randomUUID().replaceAll("-",""); // going: started before the phone threw the page away
  vNotify();vPause();v.job=id;v.percent=null;light(true);$("vProgress").hidden=false;$("vCancel").disabled=false;vBar(null);
  $("vProgressText").textContent=path==="run"&&steady()?"Đang đo độ sáng từng khung…":usesAI()?"Đang nạp mô hình AI…":label+"…";vUpdate();
  try{
   const body=new FormData();
   for(const [k,x] of Object.entries({id:v.clip.id,job:id,scale:v.scale,strength:+$("vStrength").value/100,start:vStart(),...values}))body.append(k,x);
-  await answer(await fetch("/api/video/"+path,{method:"POST",body}));
+  if(path==="run")keepRun("video",{job:id,clip:v.clip,sample:v.sample,view:{scale:v.scale,chosen:v.chosen,multi:v.multi},ordered:values.methods.split(","),fields:Object.fromEntries(vFields.map(k=>[k,$(k).value])),light:$("vLight").checked,lightChoice});
+  if(!going)await answer(await fetch("/api/video/"+path,{method:"POST",body}));
   const result=await follow(id,label);
-  v.job=null;await finish(result,id);
- }catch(e){vNotify(vError(e))}
+  v.job=null;await finish(result,id);if(path==="run")keepDone();
+ }catch(e){vNotify(vError(e));if(path==="run"&&!(e instanceof TypeError))keepForget()}
  finally{light(false);v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate()}
 }
+const vShow=(scale,ordered)=>async(r,id)=>{
+ // Played straight from the server: a long result would not fit in the page's memory.
+ const files=new Map(["original",...ordered].map(name=>[name,{url:"/api/video/job/"+id+"/"+name+".mp4",size:r.items.find(i=>i.method===name)?.size}]));
+ dropResults();v.outputs={...r,scale,files};v.frame=0;
+ for(const id of ["vBefore","vAfter"])$(id).replaceChildren(...[...files.keys()].map(k=>new Option(vName(k),k)));
+ for(const m of ordered){
+  const b=make("button",vName(m));b.dataset.result=m;b.append(make("small",bytes(files.get(m).size)));
+  b.onclick=()=>vPair(showing()&&$("vBefore").value!==m?$("vBefore").value:"original",m);$("vChips").append(b);
+ }
+ $("vRunMeta").textContent="Xử lý "+r.frames+" khung trong "+(r.seconds>=90?comma(r.seconds/60)+" phút":comma(r.seconds)+" giây")+" bằng "+(r.device==="CPU"?"CPU":"GPU "+r.device)+"."+
+  (r.flicker==null?"":r.flicker<.01?" Video gần như không nhấp nháy (độ sáng lệch trung bình "+comma(100*r.flicker)+"%), nên hầu như không có gì thay đổi.":" Đã san phần độ sáng nhấp nháy, trung bình "+comma(100*r.flicker)+"% mỗi khung.");
+ await vPair("original",ordered[0]);
+ if(phone.matches)openPanel(views.video,"");
+ else if(tab==="video"&&matchMedia("(max-width:915px)").matches)$("vStage").scrollIntoView({block:"start",behavior:"smooth"});
+};
 $("vRun").onclick=()=>{
  if($("vRun").disabled)return;
- const scale=v.scale,light=steady(),ordered=scale===1?["deflicker"]:Object.keys(vMethods).filter(m=>v.chosen.includes(m));
- vWork("run",{length:vLength(),methods:ordered.join(","),deflicker:light?1:0},scale===1?"Đang khử nhấp nháy":"Đang phóng",async(r,id)=>{
-  // Played straight from the server: a long result would not fit in the page's memory.
-  const files=new Map(["original",...ordered].map(name=>[name,{url:"/api/video/job/"+id+"/"+name+".mp4",size:r.items.find(i=>i.method===name)?.size}]));
-  dropResults();v.outputs={...r,scale,files};v.frame=0;
-  for(const id of ["vBefore","vAfter"])$(id).replaceChildren(...[...files.keys()].map(k=>new Option(vName(k),k)));
-  for(const m of ordered){
-   const b=make("button",vName(m));b.dataset.result=m;b.append(make("small",bytes(files.get(m).size)));
-   b.onclick=()=>vPair(showing()&&$("vBefore").value!==m?$("vBefore").value:"original",m);$("vChips").append(b);
-  }
-  $("vRunMeta").textContent="Xử lý "+r.frames+" khung trong "+(r.seconds>=90?comma(r.seconds/60)+" phút":comma(r.seconds)+" giây")+" bằng "+(r.device==="CPU"?"CPU":"GPU "+r.device)+"."+
-   (r.flicker==null?"":r.flicker<.01?" Video gần như không nhấp nháy (độ sáng lệch trung bình "+comma(100*r.flicker)+"%), nên hầu như không có gì thay đổi.":" Đã san phần độ sáng nhấp nháy, trung bình "+comma(100*r.flicker)+"% mỗi khung.");
-  await vPair("original",ordered[0]);
-  if(phone.matches)openPanel(views.video,"");
-  else if(tab==="video"&&matchMedia("(max-width:915px)").matches)$("vStage").scrollIntoView({block:"start",behavior:"smooth"});
- });
+ const scale=v.scale,ordered=scale===1?["deflicker"]:Object.keys(vMethods).filter(m=>v.chosen.includes(m));
+ vWork("run",{length:vLength(),methods:ordered.join(","),deflicker:steady()?1:0},vDoing(scale),vShow(scale,ordered));
 };
+const vDoing=scale=>scale===1?"Đang khử nhấp nháy":"Đang phóng",vFields=["vStart","vLength","vStrength"];
+async function recallVideo(n){
+ // The run went on without the page: follow it, or show its result.
+ const r=await reach("/api/video/job/"+n.job).catch(()=>null),s=r?.ok?await r.json():null;
+ if(!s||!["running","done"].includes(s.state)){keepForget();return r?.status===404?"SR Lab đã được mở lại nên lượt chạy video trước không còn. Hãy mở lại video rồi chạy lại.":""}
+ showTab("video",false);vTake(n.clip,"/api/video/clip/"+n.clip.id+"/file",n.sample);
+ vDefaults();Object.assign(v,n.view);for(const k of vFields)$(k).value=n.fields[k];
+ $("vLight").checked=n.light;lightChoice=n.lightChoice;
+ v.opening=true;vUpdate();await showSource();v.opening=false; // nothing else may start meanwhile
+ vWork("run",{methods:n.ordered.join(",")},vDoing(n.view.scale),vShow(n.view.scale,n.ordered),n.job);
+ return "";
+}
 $("vBench").onclick=()=>{if(!$("vBench").disabled)vWork("benchmark",{},"Đang đo",showVideoReport)};
 $("vCancel").onclick=()=>{
  if(!v.job)return;
  $("vCancel").disabled=true;$("vProgressText").textContent="Đang dừng…";
  const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body);
 };
-addEventListener("pagehide",()=>{if(v.job){const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body)}});
+// A phone finds its run again when it is back (resume.js).
+addEventListener("pagehide",()=>{if(v.job&&!keep.on){const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body)}});
 addEventListener("beforeunload",e=>{if(v.job)e.preventDefault()});
 let vCsvUrl;
 function showVideoReport(r){
@@ -402,4 +421,4 @@ function showVideoReport(r){
 }
 
 playIcon();vUpdate();
-if(location.hash==="#video")showTab("video");
+if(location.hash==="#video")showTab("video",false); // its sample opens once nothing is left to bring back (index.html)
