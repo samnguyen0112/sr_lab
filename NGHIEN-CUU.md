@@ -721,3 +721,13 @@ Trước đây trang nhờ máy tính đổi HEIC sang PNG rồi gửi lại ch�
 | Gửi lên mỗi lần xử lý | 13,8 MB | 2,2 MB |
 
 Ô chọn ảnh có thêm `image/*`: theo mã nguồn WebKit, thiếu nó thì iPhone đưa bản JPG đã nén lại thay cho tệp gốc. Chưa kiểm chứng trên iPhone thật.
+
+## 15. Bản đồ chỗ đã đổi
+
+Trình duyệt tự so ảnh gốc với kết quả, nên không gửi thêm gì và không đụng tới tệp lưu. Một điểm ảnh được tính là "đổi đủ thấy" khi có kênh màu lệch từ 6/255 trở lên, cùng mức với `visible_change` trong `app.py`. Màu sáng dần tới mức lệch 40/255.
+
+**Kiểm tra với số đo của máy tính** ở 1×: 47% và 47%, 28% và 28%, ảnh HEIC 12 MP 57% và 56%, ảnh 24 MP được thu nhỏ 74% và 73%. Lưu dạng JPG thì bản đồ còn tính cả phần nén: một vùng cắt nhiều chi tiết tăng từ 25% lên 34%.
+
+**Khi phóng to** có hai cách so. So ở cỡ ảnh gốc thì AI ×2 và ×4 chỉ hiện 1%, bằng bicubic, vì mạng phóng được sửa cho khớp với ảnh gốc ở cỡ đó. Vì vậy bản đồ so ở cỡ kết quả, với ảnh gốc được trình duyệt phóng thường: trên ảnh mẫu, bicubic 4–5%, AI ×2 10%, AI ×4 ở mức 100% là 13%. Trình duyệt nội suy khác bicubic của tool, nên phép phóng thường cũng không về 0; trên hai ảnh thật là 1–10%.
+
+Ảnh 12 MP mất khoảng 0,1 giây và ảnh phóng ×2 khoảng 0,35 giây trên máy tính. Chưa đo trên điện thoại.

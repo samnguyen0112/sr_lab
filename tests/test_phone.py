@@ -1,6 +1,7 @@
 """Use from a phone: requests that arrive through `tailscale serve`, and single photos saved as JPG."""
 from io import BytesIO
 import json
+import re
 import unittest
 
 import numpy as np
@@ -154,6 +155,16 @@ class ChangeTests(unittest.TestCase):
         half = before.copy()
         half[:, 30:] = 130
         self.assertAlmostEqual(visible_change(before, half), .5)
+
+    def test_the_map_lights_up_from_the_same_level(self):
+        with app.test_client().get('/map.js') as reply:
+            level = int(re.search(r'MAP_FROM=(\d+)', reply.data.decode())[1])
+        grey = np.full((8, 8, 3), 100, np.uint8)
+        self.assertEqual((visible_change(grey, grey+level-1), visible_change(grey, grey+level)), (0, 1))
+        with app.test_client().get('/') as reply:
+            page = reply.data.decode()
+        for part in ('id="mapOn"', 'id="mapCanvas"', 'id="mapNote"', 'src="/map.js"'):
+            self.assertIn(part, page)
 
     def test_reply_measures_the_result_against_the_photo(self):
         self.assertEqual(float(self.send(strength='0').headers['X-Changed']), 0)

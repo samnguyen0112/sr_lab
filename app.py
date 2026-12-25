@@ -73,7 +73,7 @@ def index():
     return render_template('index.html')
 
 
-@app.get('/<any(phone,video,batch,area,crop,sw):name>.js')
+@app.get('/<any(phone,video,batch,area,crop,map,sw):name>.js')
 def script(name):
     return send_file(ROOT/'web'/f'{name}.js',mimetype='text/javascript')
 

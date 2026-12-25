@@ -200,7 +200,7 @@ function touchView(view){
    clearTimeout(holding);if(mode==="hold")peek(view,false);
    const near=Math.abs(from.x-from.line)<=28,pans=scroll.classList.contains("pannable");
    // Close up, one finger moves the picture unless it starts on the divider.
-   mode=view.compared()&&(near||!pans)?"split":pans?"pan":"none";
+   mode=view.compared()&&(near||!pans)&&!stage.classList.contains("mapping")?"split":pans?"pan":"none";
    from.grab=near?from.line-from.x:0; // starting on the divider, it does not jump under the finger
   }
   if(mode==="split")soon(()=>{split.value=1000*(p.x+from.grab-from.box.left)/Math.max(1,from.box.width);view.moved()});

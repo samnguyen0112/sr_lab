@@ -435,6 +435,17 @@ aside{padding:15px 17px}
 }
 @media(max-width:430px){ .brand strong{display:none}}
 @media(max-width:370px){ #tabs svg{display:none}}
+/* Map of what changed, see map.js */
+#mapCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+:is([data-peek=left],[data-peek=right]) #mapCanvas{visibility:hidden}
+.mapping :is(#badges,#splitbox,.coach){display:none}
+#mapOn{position:absolute;z-index:6;left:14px;bottom:14px;padding:9px 13px;border-radius:12px;background:#101c19cc;color:#fff;font-size:13px}
+#mapOn:not(:disabled):hover{background:#2c3d38}
+#mapOn[aria-pressed=true]:not(#_){background:#ffb020;color:#2a1a00}
+.full #mapOn{left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom))}
+.full #mapNote{top:max(12px,env(safe-area-inset-top))}
+#stage .coach{bottom:68px}
+#mapNote{position:absolute;z-index:5;left:50%;top:14px;margin:0;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:8px 13px;border-radius:12px;background:#101c19e6;color:#fff;font-size:12.5px;line-height:1.4;text-align:center;pointer-events:none}
 /* Gentle note when Auto changed next to nothing */
 #tip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:11px 18px;border-top:1px solid var(--line);background:#fffbea;font-size:13px;line-height:1.45}
 #tip p{flex:1 1 260px;margin:0;color:#5d4a1b}
@@ -670,12 +681,14 @@ aside{padding:15px 17px}
 </div>
 <div id="stage">
 <div id="scroll">
-<div id="board"><div id="back" class="layer"><img id="rightImg" alt=""></div><div class="layer" id="front" hidden><div class="slide"><img id="leftImg" alt=""></div></div><div id="areaLayer" hidden><canvas id="areaCanvas" role="img" aria-label="Vùng chọn trên ảnh"></canvas><i id="areaRing" hidden></i></div><div id="cropLayer" hidden><i id="cropShade"></i><div id="cropFrame" data-edge="" tabindex="0" role="group" aria-label="Khung cắt. Phím mũi tên để dời, giữ thêm Shift để dời 10 px"></div></div>
+<div id="board"><div id="back" class="layer"><img id="rightImg" alt=""></div><div class="layer" id="front" hidden><div class="slide"><img id="leftImg" alt=""></div></div><div id="areaLayer" hidden><canvas id="areaCanvas" role="img" aria-label="Vùng chọn trên ảnh"></canvas><i id="areaRing" hidden></i></div><canvas id="mapCanvas" role="img" aria-label="Bản đồ những chỗ đã đổi" hidden></canvas><div id="cropLayer" hidden><i id="cropShade"></i><div id="cropFrame" data-edge="" tabindex="0" role="group" aria-label="Khung cắt. Phím mũi tên để dời, giữ thêm Shift để dời 10 px"></div></div>
 </div></div>
 <div id="splitbox" hidden>
 <input id="split" aria-label="Vị trí vạch so sánh" type="range" min="0" max="1000" value="500" hidden>
 <div id="line" hidden><span><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></svg></span></div></div>
 <div id="badges" hidden><span id="leftBadge"></span><span id="rightBadge"></span></div>
+<p id="mapNote" role="status" hidden></p>
+<button id="mapOn" aria-pressed="false" title="Tô sáng những chỗ khác ảnh gốc" hidden><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M12 8.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>Chỗ đã đổi</button>
 <div id="veil" hidden>Thả ảnh để mở</div>
 <div id="progress" role="status" hidden><i></i><span id="progressText"></span><button id="cancel">Dừng</button></div>
 </div>
@@ -803,6 +816,7 @@ aside{padding:15px 17px}
 <li><b>Cắt vùng</b> chỉ lấy phần trong khung rồi phục hồi hoặc phóng, dùng được cả ở <b>Giữ 1×</b> lẫn các mức phóng. Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ, kéo ngoài khung để vẽ khung mới. Hợp khi muốn phóng một người hay chi tiết ở xa, hoặc khi ảnh quá lớn để phóng cả tấm. Phân tích và Tự động chỉ xét phần trong khung.</li>
 <li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Bấm <b>Ước lượng từ ảnh</b> để tool tự tìm góc và độ dài; cách này chỉ đúng khi tay rung gần như thẳng. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
 <li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
+<li><b>Chỗ đã đổi</b> làm tối ảnh và tô sáng những chỗ khác ảnh gốc, càng sáng là đổi càng nhiều. Dùng khi nhìn mắt thường không thấy khác. Bản đồ chỉ để xem, không có trong tệp lưu. Đổi nhiều không có nghĩa là đẹp hơn: ảnh nhiều hạt thường sáng gần như cả tấm.</li>
 <li><b>Tải PNG</b> hoặc <b>Tải JPG</b> để lưu phương pháp đang chọn trong mục Kết quả; đổi loại tệp ở <b>Lưu dạng</b> trước khi chạy. Trên điện thoại có thêm nút <b>Chia sẻ</b>. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100%, 200% hay 400% không làm thay đổi tệp tải về.</li>
 <li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> để <b>Tự động</b> thì tool chọn theo từng ảnh; kéo thanh để tự chỉnh: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này dùng cho Phóng bằng AI và Phục hồi AI ở 1×. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
 <li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. <b>Tự động</b> chỉ khử rung, khử nhiễu hoặc làm rõ chữ mờ khi dấu hiệu rõ, và ghi bước đã chạy ở mục Kết quả. Nếu ảnh rung mà tool bỏ sót, chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
@@ -1066,7 +1080,7 @@ function update(){
  $("benchInfo").textContent=problem?"":tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. "+(cropActive()?"Vùng cắt":"Ảnh")+" hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(cropActive()?"vùng cắt":isDemo()?"mẫu sạch":"ảnh này")+" "+(s?times(factor(s)).slice(1)+" lần":"")+", phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc."+($("first").value?" Phép đo không gồm bước trước khi phóng.":""):(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.")+(areaActive()?" Phép đo tính trên cả ảnh.":cropActive()?" Chỉ đo trong vùng cắt.":"");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
  $("frameAlert").hidden=!zero&&!problem&&!held;
- batchUpdate();areaUpdate();cropView();viewUpdate(views.photo);
+ batchUpdate();areaUpdate();cropView();mapUpdate();viewUpdate(views.photo);
  $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":problem?problem:upscaling()?"Ở 0%, AI không được dùng. Phóng bằng AI cho kết quả như bicubic, Chữ & tài liệu chỉ nội suy rồi đối chiếu ảnh gốc.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
 }
 // What read_image in app.py makes of a photo above the limit.
@@ -1201,6 +1215,7 @@ function pair(a,b){
  }
  $("hint").textContent=(upscaling()?(!active.before&&$("first").value==="auto"?"Tự động không thấy cần bước nào trước khi phóng. ":"")+"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. "+(canShare?"Trên iPhone, bấm Chia sẻ rồi chọn Lưu hình ảnh để ảnh vào ứng dụng Ảnh.":active.name?"Ảnh này đã nằm trong thư mục kết quả"+(remote?" trên máy tính.":"."):"Tải "+type+" sẽ lưu ảnh "+name+".");
  fit();
+ mapUpdate();
 }
 function result(key){
  const keys=["original",...state.outputs.keys()];
@@ -1392,5 +1407,6 @@ sampleFile().then(async file=>{sample=file;await shared;if(!state.source&&!state
 <script src="/batch.js"></script>
 <script src="/area.js"></script>
 <script src="/crop.js"></script>
+<script src="/map.js"></script>
 </body>
 </html>

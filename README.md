@@ -33,6 +33,7 @@ Những lần sau chỉ cần chạy tool trên máy tính và bật Tailscale t
 | Chụm hai ngón, hoặc chạm hai lần | Phóng to; khi đang phóng, kéo để dời ảnh |
 | Chạm một lần | Xem toàn màn hình, chạm lần nữa để thoát |
 
+- **Chỗ đã đổi** (nút trên ảnh, có cả trên máy tính) làm tối ảnh và tô sáng những chỗ khác ảnh gốc: cam đậm là vừa đủ thấy, vàng rồi gần trắng là đổi nhiều. Giữ ngón tay trên ảnh để xem lại ảnh gốc. Bản đồ chỉ để xem, không nằm trong ảnh lưu. Lưu dạng JPG thì vết nén rất nhẹ cũng được tính. Khi phóng to, bản đồ so với ảnh gốc phóng thường, nên cả **Bicubic** cũng sáng khoảng 1–10% ở các cạnh; AI thêm nét thì sáng nhiều hơn.
 - **Khi Tự động gần như không đổi ảnh,** tool nói rõ và đưa sẵn nút thử **Ảnh tự nhiên** hoặc **Phóng ×2**. Mức "gần như không đổi" là dưới 10% điểm ảnh lệch từ 6/255 trở lên, hoặc dưới 20% khi Tự động chọn **Sáng & màu** (thường là cảnh đêm).
 - **Lưu ảnh:** **Lưu dạng** (mục **Khác**) mặc định là JPG. Trên iPhone, bấm **Lưu ảnh** rồi chọn **Lưu hình ảnh** để ảnh vào ứng dụng Ảnh. Trên Android, **Tải** lưu vào mục Tải về, nút bên cạnh mở bảng chia sẻ.
 - **Nhiều ảnh:** chọn nhiều ảnh, bấm **Xử lý cả … ảnh**, xong thì bấm **Lưu … ảnh** để đưa cả lượt về điện thoại. iPhone mở bảng chia sẻ, chọn **Lưu hình ảnh**; danh sách nặng hơn 200 MiB được chia thành nhiều lần bấm. Android tải lần lượt vào mục Tải về, trình duyệt có thể hỏi cho phép tải nhiều tệp. Máy tính cũng giữ một bản.

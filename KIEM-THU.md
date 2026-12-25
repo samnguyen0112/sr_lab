@@ -1,0 +1,55 @@
+# Danh sách kiểm thử trên điện thoại
+
+Chuẩn bị: chạy lại `START-WINDOWS.bat` trên máy tính, bật Tailscale trên điện thoại, tải lại trang SR Lab. Chỗ nào không đúng thì chụp màn hình và ghi số mục.
+
+## A. Kéo và xem ảnh (iPhone)
+
+- [ ] **A1.** Chạy Tự động một ảnh dọc, rồi kéo ngang ở bất kỳ đâu trên ảnh. Vạch chia chạy theo ngón tay, không khựng.
+- [ ] **A2.** Giữ ngón tay trên ảnh: thấy ảnh gốc. Nhả ra: thấy trọn kết quả.
+- [ ] **A3.** Chụm hai ngón, rồi thử chạm hai lần: ảnh phóng to đúng chỗ đang chạm. Kéo để dời ảnh.
+- [ ] **A4.** Chạm một lần: xem toàn màn hình. Chạm lần nữa: thoát.
+- [ ] **A5.** Mở từng nút dưới ảnh (Cách xử lý, Độ mạnh, Cỡ ảnh, Vùng, Khác). Không có chữ bị che, nút nào cũng dễ bấm.
+
+## B. Biểu tượng (iPhone)
+
+- [ ] **B1.** Xóa biểu tượng cũ nếu có. Trong Safari, bấm Chia sẻ rồi **Thêm vào MH chính**: tên là SR Lab, biểu tượng xanh đậm có mũi tên phóng to.
+- [ ] **B2.** Mở từ biểu tượng: không có thanh địa chỉ, không phần nào bị tai thỏ hay thanh dưới che.
+- [ ] **B3.** Trong ứng dụng đó, xử lý một ảnh rồi **Lưu ảnh**: ảnh vào ứng dụng Ảnh như trước.
+- [ ] **B4.** Đóng cửa sổ tool trên máy tính, rồi mở lại biểu tượng: trang báo "SR Lab chưa chạy trên máy tính". Chạy lại tool: trang tự mở.
+
+## C. Ảnh HEIC (iPhone)
+
+- [ ] **C1.** Chọn một ảnh chụp bằng iPhone. Dòng dưới ảnh ghi khoảng 1–4 MiB, tức là tệp HEIC gốc.
+- [ ] **C2.** Thử bằng 4G: mở và xử lý nhanh hơn trước.
+- [ ] **C3.** Ảnh 24 hoặc 48 MP vẫn mở được, có dòng báo đã thu nhỏ.
+
+## D. Chữ mờ
+
+- [ ] **D1.** Giữ 1×, Tự động, ảnh chụp chữ bị mờ: dòng kết quả ghi **Làm rõ chữ mờ**.
+- [ ] **D2.** Cũng ảnh đó, chọn ×2: dòng kết quả ghi **Làm rõ chữ mờ → Phóng bằng AI**.
+- [ ] **D3.** Ảnh chụp chữ còn nét: Tự động không chọn Làm rõ chữ mờ.
+
+## E. Chỗ đã đổi
+
+- [ ] **E1.** Có kết quả rồi bấm **Chỗ đã đổi**: ảnh tối đi, chỗ thay đổi sáng lên, có dòng ghi phần trăm.
+- [ ] **E2.** Đang mở bản đồ, giữ ngón tay trên ảnh: thấy ảnh gốc. Nhả ra: thấy lại bản đồ.
+- [ ] **E3.** Bấm **Lưu ảnh** khi bản đồ đang mở: ảnh lưu ra là kết quả bình thường.
+- [ ] **E4.** Ảnh 12 MP: bản đồ hiện ra trong một hai giây, trang không tự tải lại.
+
+## F. Sáng, màu và ảnh đêm
+
+- [ ] **F1.** Ba ảnh ban ngày với Tự động: sáng và tươi vừa phải, da không ngả màu.
+- [ ] **F2.** Hai ảnh tối hoặc ảnh đêm: trời vẫn đen, chỗ tối không lấm tấm thêm.
+- [ ] **F3.** Bấm **Dừng** khi đang xử lý ảnh lớn: dừng trong khoảng một giây.
+
+## G. Nhiều ảnh
+
+- [ ] **G1.** Chọn 5 ảnh, **Xử lý cả 5 ảnh**, rồi **Lưu 5 ảnh**: đủ 5 ảnh trong ứng dụng Ảnh.
+- [ ] **G2.** Bật **Chỗ đã đổi**, rồi chạm lần lượt các ảnh trong danh sách: bản đồ đổi theo từng ảnh.
+
+## H. Android (bỏ qua nếu không dùng)
+
+- [ ] **H1.** Trong Chrome, mở menu ⋮ rồi **Thêm vào màn hình chính** và chọn **Cài đặt**.
+- [ ] **H2.** Trong thư viện ảnh, chọn một ảnh, bấm **Chia sẻ**: có **SR Lab** trong danh sách, chọn thì ảnh tự mở.
+- [ ] **H3.** Làm lại với ba ảnh: cả ba vào danh sách.
+- [ ] **H4.** Bấm **Tải**: ảnh nằm trong mục Tải về.
