@@ -708,7 +708,7 @@ aside{padding:15px 17px}
 </div>
 <div id="strengthWrap" data-panel="strength"><div class="between"><label for="strength" class="label">Độ mạnh</label><output id="strengthValue" for="strength">55%</output></div><input id="strength" type="range" min="0" max="100" step="1" value="55"></div>
 <div id="denoiseWrap" data-panel="strength" hidden><div class="between"><label for="denoise" class="label">Mức khử nhiễu của AI</label><div class="row"><output id="denoiseValue" for="denoise"></output><button id="denoiseAuto" aria-pressed="true" title="Chọn mức riêng cho từng ảnh">Tự động</button></div></div><input id="denoise" type="range" min="0" max="100" step="5" value="100" aria-describedby="denoiseNote"><p id="denoiseNote"></p></div>
-<div id="firstWrap" data-panel="size" hidden><div class="between"><label for="first" class="label">Trước khi phóng</label><select id="first" aria-describedby="firstNote"><option value="auto">Tự động</option><option value="">Phóng luôn</option><option value="deblur">Khử rung / mờ</option><option value="ml_denoise">Khử nhiễu AI</option><option value="jpeg_ai">Giảm nén AI</option></select></div><p id="firstNote"></p>
+<div id="firstWrap" data-panel="size" hidden><div class="between"><label for="first" class="label">Trước khi phóng</label><select id="first" aria-describedby="firstNote"><option value="auto">Tự động</option><option value="">Phóng luôn</option><option value="deblur">Khử rung / mờ</option><option value="letters">Làm rõ chữ mờ</option><option value="ml_denoise">Khử nhiễu AI</option><option value="jpeg_ai">Giảm nén AI</option></select></div><p id="firstNote"></p>
 <div id="firstStrengthWrap" hidden><div class="between"><label for="firstStrength">Độ mạnh bước này</label><output id="firstStrengthValue" for="firstStrength"></output></div><input id="firstStrength" type="range" min="0" max="100" step="1" value="75"></div></div>
 <div id="blurTools" data-panel="strength" hidden>
 <p class="label">Dạng mờ cần khử</p>
@@ -798,7 +798,7 @@ aside{padding:15px 17px}
 <li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
 <li><b>Tải PNG</b> hoặc <b>Tải JPG</b> để lưu phương pháp đang chọn trong mục Kết quả; đổi loại tệp ở <b>Lưu dạng</b> trước khi chạy. Trên điện thoại có thêm nút <b>Chia sẻ</b>. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100%, 200% hay 400% không làm thay đổi tệp tải về.</li>
 <li><b>Phóng ×2 / ×4</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> để <b>Tự động</b> thì tool chọn theo từng ảnh; kéo thanh để tự chỉnh: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này dùng cho Phóng bằng AI và Phục hồi AI ở 1×. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
-<li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. <b>Tự động</b> chỉ khử rung hoặc khử nhiễu khi dấu hiệu rõ, và ghi bước đã chạy ở mục Kết quả. Nếu ảnh rung mà tool bỏ sót, chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
+<li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. <b>Tự động</b> chỉ khử rung, khử nhiễu hoặc làm rõ chữ mờ khi dấu hiệu rõ, và ghi bước đã chạy ở mục Kết quả. Nếu ảnh rung mà tool bỏ sót, chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
 </ol>
 <p><b>Đo PSNR và SSIM</b> trên ảnh sạch có tối đa 4 MP, không trong suốt. Ứng dụng tạo bản mô phỏng nhiễu, nén hoặc mờ, giữ nguyên kích thước rồi đối chiếu với ảnh sạch. Ảnh mẫu có sẵn bản tham chiếu sạch. Tự động, Tăng chi tiết 1× và các cách chỉnh theo loại ảnh không tham gia kiểm định.</p>
 <p><b>Giới hạn:</b> ảnh tĩnh PNG, JPEG, HEIC, BMP hoặc WebP, dưới 64 MiB. Ảnh trên 16 MP (tối đa 110 MP) được tự thu nhỏ về 16 MP khi mở. Ảnh sau khi phóng tối đa 40 MP: đầu vào tới 10 MP với ×2, 4,4 MP với ×3, 2,5 MP với ×4; ảnh lớn hơn thì dùng <b>Cắt vùng</b>. <b>Vừa 4K</b> đưa cạnh dài về đúng 3840 px, dùng được cho ảnh có cạnh dài từ 960 đến 3839 px. Chi tiết hoàn toàn thiếu trong tệp nguồn không thể được xác minh hay khôi phục đúng nguyên trạng.</p>
@@ -868,9 +868,10 @@ const isDemo=()=>!!sample&&[sample,cleanSample].includes(state.source?.file);
 const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur")||upscaling()&&$("first").value==="deblur";
 // Step before enlarging: starting strength and what it is for.
 const firstSteps={
- auto:[0,"Chỉ thêm bước khi thấy rõ ảnh bị rung thẳng hoặc có hạt. Mờ mềm, vết nén và hạt rất mịn thì AI tự xử lý khi phóng."],
+ auto:[0,"Chỉ thêm bước khi thấy rõ ảnh bị rung thẳng, có hạt hoặc là ảnh chụp chữ bị mờ. Mờ mềm khác, vết nén và hạt rất mịn thì AI tự xử lý khi phóng."],
  "":[0,"Phóng thẳng từ ảnh gốc."],
  deblur:[75,"Dùng cho ảnh rung tay. Khử vệt rung ở ảnh gốc rồi mới phóng."],
+ letters:[55,"Dùng cho ảnh chụp chữ bị mờ: màn hình, bảng, giấy. Tách các nét dính nhau rồi mới phóng."],
  ml_denoise:[50,"Dùng cho ảnh nhiều hạt, nhất là khi Độ mạnh từ 70% trở xuống. Ảnh ít hạt thì bước này làm mất chi tiết."],
  jpeg_ai:[55,"Dùng cho ảnh nén nặng, có ô vuông. Cải thiện ít."]
 };

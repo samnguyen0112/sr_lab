@@ -39,7 +39,7 @@ register_heif_opener()
 FORMATS = {'PNG','JPEG','WEBP','BMP','HEIF','MPO'}
 # Phones store extra frames (depth, gain map, burst) behind the main photo.
 MAIN_FRAME_ONLY = {'HEIF','MPO'}
-FIRST_STEPS = ('','auto','deblur','ml_denoise','jpeg_ai')  # before enlarging
+FIRST_STEPS = ('','auto','deblur','letters','ml_denoise','jpeg_ai')  # before enlarging
 DEGRADATIONS = ('noise','jpeg','blur','motion','mixed')
 BENCH_MAX = 4_000_000
 MAX_OPEN_PIXELS = 110_000_000  # /api/open shrinks these to MAX_PIXELS

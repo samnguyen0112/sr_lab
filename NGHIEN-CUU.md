@@ -154,7 +154,8 @@ Phục hồi AI 1× là chính mạng dùng để phóng, nên chạy trước c
 **Quy tắc Tự động** (`recommendations.before_upscaling`), không khớp thì phóng thẳng:
 1. Nhiễu ước lượng từ 9 mức xám (nhiễu thật khoảng σ = 13): khử nhiễu bằng FFDNet với σ = nhiễu × (1,4 − 0,8 × Độ mạnh). AI càng chiếm nhiều thì bước này càng nhẹ, vì mạng phóng cũng khử nhiễu. Nếu mức ở phần "Hạt vừa phải" cao hơn thì dùng mức đó. Trang chữ sạch dễ bị ước lượng nhầm là nhiễu, nên ảnh có từ 10% điểm ảnh giống hệt điểm bên cạnh được bỏ qua.
 2. Nhiễu dưới 3,8 và chắc chắn có rung thẳng (mục 7): khử rung ở mức 75%.
-3. Có hạt nhìn thấy được nhưng chưa tới mức ở điểm 1: khử vừa đủ để hạt mất đi, xem "Hạt vừa phải" bên dưới.
+3. Ảnh chụp chữ bị mờ (mục 13): làm rõ chữ ở mức 55%.
+4. Có hạt nhìn thấy được nhưng chưa tới mức ở điểm 1: khử vừa đủ để hạt mất đi, xem "Hạt vừa phải" bên dưới.
 
 **Kiểm tra** trên 13 ảnh cho mỗi loại lỗi, lấy từ scikit-image và ảnh nền Windows. Chúng không nằm trong bảng trên, nhưng một phần đã được dùng khi chọn điều kiện nhận rung. Ảnh rung có thêm nhiễu σ = 2 và JPEG Q85. Chỉ tính các ảnh được chọn bước trước:
 
@@ -170,6 +171,16 @@ Phục hồi AI 1× là chính mạng dùng để phóng, nên chạy trước c
 **Đọc kết quả.** Khi bước trước được chọn, ảnh gần như luôn tốt lên. Ảnh rung bị bỏ sót nhiều (×2 chỉ xử lý 7/26), vì tool chỉ làm khi chắc chắn và ảnh thử khá nhỏ. Ở một lượt đo trước đó, một ảnh kém đi 6 dB vì vệt rung bị đoán thành 30 px; điều kiện về độ dài ở mục 7 được thêm sau lượt đó. Mức tăng trung bình ở phần nhiễu lớn hơn ảnh đời thường, do nhiều ảnh nền Windows là mảng màu mịn; trên ảnh nhiều chi tiết chỉ khoảng 0,3–0,6 dB. Ảnh chụp kín cỏ hoặc sỏi vẫn có thể bị coi là nhiều hạt.
 
 **Giới hạn.** Mọi lỗi đều là mô phỏng. Phép đo PSNR/SSIM trong app không gồm bước này.
+
+**Chữ mờ.** 24 trang giả lập chữ nhỏ (cỡ 20 px, bốn phông, nền tối và nền sáng), phóng ×2 rồi để Tesseract đọc. Mỗi ô là tỉ lệ ký tự sai khi phóng luôn → khi làm rõ chữ trước:
+
+| Độ mờ | Bicubic | AI 55% | Chữ & tài liệu 50% |
+|---|---|---|---|
+| 1,2 px | 0,072 → 0,065 | 0,066 → 0,070 | 0,069 → 0,063 |
+| 2 px | 0,172 → **0,117** | 0,142 → **0,116** | 0,140 → **0,114** |
+| 2,8 px | 0,774 → **0,565** | 0,783 → **0,577** | 0,769 → **0,584** |
+
+Với AI, 19 trang đọc tốt hơn và 3 trang kém đi, cả ba đều chỉ mờ 1,2 px. Mờ nặng thì vẫn sai hơn một nửa số ký tự: dễ đọc hơn, không phải đọc được hết.
 
 **Hạt vừa phải.** Ảnh thật số 3 (chân dung 365 × 547 có hạt thô) chỉ đo được nhiễu 1,5 nên bị phóng thẳng, và hạt còn nguyên trên da. Mạng phóng khử tốt hạt mịn từng điểm ảnh, nhưng để lại phần lớn hạt vón cục.
 
@@ -694,7 +705,7 @@ Chỉ phần đo và tìm nền dùng bản thu nhỏ; ảnh được khử mờ
 
 Ảnh của người dùng được đọc ở hai cỡ rồi lấy trung bình. Mức 80% giúp chữ tối mờ nặng nhưng làm chữ sáng kém đi, nên mặc định là 55%.
 
-**Khi nào Tự động chọn.** Ảnh phải có ít nhất 12 từ xếp thành hàng trên nền đều, chiếm ít nhất 75% diện tích các nét tìm thấy, và độ mờ từ 3,5% chiều cao chữ. Ảnh chữ thử đạt 92–100%, ảnh thường cao nhất 50%. Trang nét đo được 1,2–2,0%, ảnh của người dùng 4,0%. Trong 34 ảnh thật, chỉ một ảnh được nhận là chữ (ảnh chụp màn chiếu) và nó đủ nét nên được để yên.
+**Khi nào Tự động chọn.** Ảnh phải có chữ xếp thành hàng trên nền đều, dài bằng ít nhất 20 từ, chiếm ít nhất 75% diện tích các nét tìm thấy, và độ mờ từ 3,5% chiều cao chữ và từ 0,7 px. Độ dài được tính thay cho số từ, vì mờ nặng làm cả hàng dính thành một nét; trước đó các trang như vậy bị bỏ sót. Mức 0,7 px để chữ rất nhỏ mà nét không bị tính nhầm. Chiều cao đo được phải gần chiều cao hàng chữ, nếu không thì phép đo đã nhầm vật khác. Ảnh chữ thử đạt 92–100%, ảnh thường cao nhất 50%. Trang nét đo được 1,2–2,0%, ảnh của người dùng 4,0%. Trong 34 ảnh thật, chỉ một ảnh được nhận là chữ (ảnh chụp màn chiếu) và nó đủ nét nên được để yên. Các ảnh này cũng được thử ở cạnh dài 1400, 900 và 600 px, không ảnh nào bị chọn nhầm. Trên 70 trang giả lập, mọi trang mờ từ 1,2 px được chọn và không trang nào mờ từ 0,7 px trở xuống bị chọn.
 
 **Ảnh phóng số không có chữ** vẫn dùng Phục hồi AI như trước. Trên năm ảnh giả lập phóng số ×3, Tự động chọn đúng cách này và tăng 0,2–0,6 dB. Thu nhỏ rồi phóng lại bằng AI hơn thêm 0,1–0,6 dB nhưng nhìn không khác rõ, nên không thêm.
 

@@ -67,6 +67,7 @@ BUSY_SHARE = .15  # of the photo with texture that stands out from the grain
 # can fool the grain estimate, but .13 or more of their neighbours are identical.
 ALIKE_CLEAN = .10
 SHAKE_STRENGTH = .75
+LETTERS_STRENGTH = .55
 # A right repair still shows a trace of the shake it reduced (see motion.echo); a wrong
 # one leaves ripples instead. Real shakes gave -.29 to -.04, harmful repairs up to .17.
 ECHO_LEFT = -.10
@@ -305,9 +306,9 @@ def _blur_limit(gray: np.ndarray, full: int = 0) -> float:
 def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict]:
     """Step worth running before enlarging: method ("" for none), strength, blur settings.
 
-    Only grain that shows and straight shake qualify. The enlarging network
-    already handles soft blur, JPEG marks and faint grain, and treating those
-    twice scored worse than enlarging right away. See NGHIEN-CUU.md.
+    Only grain that shows, straight shake and blurred text qualify. The enlarging
+    network already handles other soft blur, JPEG marks and faint grain, and treating
+    those twice scored worse than enlarging right away. See NGHIEN-CUU.md.
 
     ai is the network's share in the enlarged photo (0 for bicubic, Lanczos). The
     network removes some fine grain too, so heavy grain needs more here when that
@@ -322,6 +323,8 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
     motion=_shake(gray,_blur_limit(gray)) if noise<NOISE_LIGHT else None
     if motion and motion["sure"]:
         return "deblur",SHAKE_STRENGTH,{"motion":float(motion["length"]),"angle":float(motion["angle"])}
+    if needs_letters(gray):
+        return "letters",LETTERS_STRENGTH,{}
     dose,_=grain_dose(rgb,gray)
     return ("ml_denoise",dose,{}) if dose else ("",0.,{})
 
@@ -383,7 +386,7 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     contrast=float(np.median([np.std(p) for p in patches]))
     document=is_document(gray)
     if noise<7.2 and not (motion and motion["sure"]) and needs_letters(gray):
-        method,strength,reason="letters",.55,(
+        method,strength,reason="letters",LETTERS_STRENGTH,(
             "Ảnh chụp chữ bị mờ. Tách các nét chữ dính nhau và bỏ quầng sáng; nét đã dính hẳn thì không lấy lại được, nên đừng dựa vào kết quả để đọc số hay tên.")
     elif dark and not too_soft and not (motion and motion["sure"]):
         from shadows import grain_step

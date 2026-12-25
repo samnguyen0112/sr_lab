@@ -24,6 +24,7 @@ _MISFIT = .09     # a blur that explains the picture leaves less than this unexp
 _GLOW = .06       # light around letters that is not a stroke, as a share of the strongest one nearby
 _RIM = .5         # rims of the opposite kind beside letters, likewise
 _LEAST, _MOST = .09, .14  # limits of the blur, in letter heights
+FAINTEST = .7     # and in pixels: small sharp print measures up to .45, whatever its height
 BLURRED = .035   # blur in letter heights from which text needs this. Sharp pages measure .012-.020, see NGHIEN-CUU.md
 _TRIED = (1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7)
 
@@ -91,20 +92,23 @@ def _filled(x, seen, sigma, rise):
 
 
 def is_text(gray):
-    """Do most marks form rows of words on an even ground? Unlike is_document, this still works when the text is blurred."""
+    """Do most marks form rows of words on an even ground? Unlike is_document, this still works when the text is blurred.
+
+    Returns the usual height of the rows in pixels, 0 when this is not text.
+    """
     small = _smaller(gray, max(1., max(gray.shape)/1600))
     if min(small.shape) < 48:
-        return False
+        return 0.
     off = small.astype(np.float32)/255-_ground(small, 160*max(small.shape)/1600)
     if (np.abs(off) < .06).mean() < .45:
-        return False
+        return 0.
     limit = max(.12, .5*float(np.quantile(np.abs(off), .98)))
     for way in (1, -1):
         ink = cv.morphologyEx((way*off > limit).astype(np.uint8), cv.MORPH_CLOSE, np.ones((1, 9), np.uint8))
         _, _, found, middle = cv.connectedComponentsWithStats(ink, connectivity=8)
         w, h, size = (found[1:, i].astype(float) for i in (cv.CC_STAT_WIDTH, cv.CC_STAT_HEIGHT, cv.CC_STAT_AREA))
         word = (h >= 6) & (h < .12*small.shape[0]) & (w > .6*h) & (size > .25*w*h) & (size < .92*w*h)
-        if not 12 <= word.sum() <= 3000:
+        if not 3 <= word.sum() <= 3000:
             continue
         left, y = found[1:, cv.CC_STAT_LEFT][word].astype(float), middle[1:, 1][word]
         w, h = w[word], h[word]
@@ -113,17 +117,19 @@ def is_text(gray):
         beside = (np.abs(y[:, None]-y[None]) < .3*tall) & (tall < 1.7*np.minimum(h[:, None], h[None])) & (gap < 2*tall)
         np.fill_diagonal(beside, False)
         in_row = beside.any(1) | (w > 5*h)
-        if in_row.sum() >= 12 and size[word][in_row].sum() >= .75*size.sum():
-            return True
-    return False
+        words = np.maximum(1, w/(3*h))[in_row].sum()  # strong blur joins a whole row
+        if in_row.sum() >= 5 and words >= 20 and size[word][in_row].sum() >= .75*size.sum():
+            return float(np.median(h[in_row])*max(gray.shape)/max(small.shape))
+    return 0.
 
 
 def needs_letters(gray):
     """Is this text too blurred to read comfortably?"""
-    if not is_text(gray):
+    row = is_text(gray)
+    if not row:
         return False
     blur, tall = measure(gray)
-    return tall > 0 and blur >= BLURRED*tall
+    return .5*row < tall < 2*row and blur >= max(FAINTEST, BLURRED*tall)
 
 
 def letter_height(gray, ground=None):

@@ -159,6 +159,16 @@ class FirstStepTests(unittest.TestCase):
                 a, b = (_scores(self.ref, pixels(r), 8)['psnr'] for r in (chained, plain))
                 self.assertGreater(a, b+gain)
 
+    def test_blurred_text_is_cleared_before_enlarging(self):
+        from test_letters import SCREEN, photographed
+        small = cv.resize(photographed(SCREEN, 5, 1.6), None, fx=.5, fy=.5, interpolation=cv.INTER_AREA)
+        self.assertEqual(before_upscaling(small)[:2], ('letters', .55))
+        chained, plain = send(small, first='auto'), send(small)
+        self.assertEqual(chained.headers['X-Applied-First'], 'letters')
+        a, b = (np.abs(pixels(r).astype(float)-SCREEN).mean() for r in (chained, plain))
+        self.assertLess(a, .85*b)
+        self.assertEqual(before_upscaling(SCREEN)[0], '')
+
     def test_equals_running_both_steps_by_hand(self):
         got = send(self.shaken, first='deblur', first_strength='.6', motion='9', angle='30')
         by_hand = restore_image(self.shaken, 'deblur', .6, {'motion': 9., 'angle': 30.})

@@ -90,6 +90,20 @@ class LettersTests(unittest.TestCase):
             self.assertEqual((choice["method"], choice["strength"]), ("letters", .55))
             self.assertNotEqual(analyze(sharp)["method"], "letters")
 
+    def test_small_print_is_left_alone_until_it_is_blurred(self):
+        for sharp, gain in ((SCREEN, 1.6), (PAPER, .95)):
+            for size in (.5, .3):
+                small = cv.resize(sharp, None, fx=size, fy=size, interpolation=cv.INTER_AREA)
+                self.assertGreater(is_text(gray(small)), 0)
+                self.assertFalse(needs_letters(gray(small)))
+            small = cv.resize(photographed(sharp, 5, gain), None, fx=.5, fy=.5, interpolation=cv.INTER_AREA)
+            self.assertTrue(needs_letters(gray(small)))
+
+    def test_rows_that_ran_together_still_count_as_text(self):
+        seen = gray(photographed(SCREEN, 7, 2.4))
+        self.assertAlmostEqual(is_text(seen), 50, delta=16)
+        self.assertTrue(needs_letters(seen))
+
     def test_bricks_and_grass_are_not_text(self):
         wall = np.full((480, 900), 150, np.uint8)
         for y in range(0, 480, 40):
