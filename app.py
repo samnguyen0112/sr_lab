@@ -19,6 +19,7 @@ from pillow_heif import register_heif_opener
 from waitress import serve
 from werkzeug.exceptions import RequestEntityTooLarge
 
+import replies
 from area import blend_area, read_area
 from batch import SaveError, photos, save, set_output_root
 from crop import read_crop
@@ -54,6 +55,10 @@ def headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
     response.headers['X-Frame-Options'] = 'DENY'
+    if g.get('ticket'):
+        response.direct_passthrough = False
+        kept = [(k,v) for k,v in response.headers if k.startswith('X-') or k == 'Content-Type']
+        replies.finish(g.ticket,response.status_code,kept,response.get_data())
     return response
 
 
@@ -66,6 +71,21 @@ def local_post():
     origin = request.headers.get('Origin')
     if request.method == 'POST' and origin and origin != request.host_url.rstrip('/') and request.path != '/share':
         return jsonify(error='Yêu cầu phải đến từ trang SR Lab.'), 403
+    if request.method == 'POST':
+        g.ticket,reply = replies.begin(request.headers.get('X-Ticket',''))
+        if reply:
+            return replay(reply)
+
+
+@app.teardown_request
+def ended(_error):
+    if g.get('ticket'):
+        replies.drop(g.ticket)
+
+
+def replay(reply):
+    status,kept,body = reply
+    return app.response_class(body,status,kept)
 
 
 @app.get('/')
@@ -313,6 +333,17 @@ def progress_endpoint(job_id):
     done,total = progress(job_id)
     number,of = current_stage(job_id)
     return jsonify(done=done,total=total,stage=number,stages=of)
+
+
+@app.get('/api/reply/<ticket>')
+def reply_endpoint(ticket):
+    """The reply to an earlier request whose connection was lost, see replies.py."""
+    reply = replies.find(ticket)
+    if reply is None:
+        return jsonify(error='Không còn giữ kết quả này.'),404
+    if reply is replies.WORKING:
+        return '',202
+    return replay(reply)
 
 
 @app.post('/api/cancel')

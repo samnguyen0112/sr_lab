@@ -1,0 +1,135 @@
+"""Replies that a phone can fetch again after it lost its connection."""
+from io import BytesIO
+from threading import Event, Thread
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+import numpy as np
+from PIL import Image
+
+import app as server
+import replies
+from app import app
+
+PAGE = 'https://laptop.tail1234.ts.net'
+
+
+def photo():
+    f = BytesIO()
+    Image.fromarray(np.random.default_rng(3).integers(0, 256, (40, 60, 3), np.uint8)).save(f, 'PNG')
+    return f.getvalue()
+
+
+def send(ticket, client=None, **fields):
+    data = {'image': (BytesIO(photo()), 'a.png'), 'method': 'photo', **fields}
+    return (client or app.test_client()).post('/api/restore', data=data, base_url=PAGE, headers={'X-Ticket': ticket})
+
+
+def fetch(ticket):
+    return app.test_client().get('/api/reply/'+ticket, base_url=PAGE)
+
+
+class ReplyTests(unittest.TestCase):
+    def setUp(self):
+        replies._replies.clear()
+        self.addCleanup(replies._replies.clear)
+        self.ticket = str(uuid4())
+
+    def test_the_missed_reply_is_the_same_as_the_first(self):
+        first = send(self.ticket)
+        again = fetch(self.ticket)
+        self.assertEqual((again.status_code, again.data, again.mimetype), (200, first.data, 'image/png'))
+        for name in ('X-Elapsed-Ms', 'X-Applied-Method', 'X-Applied-Strength', 'X-Changed'):
+            self.assertEqual(again.headers[name], first.headers[name])
+        self.assertEqual(again.headers.getlist('X-Frame-Options'), ['DENY'])
+        self.assertEqual(again.headers['Cache-Control'], 'no-store')
+
+    def test_errors_are_kept_too(self):
+        first = send(self.ticket, method='khong-co')
+        again = fetch(self.ticket)
+        self.assertEqual((first.status_code, again.status_code, again.json), (400, 400, first.json))
+
+    def test_says_when_it_is_still_working(self):
+        started, go = Event(), Event()
+        real = server.restore_image
+
+        def slow(*args, **kwargs):
+            started.set()
+            go.wait(20)
+            return real(*args, **kwargs)
+        with patch.object(server, 'restore_image', slow):
+            worker = Thread(target=send, args=(self.ticket,))
+            worker.start()
+            self.assertTrue(started.wait(20))
+            self.assertEqual(fetch(self.ticket).status_code, 202)
+            go.set()
+            worker.join(20)
+        self.assertEqual(fetch(self.ticket).status_code, 200)
+
+    def test_the_same_request_sent_twice_is_worked_on_once(self):
+        started, go, runs, got = Event(), Event(), [], []
+        real = server.restore_image
+
+        def slow(*args, **kwargs):
+            runs.append(1)
+            started.set()
+            go.wait(20)
+            return real(*args, **kwargs)
+        with patch.object(server, 'restore_image', slow):
+            both = [Thread(target=lambda: got.append(send(self.ticket).data)) for _ in range(2)]
+            both[0].start()
+            self.assertTrue(started.wait(20))
+            both[1].start()
+            both[1].join(.3)
+            self.assertEqual(got, [])
+            go.set()
+            for thread in both:
+                thread.join(20)
+        self.assertEqual((len(runs), len(got)), (1, 2))
+        self.assertEqual(got[0], got[1])
+
+    def test_unknown_or_missing_tickets_keep_nothing(self):
+        self.assertEqual(fetch(str(uuid4())).status_code, 404)
+        for ticket in ('', 'x'*36, 'a'*65, '../../secret'):
+            self.assertEqual(send(ticket).status_code, 200)
+        self.assertFalse(replies._replies)
+
+    def test_requests_of_other_pages_are_not_noted(self):
+        reply = app.test_client().post('/api/restore', base_url=PAGE, headers={'X-Ticket': self.ticket, 'Origin': 'https://evil.example'})
+        self.assertEqual(reply.status_code, 403)
+        self.assertEqual(fetch(self.ticket).status_code, 404)
+
+    def test_old_replies_make_room_and_the_newest_always_stays(self):
+        with patch.object(replies, 'KEEP_BYTES', 100):
+            for name, size in (('aaaaaaaa', 60), ('bbbbbbbb', 60), ('cccccccc', 30)):
+                replies.begin(name)
+                replies.finish(name, 200, [], b'0'*size)
+            self.assertIsNone(replies.find('aaaaaaaa'))
+            self.assertIsNotNone(replies.find('bbbbbbbb'))
+            working, _ = replies.begin('dddddddd')
+            replies.begin('eeeeeeee')
+            replies.finish('eeeeeeee', 200, [], b'0'*500)
+            self.assertEqual(list(replies._replies), ['dddddddd', 'eeeeeeee'])
+            self.assertIs(replies.find(working), replies.WORKING)
+
+    def test_nobody_waits_for_a_reply_that_never_came(self):
+        with patch.object(replies, 'finish', side_effect=MemoryError), self.assertLogs(app.logger, 'ERROR'):
+            try:
+                send(self.ticket)
+            except MemoryError:
+                pass
+        self.assertIsNone(replies.find(self.ticket))
+
+    def test_forgotten_after_a_while(self):
+        with patch.object(replies, 'KEEP_SECONDS', .05):
+            send(self.ticket)
+            for _ in range(100):
+                if replies.find(self.ticket) is None:
+                    break
+                Event().wait(.05)
+        self.assertEqual(fetch(self.ticket).status_code, 404)
+
+
+if __name__ == '__main__':
+    unittest.main()

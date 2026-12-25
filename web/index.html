@@ -1278,6 +1278,61 @@ function showBenchmark(data){
  reportUrl=URL.createObjectURL(new Blob([csv.join("\r\n")],{type:"text/csv;charset=utf-8"}));$("csv").href=reportUrl;
  $("report").showModal();
 }
+// A phone drops its connections when it locks or switches apps, while the computer keeps working. Each
+// request has a ticket, with which the page fetches the reply it missed (replies.py).
+const pause=(time,signal)=>new Promise((ok,no)=>{const stop=()=>no(signal.reason),t=setTimeout(()=>{signal?.removeEventListener("abort",stop);ok()},time);signal?.addEventListener("abort",stop,{once:true})});
+async function reach(url,options){
+ const r=await fetch(url,options);
+ if([502,503,504].includes(r.status))throw TypeError("SR Lab is not running"); // said by tailscale serve, never by SR Lab
+ return r;
+}
+async function missed(ticket,signal){
+ let lost=0,unknown=0;
+ for(;;){
+  signal?.throwIfAborted();
+  try{
+   const r=await reach("/api/reply/"+ticket,{signal});
+   lost=0;
+   if(r.status===404){if(++unknown>2)return null}
+   else if(r.status!==202)return new Response(await r.blob(),r);
+  }catch(e){if(signal?.aborted)throw signal.reason;if(++lost>20)throw TypeError(e.message);$("progressText").textContent="Mất kết nối, đang nối lại…"}
+  await pause(lost?1500:700,signal);
+ }
+}
+async function deliver(url,body,signal){
+ if(!remote)return fetch(url,{method:"POST",body,signal}); // on the computer itself there is no connection to lose
+ for(let tries=1;;tries++){
+  const ticket=crypto.randomUUID(),direct=new AbortController(),stop=()=>direct.abort(signal.reason);
+  let away=false,back;
+  signal?.addEventListener("abort",stop);
+  // After a while in the background the old connection may be dead without saying so.
+  const returned=new Promise((_,no)=>{back=()=>{if(document.hidden)away=true;else if(away)no(TypeError("returned"))}});
+  if(touch)document.addEventListener("visibilitychange",back);
+  try{
+   const sent=reach(url,{method:"POST",body,signal:direct.signal,headers:{"X-Ticket":ticket}}).then(async r=>new Response(await r.blob(),r));
+   sent.catch(()=>{});
+   return await Promise.race([sent,returned]);
+  }catch(e){
+   if(signal?.aborted)throw signal.reason;
+   direct.abort(); // whatever else went wrong here is the connection
+   const reply=await missed(ticket,signal);
+   if(reply)return reply;
+   if(tries>2)throw TypeError(e.message); // it never arrived: send it again
+  }finally{signal?.removeEventListener("abort",stop);document.removeEventListener("visibilitychange",back)}
+ }
+}
+// The screen stays on during a run; the system lets go of it whenever the page is hidden.
+const lit={runs:0,lock:null};
+async function light(on){
+ lit.runs+=on?1:-1;
+ if(!lit.runs){lit.lock?.release();lit.lock=null}else if(on)relight();
+}
+async function relight(){
+ if(!touch||!lit.runs||document.hidden)return;
+ const lock=await navigator.wakeLock?.request("screen").catch(()=>null);
+ if(lit.runs){lit.lock?.release();lit.lock=lock}else lock?.release();
+}
+document.addEventListener("visibilitychange",relight);
 async function request(path,values,signal,file){
  const body=new FormData();
  body.append("image",file||(path==="benchmark"&&isDemo()?cleanSample:state.source.file));
@@ -1286,7 +1341,7 @@ async function request(path,values,signal,file){
  if(!file&&state.source.shrink)body.append("shrink","1");
  if(!file&&cropActive())body.append("crop",cropField());
  if(path==="restore"&&areaActive())body.append("area",await areaFile(),"area.png");
- const resp=await fetch("/api/"+path,{method:"POST",body,signal});
+ const resp=await deliver("/api/"+path,body,signal);
  if(!resp.ok){
   const err=await resp.json().catch(()=>null);
   throw Object.assign(Error(err?.error||(resp.status===413?"Tệp vượt giới hạn 64 MiB.":"Máy chủ báo lỗi "+resp.status+".")),{status:resp.status});
@@ -1357,7 +1412,7 @@ async function run(benchmark){
  if(busy()||!state.source||$(benchmark?"bench":"run").disabled)return;
  notify();
  const [w,h]=outSize(input());
- const controller=new AbortController(),signal=controller.signal;controller.id=crypto.randomUUID();state.job=controller;update();$("progress").hidden=false;
+ const controller=new AbortController(),signal=controller.signal;controller.id=crypto.randomUUID();state.job=controller;light(true);update();$("progress").hidden=false;
  try{
   if(benchmark){
    track("Đang đo PSNR và SSIM");
@@ -1380,7 +1435,7 @@ async function run(benchmark){
    else if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});
   }
  }catch(e){notify(signal.aborted?"Đã dừng xử lý.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
- finally{track();state.job=null;$("progress").hidden=true;update();vUpdate()}
+ finally{light(false);track();state.job=null;$("progress").hidden=true;update();vUpdate()}
 }
 $("run").onclick=()=>run(false);$("bench").onclick=()=>run(true);$("cancel").onclick=()=>{stopServer();state.job?.abort()};
 addEventListener("pagehide",stopServer);

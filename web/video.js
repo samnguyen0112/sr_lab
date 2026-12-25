@@ -326,8 +326,11 @@ async function follow(id,label){
  let first=null,lost=0,part=0;
  for(;;){
   await new Promise(r=>setTimeout(r,400));
-  let s;
-  try{s=await answer(await fetch("/api/video/job/"+id));lost=0}catch(e){if(++lost>25)throw e;continue} // a long run should survive a short hiccup
+  let r,s;
+  try{r=await reach("/api/video/job/"+id,{signal:AbortSignal.timeout?.(15000)});if(r.ok)s=await r.json();lost=0}
+  catch(e){if(++lost>(remote?300:25))throw e;if(lost===5)$("vProgressText").textContent="Mất kết nối, đang nối lại…";continue} // a long run should survive a phone that locks
+  if(r.status===404)throw Error("SR Lab đã được mở lại nên lượt chạy này không còn. Hãy mở lại video rồi chạy lại.");
+  if(!r.ok)await answer(r);
   if(s.state==="done")return s.result;
   if(s.state!=="running")throw Error(s.error);
   if(!s.total||!s.done)continue;
@@ -342,7 +345,7 @@ async function follow(id,label){
 }
 async function vWork(path,values,label,finish){
  const id=crypto.randomUUID().replaceAll("-","");
- vNotify();vPause();v.job=id;v.percent=null;$("vProgress").hidden=false;$("vCancel").disabled=false;vBar(null);
+ vNotify();vPause();v.job=id;v.percent=null;light(true);$("vProgress").hidden=false;$("vCancel").disabled=false;vBar(null);
  $("vProgressText").textContent=path==="run"&&steady()?"Đang đo độ sáng từng khung…":usesAI()?"Đang nạp mô hình AI…":label+"…";vUpdate();
  try{
   const body=new FormData();
@@ -351,7 +354,7 @@ async function vWork(path,values,label,finish){
   const result=await follow(id,label);
   v.job=null;await finish(result,id);
  }catch(e){vNotify(vError(e))}
- finally{v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate()}
+ finally{light(false);v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate()}
 }
 $("vRun").onclick=()=>{
  if($("vRun").disabled)return;

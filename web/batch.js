@@ -135,10 +135,8 @@ async function runBatch(){
  const controller=new AbortController(),signal=controller.signal;controller.id=crypto.randomUUID();
  if(phone.matches)openPanel(views.photo,"");
  state.job=controller;batch.running=true;batch.left=0;$("progress").hidden=false;
- let since,lock;
+ let since;light(true);
  try{
-  // Nobody touches the phone during a long list, and a locked phone ends the run.
-  if(touch)lock=await navigator.wakeLock?.request("screen").catch(()=>null);
   for(const [n,item] of todo.entries()){
    item.running=true;update();
    const box=$("batchList"),top=item.row.offsetTop-box.offsetTop;
@@ -163,8 +161,8 @@ async function runBatch(){
   }
  }catch(e){notify(signal.aborted?"Đã dừng. Các ảnh xong trước đó vẫn được lưu.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
  finally{track();state.job=null;batch.running=false;$("progress").hidden=true;update();vUpdate();
+  light(false);
   if(toPhone&&!android){await batch.fetching;await fetchShare()}
-  lock?.release();
  }
 }
 $("batchRun").onclick=()=>batch.running?$("cancel").click():runBatch();
