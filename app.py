@@ -12,7 +12,7 @@ import re
 
 import cv2 as cv
 import numpy as np
-from flask import Flask, g, jsonify, render_template, request, send_file
+from flask import Flask, g, jsonify, redirect, render_template, request, send_file
 from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 from PIL.PngImagePlugin import PngInfo
 from pillow_heif import register_heif_opener
@@ -64,7 +64,7 @@ def local_post():
     if request.path == '/api/video/open':
         request.max_content_length = MAX_VIDEO_UPLOAD
     origin = request.headers.get('Origin')
-    if request.method == 'POST' and origin and origin != request.host_url.rstrip('/'):
+    if request.method == 'POST' and origin and origin != request.host_url.rstrip('/') and request.path != '/share':
         return jsonify(error='Yêu cầu phải đến từ trang SR Lab.'), 403
 
 
@@ -86,6 +86,13 @@ def manifest():
 @app.get('/<any("icon-192","icon-512","icon-maskable","apple-touch-icon"):name>.png')
 def icon(name):
     return send_file(ROOT/'web'/f'{name}.png',mimetype='image/png')
+
+
+@app.post('/share')
+def share():
+    # sw.js normally takes photos shared on Android. This runs only when it is missing; opening the page
+    # installs it again, so sharing once more works. The photos sent here are not read.
+    return redirect('/?share',303)
 
 
 @app.get('/api/sample')

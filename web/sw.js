@@ -1,6 +1,8 @@
 "use strict";
-/* Runs on the phone, beside the page. Pages and photos still go straight to the computer and nothing is
-   kept here. When the computer cannot be reached, it says so instead of leaving a blank screen. */
+/* Runs on the phone, beside the page. Pages and photos still go straight to the computer. When it cannot
+   be reached, this says so instead of leaving a blank screen. Photos picked in Android's share menu wait
+   here until the page takes them (sharedFiles in index.html), also while the computer is off. */
+const SHARED="sr-lab-shared";
 addEventListener("install",()=>skipWaiting());
 addEventListener("activate",e=>e.waitUntil(clients.claim()));
 
@@ -12,8 +14,20 @@ const reply=html=>new Response(html,{status:503,headers:{"Content-Type":"text/ht
 const unreachable=()=>reply(page("Không tới được máy tính",["Máy tính đang bật và không ngủ. Gập máy thường làm máy ngủ.","Tailscale đang bật trên điện thoại này.","Điện thoại đang có mạng."]));
 const notRunning=()=>reply(page("SR Lab chưa chạy trên máy tính",["Trên máy tính, mở <b>START-WINDOWS.bat</b> và để cửa sổ đó mở.","Nếu vừa mở, đợi vài giây."]));
 
+async function keepShared(request){
+ await caches.delete(SHARED);
+ const files=(await request.formData()).getAll("photos").filter(f=>f.size),box=await caches.open(SHARED);
+ for(const [i,f] of files.entries())
+  await box.put("/share/"+i,new Response(f,{headers:{"Content-Type":f.type||"application/octet-stream","X-Name":encodeURIComponent(f.name)}}));
+ return Response.redirect(files.length?"/":"/?share",303);
+}
+
 addEventListener("fetch",e=>{
  if(e.request.mode!=="navigate")return;
+ if(e.request.method==="POST"&&new URL(e.request.url).pathname==="/share"){
+  e.respondWith(keepShared(e.request).catch(async()=>{await caches.delete(SHARED);return Response.redirect("/?share",303)}));
+  return;
+ }
  // tailscale serve answers 502 when the computer is on but SR Lab is not running.
  e.respondWith(fetch(e.request).then(r=>[502,503,504].includes(r.status)?notRunning():r,unreachable));
 });

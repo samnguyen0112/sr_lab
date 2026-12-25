@@ -50,6 +50,25 @@ class HomeScreenTests(unittest.TestCase):
         self.assertEqual(self.get('/sw.js')[1], 'text/javascript')
 
 
+class ShareTests(unittest.TestCase):
+    def test_share_menu_sends_what_the_helper_expects(self):
+        with app.test_client().get('/manifest.webmanifest', base_url=PAGE) as reply:
+            target = json.loads(reply.data)['share_target']
+        self.assertEqual((target['action'], target['method'], target['enctype']), ('/share', 'POST', 'multipart/form-data'))
+        [files] = target['params']['files']
+        self.assertEqual(files['accept'], ['image/*'])
+        with app.test_client().get('/sw.js', base_url=PAGE) as reply:
+            self.assertIn(f'getAll("{files["name"]}")', reply.data.decode())
+
+    def test_without_the_helper_the_page_asks_to_share_again(self):
+        # Android opens the page itself, so there may be no origin of ours to check.
+        for origin in ('null', PAGE):
+            reply = app.test_client().post('/share', base_url=PAGE, headers={'Origin': origin},
+                                           data={'photos': (BytesIO(picture()), 'a.png')})
+            self.assertEqual((reply.status_code, reply.headers['Location']), (303, '/?share'))
+        self.assertEqual(app.test_client().post('/share', base_url=PAGE, headers={'Tailscale-Funnel-Request': '?1'}).status_code, 403)
+
+
 class AccessTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()

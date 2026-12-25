@@ -792,7 +792,7 @@ aside{padding:15px 17px}
 </div>
 </main>
 <dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
-<p class="touchonly"><b>Trên điện thoại:</b> kéo ngang trên ảnh để so trước/sau. Giữ ngón tay trên ảnh để xem ảnh gốc, nhả ra để xem trọn kết quả. Chụm hai ngón hoặc chạm hai lần để phóng, chạm một lần để xem toàn màn hình. Thiết lập nằm ở hàng nút dưới ảnh, bấm lại nút đang mở để thu gọn. Để mở như một ứng dụng: trên iPhone, bấm Chia sẻ của Safari rồi <b>Thêm vào MH chính</b>; trên Android, mở menu của Chrome rồi <b>Thêm vào màn hình chính</b>.</p>
+<p class="touchonly"><b>Trên điện thoại:</b> kéo ngang trên ảnh để so trước/sau. Giữ ngón tay trên ảnh để xem ảnh gốc, nhả ra để xem trọn kết quả. Chụm hai ngón hoặc chạm hai lần để phóng, chạm một lần để xem toàn màn hình. Thiết lập nằm ở hàng nút dưới ảnh, bấm lại nút đang mở để thu gọn. Để mở như một ứng dụng: trên iPhone, bấm Chia sẻ của Safari rồi <b>Thêm vào MH chính</b>; trên Android, mở menu của Chrome rồi <b>Thêm vào màn hình chính</b>. Trên Android, sau đó có thể chọn ảnh trong thư viện, bấm <b>Chia sẻ</b> rồi chọn <b>SR Lab</b>.</p>
 <ol>
 <li><b>Chọn ảnh</b>, kéo thả hoặc dán từ clipboard. Ảnh được xử lý trong ứng dụng chạy trên máy của bạn.</li>
 <li><b>Nhiều ảnh cùng lúc:</b> chọn hoặc kéo thả nhiều tệp để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>. Mọi ảnh dùng chung một thiết lập; <b>Tự động</b> vẫn chọn cách riêng cho từng ảnh. Kết quả tự lưu vào một thư mục mới cho mỗi lượt chạy, ảnh gốc giữ nguyên. Bấm tên ảnh đã xong để so trước/sau, kể cả khi danh sách còn đang chạy. Trên điện thoại, xong cả lượt thì bấm <b>Lưu … ảnh</b> để đưa hết về máy.</li>
@@ -1369,11 +1369,23 @@ async function run(benchmark){
 }
 $("run").onclick=()=>run(false);$("bench").onclick=()=>run(true);$("cancel").onclick=()=>{stopServer();state.job?.abort()};
 addEventListener("pagehide",stopServer);
+async function sharedFiles(){
+ // Photos picked in Android's share menu, left by sw.js.
+ const name="sr-lab-shared";
+ if(!await globalThis.caches?.has(name))return [];
+ const box=await caches.open(name),files=[];
+ for(const key of await box.keys()){
+  const r=await box.match(key);files.push(new File([await r.blob()],decodeURIComponent(r.headers.get("X-Name")),{type:r.headers.get("Content-Type")}));
+ }
+ await caches.delete(name);return files;
+}
 addEventListener("DOMContentLoaded",()=>{update();
-sampleFile().then(file=>{sample=file;if(!state.source&&!state.reading)load(file);else update()}).catch(()=>{
+const lost=location.search==="?share";if(lost)history.replaceState(null,"","/");
+const shared=sharedFiles().catch(()=>[]).then(files=>{if(files.length)openFiles(files)});
+sampleFile().then(async file=>{sample=file;await shared;if(!state.source&&!state.reading)await load(file);else update()}).catch(()=>{
  $("toggleSample").hidden=true;
  if(!state.source)$("hint").textContent="Chọn ảnh để bắt đầu. Ảnh mẫu NASA chưa được nạp.";
-})});
+}).finally(()=>{if(lost)notify("Chưa nhận được ảnh chia sẻ. Hãy chia sẻ lại lần nữa.")})});
 </script>
 <script src="/phone.js"></script>
 <script src="/video.js"></script>
