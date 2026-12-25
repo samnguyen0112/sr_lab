@@ -24,6 +24,7 @@ from area import blend_area, read_area
 from batch import SaveError, photos, save, set_output_root
 from crop import read_crop
 from engine import InferenceError
+from film import film_grain
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
 from runtime import WORK, Cancelled, cancel, current_stage, job, only, progress, stage, step
@@ -288,6 +289,10 @@ def sr_settings():
     return sr_scale(), share_field('strength','Độ mạnh'), ai_denoise()
 
 
+def film_amount():
+    return share_field('film','Hạt phim') if 'film' in request.form else 0.
+
+
 def first_step():
     method = request.form.get('first','')
     if method not in FIRST_STEPS:
@@ -368,6 +373,7 @@ def analyze_endpoint():
 def upscale_endpoint():
     choice, strength, denoise = sr_settings()
     first, first_strength, params = first_step()
+    film = film_amount()
     method = request.form.get('method','sr_ai')
     if method not in SR_METHODS:
         raise ValueError('Phương pháp phóng ảnh không hợp lệ.')
@@ -390,6 +396,8 @@ def upscale_endpoint():
             rgb = restore_image(rgb,first,first_strength,params)
             stage(2,2)
         result = upscale_rgb(rgb,scale,method,strength,denoise)
+        if film:
+            result = film_grain(result,film)
         elapsed = (perf_counter()-t)*1000
         if alpha is not None:
             alpha = interpolate(alpha,scale)
@@ -410,6 +418,7 @@ def upscale_endpoint():
 def restore_endpoint():
     strength, params = parameters()
     denoise = ai_denoise()
+    film = film_amount()
     method = request.form.get('method','denoise')
     if method not in METHODS:
         raise ValueError('Phương pháp phục hồi không hợp lệ.')
@@ -436,13 +445,16 @@ def restore_endpoint():
         result = restore_image(rgb,actual,applied_strength,params,denoise)
         if result.shape != rgb.shape:
             raise RuntimeError('Native-only invariant failed.')
+        changed = visible_change(rgb,result) if area is None else None  # by the repair, not by the grain
+        if film:
+            result = film_grain(result,film)
         if area is not None:
             result = blend_area(rgb,result,area)
         elapsed = (perf_counter()-t)*1000
         response = result_response(result,alpha,meta,f'{method}-1x',elapsed)
     response.headers['X-Applied-Method'] = actual
-    if area is None:
-        response.headers['X-Changed'] = f'{visible_change(rgb,result):.4f}'
+    if changed is not None:
+        response.headers['X-Changed'] = f'{changed:.4f}'
     if actual in ('deblur','restore') and params['motion']:
         response.headers['X-Applied-Motion'] = f"{params['motion']:g},{params['angle']:g}"
     if picked is not None:

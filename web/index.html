@@ -144,6 +144,7 @@ h2{font-size:18px;line-height:1.3;letter-spacing:-.42px;margin:0;font-weight:660
 #firstStrengthWrap{margin-top:9px;font-size:13px}
 #firstStrengthValue{color:var(--green);font-weight:600}
 #firstStrength{width:100%;margin:6px 0 2px;cursor:pointer}
+#filmWrap{margin:14px 0}#filmAmount{width:100%;margin:6px 0 2px;cursor:pointer}#filmValue{color:var(--green);font-weight:600;font-size:13px}#filmNote{margin:2px 0 0;color:var(--muted);font-size:12px}
 #denoiseNote{font-size:12px;color:var(--muted);line-height:1.45;margin:5px 0 0}
 :is(#strengthValue,#denoiseValue,#vStrengthValue){color:var(--green);font-weight:650;font-size:13px}
 :is(#strength,#denoise,#vStrength){width:100%;margin:8px 0 0;cursor:pointer;height:16px}
@@ -531,7 +532,7 @@ aside{padding:15px 17px}
 .phone aside h2{display:none}
 .phone aside button{min-height:44px;font-size:14px}
 .phone aside :is(p,.label,label,output):not(#_){font-size:13px}
-.phone aside[data-open=more]>#formatWrap{order:-2}
+.phone aside[data-open=more]>:is(#formatWrap,#filmWrap){order:-2}
 .phone aside[data-open=more]>.others{order:-1}
 .phone aside[data-open=more]>#measure:not(#_){order:2;padding-top:12px;border-top:1px solid var(--line)}
 .phone :is(#reset,#vReset){flex:1;border:1px solid var(--line);color:var(--ink)}
@@ -741,6 +742,7 @@ aside{padding:15px 17px}
 <input type="range" min="-180" max="180" step="1" id="angle" value="0"></div>
 <p id="blurHelp"></p></div>
 <div id="formatWrap" class="between" data-panel="more"><label for="format" class="label">Lưu dạng</label><select id="format"><option value="png">PNG, nguyên chất lượng</option><option value="jpg">JPG, nhẹ hơn</option></select></div>
+<div id="filmWrap" data-panel="more"><div class="between"><label for="filmAmount" class="label">Hạt phim</label><output id="filmValue" for="filmAmount"></output></div><input id="filmAmount" type="range" min="0" max="100" step="5" value="0" aria-describedby="filmNote"><p id="filmNote">Thêm hạt như ảnh chụp phim, sau mọi bước khác. Chỉ là kiểu ảnh, không làm ảnh rõ hơn.</p></div>
 <div id="frameAlert" role="status" hidden></div>
 <button id="run" class="btn" disabled><svg viewBox="0 0 24 24"><path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6zM19 2v4m-2-2h4"/></svg><span id="runLabel">Phục hồi tự động</span></button>
 <div id="measure" data-panel="more"><div class="between"><label for="degradation">Lỗi mô phỏng</label>
@@ -916,7 +918,7 @@ function sizeProblem(){
  if(k>4)return what+" quá nhỏ để lên 4K: phóng ×4 vẫn chưa đủ. Hãy chọn ×4.";
  return w*h>MAX_OUTPUT?what+" quá lớn để phóng "+times(k)+". Giới hạn đầu vào là "+(Math.floor(MAX_OUTPUT/k**2/1e5)/10).toLocaleString("vi-VN")+" MP."+(cut?" Hãy thu nhỏ khung.":batch.items.length?"":" Chọn Cắt vùng để phóng riêng một phần ảnh."):"";
 }
-const settings=()=>({scale:state.scale,strength:+$("strength").value/100,denoise:state.denoiseAuto?"auto":+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0,...(upscaling()?{first:$("first").value,first_strength:+$("firstStrength").value/100}:{})});
+const settings=()=>({scale:state.scale,strength:+$("strength").value/100,film:+$("filmAmount").value/100,denoise:state.denoiseAuto?"auto":+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0,...(upscaling()?{first:$("first").value,first_strength:+$("firstStrength").value/100}:{})});
 const make=(tag,txt)=>{const node=document.createElement(tag);if(txt!=null)node.textContent=txt;return node};
 // Phones: smaller files, and a share sheet that can save to the photo library. Sharing needs HTTPS.
 const touch=matchMedia("(pointer:coarse)").matches;
@@ -1062,6 +1064,7 @@ function update(){
  $("gaussianParams").hidden=state.moving;$("motionParams").hidden=!state.moving;
  $("blurHelp").textContent=state.moving?"Đặt góc theo vệt nhòe: 0° ngang, 90° dọc. Thử vệt ngắn trước để hạn chế bóng đôi.":"Dùng khi cạnh mờ đều. Bắt đầu với 1,2 px. Nếu xuất hiện quầng sáng, giảm σ hoặc độ mạnh.";
  for(const k of ["strength","denoise","firstStrength"])$(k+"Value").value=$(k).value+"%";
+ $("filmValue").value=+$("filmAmount").value?$("filmAmount").value+"%":"Tắt";
  if(state.denoiseAuto)$("denoiseValue").value="";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
@@ -1173,7 +1176,7 @@ function motionMode(moving){
 }
 $("gaussian").onclick=()=>motionMode(false);
 $("directional").onclick=()=>motionMode(true);
-for(const k of ["strength","firstStrength","angle","motion","blur"])$(k).oninput=parameterChange;
+for(const k of ["strength","firstStrength","filmAmount","angle","motion","blur"])$(k).oninput=parameterChange;
 $("denoise").oninput=()=>{state.denoiseAuto=false;parameterChange()};
 $("denoiseAuto").onclick=()=>{state.denoiseAuto=!state.denoiseAuto;parameterChange()};
 $("sizeHint").lastChild.onclick=()=>setScale(roomFor(input()));
@@ -1186,7 +1189,7 @@ $("first").onchange=()=>{
 $("reset").onclick=()=>{
  state.scale=1;fillDegradations();
  state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.denoiseAuto=true;state.analysis=state.srAnalysis=null;state.motionNote="";$("advanced").open=area.on=false;areaClear();cropClear();
- for(const [key,value] of Object.entries({strength:55,denoise:100,first:"auto",firstStrength:75,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
+ for(const [key,value] of Object.entries({strength:55,filmAmount:0,denoise:100,first:"auto",firstStrength:75,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
  notify();releaseResults();zoom(0);update();
 };
 function pair(a,b){
@@ -1204,7 +1207,7 @@ function pair(a,b){
  const type=(active.name?/\.jpg$/.test(active.name):active.blob.type==="image/jpeg")?"JPG":"PNG";$("downloadType").textContent=type;
  $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+"."+type.toLowerCase();
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
- $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":"")+levelNote(active)+(active.detail?" → "+active.detail:"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
+ $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":"")+levelNote(active)+(active.detail?" → "+active.detail:"")+(active.film?" → Hạt phim "+active.film+"%":"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
  // Auto only polishes a photo without a clear fault. Say so, or it looks as if nothing ran.
  const little=state.active==="auto"&&presets.has(active.picked)&&active.changed!=null&&active.changed<(active.picked==="tone"?LITTLE_TONE:LITTLE),double=state.source&&input().w*input().h*4<=MAX_OUTPUT;
@@ -1374,7 +1377,7 @@ function applied(res,id){
  const picked=res.headers.get("X-Applied-Method"),[px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
  const first=res.headers.get("X-Applied-First"),shake=px?" (rung "+px+" px, "+deg+"°)":"";
  const changed=res.headers.get("X-Changed");
- return {picked,changed:changed==null?null:Number(changed),before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
+ return {picked,film:+$("filmAmount").value,changed:changed==null?null:Number(changed),before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
 }
 let ticker;
 function track(label,estimate=true){

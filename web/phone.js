@@ -16,7 +16,7 @@ const views={
    strength:$("strengthWrap").hidden?"—":$("strength").value+"%",
    size:upscaling()?(state.scale==="4k"?"Vừa 4K":times(state.scale)):"Giữ 1×",
    area:cropActive()?"Cắt vùng":areaActive()?"Vùng chọn":"Cả ảnh",
-   more:$("format").value.toUpperCase()}),
+   more:$("format").value.toUpperCase()+(+$("filmAmount").value?" · hạt":"")}),
   off:()=>({strength:$("strengthWrap").hidden&&$("denoiseWrap").hidden&&$("blurTools").hidden,area:$("areaWrap").hidden}),
   moves:{rail:["advancedMethods"],info:["resultMeta"],strip:["batchAdd"],area:["areaBar","cropBar"],status:["batchMeta","batchNote","frameAlert"],extra:["pair","goOn","goBack","toggleSample"],actions:["run","choose","keep","batchRun","batchKeep"]}
  },

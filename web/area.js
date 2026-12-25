@@ -197,6 +197,7 @@ $("goOn").onclick=async()=>{
  const src=state.source,origin=src.origin||src.file,steps=(src.steps||0)+1;
  const blob=await (await fetch(done.url)).blob(),file=new File([blob],origin.name,{type:blob.type});
  if(upscaling())setScale(1);
+ $("filmAmount").value=0; // it is in the photo already
  await load(file,false,{origin,steps});
 };
 $("goBack").onclick=()=>{if(state.source?.origin)load(state.source.origin)};
