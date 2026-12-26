@@ -18,6 +18,7 @@ const methods={
  detail:["Tăng chi tiết 1×","Lai có kiểm soát","Làm rõ chi tiết có sẵn và tiết chế khi ảnh nhiều nhiễu hoặc nén. Không dựng lại chi tiết đã mất."],
  restore:["Phục hồi kết hợp","Nhiều lỗi","Giảm lỗi JPEG, khử nhiễu rồi khử mờ. Dùng khi ảnh có nhiều lỗi cùng lúc."],
  photo:["Ảnh tự nhiên","Sáng · màu · nét","Chỉnh nhẹ độ sáng, màu và cạnh. Không thay thế khử mờ hoặc phục hồi chi tiết đã mất."],
+ face:["Khuôn mặt AI","CodeFormer 1×","Làm rõ khuôn mặt nhỏ hoặc mờ. Chi tiết do AI đoán; màu mắt, tàn nhang, nốt ruồi có thể sai. Không dùng để nhận mặt."],
  sr_ai:["Phóng bằng AI","Real-ESRGAN","Đoán thêm cạnh và kết cấu, rồi sửa lại cho khớp màu và chi tiết của ảnh gốc. Khoảng 50% là cân bằng, 100% nét nhất. Chữ nhỏ và khuôn mặt có thể bị vẽ sai."],
  sr_text:["Chữ & tài liệu","AI + giữ nét chữ","Trộn AI với bicubic rồi sửa mạnh tay những nét chữ lệch với ảnh gốc, để chữ ít bị vẽ sai. Khoảng 50% dễ đọc nhất. Vẫn có thể sai: đừng dựa vào kết quả để đọc số hay tên."],
  sr_lanczos:["Lanczos","Nội suy","Nội suy 8×8 điểm lân cận. Nét hơn bicubic một chút, không thêm chi tiết mới."],
@@ -29,7 +30,7 @@ const degradations={
  upscale:[["sr_clean","Chỉ thu nhỏ"],["sr_phone","Thu nhỏ + mờ, nhiễu, JPEG"]]
 };
 const presets=new Set(["auto","learned","shadows","tone","letters","portrait","landscape","phone"]);
-const excludeBenchmark=new Set(["auto","shadows","tone","letters","portrait","landscape","phone","photo","detail"]);
+const excludeBenchmark=new Set(["auto","shadows","tone","letters","portrait","landscape","phone","photo","detail","face"]);
 const defaults=["learned","deblur","restore"];
 const useCaseDefault=["auto"];
 const state={scale:1,source:null,multi:false,chosen:[...useCaseDefault],zoom:0,moving:false,denoiseAuto:true,outputs:new Map(),job:null,reading:false,analyzing:false,analysis:null,srAnalysis:null,motionNote:"",active:null};
@@ -292,7 +293,7 @@ for(const [id,[name,family]] of Object.entries(methods)){
  b.append(make("span",name),make("b",family));
  b.onclick=()=>{
   if(state.multi)state.chosen=state.chosen.includes(id)?state.chosen.filter(m=>m!==id):[...state.chosen,id];else state.chosen=[id];
-  if(!state.multi&&!upscaling())$("degradation").value=({auto:"noise",learned:"mixed",portrait:"noise",shadows:"noise",tone:"noise",letters:"blur",landscape:"blur",phone:"jpeg",jpeg_ai:"jpeg",denoise:"noise",ml_denoise:"noise",deblock:"jpeg",deblur:state.moving?"motion":"blur",restore:"mixed",photo:"noise"})[id];
+  if(!state.multi&&!upscaling())$("degradation").value=({auto:"noise",learned:"mixed",portrait:"noise",shadows:"noise",tone:"noise",letters:"blur",landscape:"blur",phone:"jpeg",jpeg_ai:"jpeg",denoise:"noise",ml_denoise:"noise",deblock:"jpeg",deblur:state.moving?"motion":"blur",restore:"mixed",photo:"noise",face:"blur"})[id]||$("degradation").value;
   update();
  };
  $(srMethods.includes(id)?"srMethods":presets.has(id)?"methods":"advancedMethods").append(b);
@@ -355,7 +356,8 @@ function pair(a,b){
  const type=(active.name?/\.jpg$/.test(active.name):active.blob.type==="image/jpeg")?"JPG":"PNG";$("downloadType").textContent=type;
  $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+"."+type.toLowerCase();
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
- $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":"")+levelNote(active)+(active.detail?" → "+active.detail:"")+(active.film?" → Hạt phim "+active.film+"%":"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
+ $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":"")+levelNote(active)+(active.detail?" → "+active.detail:"")+(active.faces===0?" · không thấy khuôn mặt phù hợp":active.faces>0?" · "+active.faces+" khuôn mặt":"")+(active.film?" → Hạt phim "+active.film+"%":"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
+ if(active.faces===0)notify(NO_FACE);else if($("noticeText").textContent===NO_FACE)notify();
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
  // Auto only polishes a photo without a clear fault. Say so, or it looks as if nothing ran.
  const little=state.active==="auto"&&presets.has(active.picked)&&active.changed!=null&&active.changed<(active.picked==="tone"?LITTLE_TONE:LITTLE),double=state.source&&input().w*input().h*4<=MAX_OUTPUT;
@@ -524,6 +526,7 @@ $("analyze").onclick=async()=>{
 };
 const LITTLE=.1; // share of the photo; a filter over the whole photo reaches 50% or more
 const LITTLE_TONE=.2; // night scenes gain only a little in the lit places
+const NO_FACE="Không thấy khuôn mặt phù hợp, ảnh được giữ nguyên.";
 $("tipPhoto").onclick=()=>{if(upscaling())setScale(1);state.multi=false;state.chosen=["photo"];update();run(false)};
 $("tipSize").onclick=()=>{setScale(2);run(false)};
 const levelNote=r=>r.level?" (khử nhiễu "+Math.round(100*r.level)+"%)":"";
@@ -531,8 +534,8 @@ function applied(res,id){
  // What Auto picked, what ran before the enlarging, and how long the server took.
  const picked=res.headers.get("X-Applied-Method"),[px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
  const first=res.headers.get("X-Applied-First"),shake=px?" (rung "+px+" px, "+deg+"°)":"";
- const changed=res.headers.get("X-Changed");
- return {picked,film:+$("filmAmount").value,changed:changed==null?null:Number(changed),before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
+ const changed=res.headers.get("X-Changed"),faces=res.headers.get("X-Faces-Restored");
+ return {picked,film:+$("filmAmount").value,changed:changed==null?null:Number(changed),faces:faces==null?null:Number(faces),before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
 }
 let ticker;
 function track(label,estimate=true){

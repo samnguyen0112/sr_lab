@@ -24,6 +24,7 @@ from area import blend_area, read_area
 from batch import SaveError, photos, save, set_output_root
 from crop import read_crop
 from engine import InferenceError
+from face import FaceError, face_restore
 from film import film_grain
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
@@ -447,7 +448,13 @@ def restore_endpoint():
             if method == 'learned' and strength:
                 from recommendations import denoise_level
                 denoise = picked = denoise_level(rgb)
-        result = restore_image(rgb,actual,applied_strength,params,denoise)
+        faces_done = None
+        if actual == 'face' and applied_strength:
+            result, faces_done, face_mask = face_restore(rgb,applied_strength,return_mask=True)
+            if area is not None and faces_done and not np.any((area > 0) & face_mask):
+                faces_done = 0
+        else:
+            result = restore_image(rgb,actual,applied_strength,params,denoise)
         if result.shape != rgb.shape:
             raise RuntimeError('Native-only invariant failed.')
         changed = visible_change(rgb,result) if area is None else None  # by the repair, not by the grain
@@ -458,6 +465,8 @@ def restore_endpoint():
         elapsed = (perf_counter()-t)*1000
         response = result_response(result,alpha,meta,f'{method}-1x',elapsed)
     response.headers['X-Applied-Method'] = actual
+    if faces_done is not None:
+        response.headers['X-Faces-Restored'] = str(faces_done)
     if changed is not None:
         response.headers['X-Changed'] = f'{changed:.4f}'
     if actual in ('deblur','restore') and params['motion']:
@@ -535,6 +544,12 @@ def image_error(error):
 def size_error(error):
     limit = 'Video quá lớn (tối đa 512 MiB).' if request.path.startswith('/api/video/') else 'Tệp quá lớn (tối đa 64 MiB mỗi yêu cầu).'
     return jsonify(error=limit),413
+
+
+@app.errorhandler(FaceError)
+def face_error(error):
+    app.logger.warning('Face restoration failed: %s',error,exc_info=error)
+    return jsonify(error=str(error)),422
 
 
 @app.errorhandler(cv.error)

@@ -70,6 +70,12 @@ Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
 - [ ] **L1.** Chụp màn hình một trang nhiều chữ nhỏ, chạy Tự động: chữ vẫn sắc như gốc, không bị nhòe.
 - [ ] **L2.** Lấy một ảnh trang chữ đã gửi qua Zalo, chạy Tự động: vết bẩn quanh chữ giảm, chữ không mờ đi.
 
+## M. Khuôn mặt AI
+
+- [ ] **M1.** Ở **Giữ 1×**, chọn **Khuôn mặt AI**, mở ảnh có khuôn mặt nhỏ hoặc hơi mờ, bấm chạy (lần đầu đợi khoảng 20–30 giây biên dịch): mặt rõ hơn, vùng ngoài khuôn mặt giữ nguyên, dòng kết quả ghi số khuôn mặt.
+- [ ] **M2.** Mở ảnh không có mặt người hoặc chỉ có mặt cận cảnh rất lớn, chạy **Khuôn mặt AI**: ảnh giữ nguyên và hiện thông báo "Không thấy khuôn mặt phù hợp, ảnh được giữ nguyên.".
+- [ ] **M3.** Sau khi để yên hơn 1 phút (mô hình đã giải phóng RAM), bấm chạy **Khuôn mặt AI** rồi bấm **Dừng** ngay lúc đang chuẩn bị mô hình: dừng ngay, chạy lượt khác được liền.
+
 ## H. Android (bỏ qua nếu không dùng)
 
 - [ ] **H1.** Trong Chrome, mở menu ⋮ rồi **Thêm vào màn hình chính** và chọn **Cài đặt**.

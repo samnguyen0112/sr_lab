@@ -64,7 +64,7 @@ function batchUpdate(){
  for(const item of batch.items){
   const s=batchState(item,key);count[s]++;
   item.row.dataset.state=s;
-  item.label.textContent=s==="run"?"Đang xử lý…":s==="wait"?"Chờ":s==="error"?item.error.text:(toPhone&&!item.saved.kept?"Đã xong":"Đã lưu")+(item.saved.before?" · "+item.saved.before+" rồi phóng":"")+(item.saved.detail?" · "+item.saved.detail:"")+(item.saved.level?" · khử nhiễu "+Math.round(100*item.saved.level)+"%":"")+(item.saved.shrunk?" · đã thu nhỏ về 16 MP":"");
+  item.label.textContent=s==="run"?"Đang xử lý…":s==="wait"?"Chờ":s==="error"?item.error.text:(toPhone&&!item.saved.kept?"Đã xong":"Đã lưu")+(item.saved.before?" · "+item.saved.before+" rồi phóng":"")+(item.saved.detail?" · "+item.saved.detail:"")+(item.saved.faces===0?" · không thấy mặt phù hợp":item.saved.faces>0?" · "+item.saved.faces+" mặt":"")+(item.saved.level?" · khử nhiễu "+Math.round(100*item.saved.level)+"%":"")+(item.saved.shrunk?" · đã thu nhỏ về 16 MP":"");
   item.label.title=s==="error"?item.error.text:"";item.open.setAttribute("aria-label",item.file.name+", "+item.label.textContent);
   item.open.setAttribute("aria-current",String(batch.shown===item));
   item.drop.disabled=busy();

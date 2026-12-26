@@ -24,6 +24,7 @@ LABELS = {
     "tone": "Sáng & màu",
     "letters": "Làm rõ chữ mờ",
     "detail": "Tăng chi tiết 1×",
+    "face": "Khuôn mặt AI",
 }
 
 # Estimated edge sigma (px). Sharp test photos score .35-.70, a real blur of

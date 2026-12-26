@@ -7,7 +7,7 @@ import numpy as np
 from photo import finish_photo
 
 RESTORATION_METHODS = ("denoise", "ml_denoise", "deblock", "jpeg_ai", "deblur", "restore", "learned")
-METHODS = (*RESTORATION_METHODS, "photo", "portrait", "landscape", "phone", "shadows", "tone", "letters", "auto", "detail")
+METHODS = (*RESTORATION_METHODS, "photo", "portrait", "landscape", "phone", "shadows", "tone", "letters", "auto", "detail", "face")
 MAX_PIXELS = 16_000_000
 MAX_SIDE = 16_000
 DEFAULTS = {"blur": 1.2, "motion": 0.0, "angle": 0.0}
@@ -113,6 +113,9 @@ def restore_image(rgb: np.ndarray, method: str, strength: float = .55,
     if method=="detail":
         from native_detail import detail_rgb
         return detail_rgb(rgb,strength)
+    if method=="face":
+        from face import face_rgb
+        return face_rgb(rgb,strength)
     if method in ("portrait","landscape","phone"):
         from profiles import profile_rgb
         return profile_rgb(rgb,method,strength)

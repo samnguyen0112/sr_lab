@@ -58,6 +58,8 @@ class AreaTests(unittest.TestCase):
 
     def test_same_pixels_as_processing_the_whole_photo_then_blending(self):
         for method in METHODS:
+            if method == 'face' and not (ROOT/'models_local/codeformer.onnx').is_file():
+                continue
             with self.subTest(method):
                 whole = restore_image(self.photo, method, .7, PARAMS, .5)
                 with only(self.mask):

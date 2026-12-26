@@ -9,6 +9,7 @@ evaluation.json
 
 # Trong so goc, chi can khi xuat lai mo hinh
 *.pth
+models_local/
 
 # He dieu hanh, trinh soan thao
 Thumbs.db

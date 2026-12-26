@@ -64,3 +64,36 @@ Tái tạo bằng cùng môi trường ở mục trên:
 python convert_realesr_x4.py realesr-general-x4v3.pth --output rebuilt-x4.onnx
 python convert_realesr_x4.py realesr-general-wdn-x4v3.pth --wdn --output rebuilt-wdn-x4.onnx
 ```
+
+# Khuôn mặt AI ×1 · YuNet và CodeFormer
+
+Chế độ **Khuôn mặt AI** dùng hai mô hình: YuNet để dò hộp mặt cùng 5 điểm mốc, và CodeFormer (`w = 0,85`) để tái tạo chi tiết trên bản cắt 512 × 512 của riêng khuôn mặt rồi ghép lại bằng mặt nạ viền mềm. Điểm ảnh ngoài mặt nạ giữ nguyên từng giá trị. Chi tiết bên trong khuôn mặt là do AI đoán, không dùng để nhận dạng danh tính.
+
+## Nguồn và giấy phép
+
+- **CodeFormer (Zhou et al., NeurIPS 2022):** [kho chính thức sczhou/CodeFormer](https://github.com/sczhou/CodeFormer), bản phát hành v0.1.0 [`codeformer.pth`](https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth) (376.637.898 byte, SHA-256 `1009e537e0c2a07d4cabce6355f53cb66767cd4b4297ec7a4a64ca4b8a5684b7`). Giấy phép **S-Lab License 1.0** (chỉ dùng phi thương mại), bản sao [CodeFormer-LICENSE.txt](CodeFormer-LICENSE.txt). Vì tệp lớn hơn 100 MiB và có điều khoản phi thương mại, tệp ONNX sau khi xuất được đặt ở `models_local/codeformer.onnx` và không đưa vào git.
+- **YuNet (Shiqi Yu / OpenCV Zoo):** [kho chính thức opencv/opencv_zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), bản `face_detection_yunet_2023mar.onnx`. Giấy phép **MIT**, bản sao [YuNet-MIT.txt](YuNet-MIT.txt).
+
+| File | Vị trí | Kích thước | SHA-256 |
+|---|---|---:|---|
+| `codeformer.onnx` (tự cài cục bộ) | `models_local/` | 377.961.785 byte | `a5338ee812cbc4e4c2a031fd623041153d3c34eaa451b3f1a8ef89a8aaff23b3` |
+| `face_detection_yunet_2023mar.onnx` | `models_v4/` | 232.589 byte | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` |
+| `codeformer_check.png` | `models_v4/` | 685.040 byte | `3389b159f81ff8c3ae92984b54cac9fa0ea1049a4dc48a33b144d1e55c5354f1` |
+
+`codeformer_check.png` (1024 × 512) đặt mặt phi hành gia NASA đã căn 512 × 512 ở nửa trái và kết quả OpenVINO CPU `f32` ở `w = 0,85` ở nửa phải, để `face.py` kiểm tra kết quả GPU `f32` (lệch tối đa 3 mức xám) mà không cần giữ thêm bản CPU trong RAM.
+
+## Cài tệp `models_local/codeformer.onnx`
+
+Khi thiếu `models_local/codeformer.onnx`, các chế độ khác của SR Lab vẫn chạy bình thường; riêng **Khuôn mặt AI** sẽ dò mặt trước và chỉ báo hướng dẫn cài đặt khi ảnh có khuôn mặt phù hợp.
+
+Để tự xuất tệp từ trọng số chính thức (chạy trong một môi trường ảo riêng **ngoài** thư mục SR Lab, không thêm PyTorch vào SR Lab):
+
+1. Tải `codeformer.pth` (v0.1.0), `basicsr/archs/vqgan_arch.py` và `basicsr/archs/codeformer_arch.py` từ kho chính thức `sczhou/CodeFormer` vào một thư mục tạm.
+2. Trong môi trường ảo riêng, cài `torch` (bản CPU là đủ), `onnx` và `onnxscript`.
+3. Chạy trình xuất kèm trong thư mục này (kiểm tra SHA-256 của checkpoint và nạp bằng `torch.load(..., weights_only=True)`):
+
+```text
+python convert_codeformer.py path/to/codeformer.pth --src path/to/archs --output ../models_local/codeformer.onnx
+```
+
+Kiểm tra tệp xuất ra khớp đúng SHA-256 trong bảng trên. SR Lab kiểm tra SHA-256 theo từng khối 1 MiB một lần mỗi lần mở tool rồi nạp trực tiếp từ đường dẫn.

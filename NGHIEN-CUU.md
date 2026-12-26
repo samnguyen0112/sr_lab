@@ -811,3 +811,47 @@ Bảng số liệu cũng lặp cột (0,7–0,95), nên bước 2 chỉ dùng ch
 Quét hơn 1.100 ảnh (trang chữ và bảng ở nhiều góc, có hạt, nén, nhòe, cong, chụp chếch; gạch, hàng rào, đèn, tòa nhà; ảnh thật): nhận thêm 45 ảnh, tất cả đều là trang chữ hoặc bảng. Tự động trên ba trang nghiêng 4° và −6°, PSNR trước → sau: sạch 40,3 → 48,0 dB, hạt σ 5 37,4 → 40,7, hạt σ 10 34,5 → 35,8, JPEG Q70 31,7 → 31,9 (có trang kém đi 1,3 dB).
 
 Còn lại: chữ 12 px giãn dòng sát (1,15) nghiêng 6° chỉ có 0,12 hàng trống nên vẫn bị bỏ sót, bảng chữ nhỏ có đường kẻ nghiêng từ 3° cũng vậy. Bước này thêm khoảng 10 ms. Phép thử thẳng từ trước đã nhận nhầm tòa nhà có cửa sổ sáng đèn đều hàng, song ngắn và lưới đèn LED khi chụp gần thẳng; phần này chưa sửa.
+
+## 19. Phục hồi khuôn mặt bằng CodeFormer
+
+Đo và tích hợp ngày 2026-12-25. Mục tiêu là làm rõ khuôn mặt nhỏ hoặc hơi mờ trong ảnh chụp người ở 1×, không đổi điểm ảnh ngoài vùng khuôn mặt, và không để Tự động tự bật.
+
+**Mô hình và kiểm tra chuyển đổi.** Dùng bản chính thức [CodeFormer v0.1.0](https://github.com/sczhou/CodeFormer) (S-Lab License 1.0, chỉ phi thương mại, đặt ở `models_local/codeformer.onnx`, ngoài git) kèm bộ dò 5 điểm mốc [YuNet 2023mar](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (MIT, trong `models_v4/`). Đồ thị ONNX (opset 18, `adain=True`, nạp trọng số bằng `weights_only=True`) cho sai khác `0,00` so với PyTorch gốc.
+
+So sánh OpenVINO trên Intel Core Ultra 7 155H (Intel Arc iGPU, 16 GB RAM) trên mặt phi hành gia NASA và một mặt ảnh điện thoại cắt sẵn ở `w = 0,5 / 0,7 / 0,85`:
+
+| Thiết bị / độ chính xác | Biên dịch | Suy luận ấm (1 mặt) | Lệch tối đa so với CPU f32 | % điểm lệch > 1 mức xám |
+|---|---:|---:|---:|---:|
+| CPU `f32` | 2,21 s | 1,74 s | 0 (so với PyTorch ≤ 1 mức xám) | 0,00% |
+| **GPU `f32`** | ~19–25 s (lần đầu) | **0,47 s** (~3,7× nhanh hơn CPU) | **1 mức xám** | **0,00%** |
+| GPU `f16` (loại) | ~17 s (lần đầu) | 0,23 s | **51–104 mức xám** | **5,1–11,8%** |
+
+**Vì sao GPU bắt buộc dùng `f32`.** Dù sai số RMSE tương đối của GPU `f16` chỉ 1,3–2,9%, sai số làm tròn 16 bit làm phép `argmax` chọn nhầm mã trong bảng mã rời rạc (VQ codebook) của Transformer, tạo các đốm lệch cục bộ tới 51–104/255 (ví dụ quanh đồng tử mắt). `face.py` ép GPU chạy `f32` và đối chiếu với kết quả CPU đã lưu sẵn (`models_v4/codeformer_check.png`, lệch tối đa 3 mức xám) mà không biên dịch thêm bản CPU song song để tiết kiệm RAM; nếu GPU sai hoặc lỗi thì mới chuyển sang CPU `f32`.
+
+**Dò khuôn mặt nhiều cỡ không dùng `cv.resize`.** YuNet chỉ dò tốt khuôn mặt khoảng 10–300 px. Để không vi phạm quy tắc cấm `cv.resize` ở 1×, `detect_faces()` giảm nửa bản sao bằng `cv.pyrDown` cho tới khi cạnh dài ≤ 2400 px, dò ở cỡ đó và thêm một lần `cv.pyrDown`, rồi gộp trùng theo IoU 0,38. Lọc giữ mặt có điểm ≥ 0,80, cạnh ngắn hộp mặt ≥ 40 px và hệ số phóng từ ảnh vào khung 512 × 512 (tính từ ma trận căn mặt) ≥ 0,8. Thử trên 34 ảnh thật: 13 ảnh có 1–4 khuôn mặt phù hợp được nhận đủ không sót mặt mục tiêu nào, 21 ảnh còn lại (gồm phong cảnh, đèn đêm, động vật, mặt cận cảnh lớn đã nét và ảnh không có người) đều cho 0 mặt; ảnh trang chữ, tường gạch, đèn LED đêm và nhiễu thuần cũng cho 0 mặt.
+
+**Số đo tham khảo trên ảnh phi hành gia NASA** (chỉ có 1 khuôn mặt, đo riêng vùng hộp mặt để tham khảo, không dùng thay đánh giá mắt trên ảnh thật):
+
+| Ca giả lập (vùng mặt) | Ảnh đầu vào | Phục hồi AI 1× | CodeFormer `w = 0,5` | `w = 0,7` | **`w = 0,85`** |
+|---|---:|---:|---:|---:|---:|
+| Ảnh gốc đã nét | ∞ / 1,000 | **42,27 / 0,995** | 33,07 / 0,955 | 34,94 / 0,970 | 36,37 / 0,977 |
+| Mờ σ 2 + JPEG Q75 | 25,04 / 0,747 | 25,77 / 0,767 | 26,48 / 0,815 | 26,65 / 0,823 | **26,75 / 0,827** |
+| Zoom số ×3 (nhỏ) | 27,40 / 0,833 | **28,39** / 0,853 | 27,74 / 0,852 | 27,95 / 0,859 | 28,02 / **0,861** |
+| Nhiễu mạnh σ 18 | 26,71 / 0,728 | **30,54 / 0,861** | 28,04 / 0,833 | 28,48 / 0,845 | 28,74 / 0,850 |
+| Nén JPEG nặng Q15 | 29,11 / 0,852 | **29,85 / 0,874** | 28,79 / 0,857 | 29,19 / 0,867 | 29,41 / 0,871 |
+| Hỗn hợp (mờ + nhiễu + Q50) | 27,34 / 0,804 | **28,22** / 0,831 | 27,61 / 0,830 | 27,90 / 0,838 | 28,06 / **0,843** |
+
+Trên ảnh thật, `w = 0,5` và `0,7` vẽ lại nét mạnh hơn nhưng dễ lệch nét người thật; `w = 0,85` giữ nét tự nhiên hơn và được chọn làm mức mặc định ở độ mạnh 55% (`tỉ lệ trộn = min(1, strength / 0,55)`).
+
+**Thời gian và RAM trên server thật** (`app.py`, Intel Arc iGPU, 16 GB RAM):
+- Lần chạy đầu tiên (kiểm tra SHA-256 theo khối, biên dịch GPU `f32`, đối chiếu ảnh mẫu NASA và xử lý 4 khuôn mặt): **25,8–29,5 giây**. Lần đầu biên dịch chạy ở luồng phụ, luồng chính gọi `runtime.step()` mỗi 50 ms để nút **Dừng** ăn ngay.
+- Các lần sau khi mô hình đang nạp: **0,53–0,59 giây** (ảnh nhỏ, 1 mặt), **1,06 giây** (ảnh 2 MP, 1 mặt), **1,30–2,35 giây** (ảnh 4–5 MP, 2–4 mặt); ảnh không có mặt mất **0,37 giây** và không nạp mô hình.
+- RAM của tiến trình `app.py`: trước khi nạp **62,0 MB** RSS (785,3 MB commit) → đỉnh lúc biên dịch **1.963,3 MB** RSS (3.125,8 MB commit) → giữ khi đang nạp **1.502,3 MB** RSS (2.344,2 MB commit) → sau 60 giây không dùng tự giải phóng còn **176,5 MB** RSS (1.082,3 MB commit), giải phóng khoảng 1,33 GB RSS và 1,26 GB commit; lần gọi sau tự nạp lại bình thường.
+
+**Điểm yếu và giới hạn cần lưu ý:**
+- **Chi tiết là do AI đoán:** mô hình có thể **đổi màu mắt**, làm mờ hoặc vẽ sai **tàn nhang, nốt ruồi** và cấu trúc răng/lông mi nhỏ. Không dùng để nhận dạng danh tính.
+- **Mất nét ở mặt lớn:** mọi mặt đều qua khung cố định 512 × 512; khuôn mặt cận cảnh vốn lớn hơn khung này sẽ bị thu nhỏ rồi phóng ngược làm bệt kết cấu da, nên chế độ bỏ qua các mặt có hệ số vào khung 512 dưới 0,8.
+- **Kém các chế độ hiện có khi ảnh nhiều nhiễu hạt hoặc nén JPEG mạnh:** trên ca nhiễu σ 18 và JPEG Q15, cả PSNR lẫn SSIM vùng mặt đều thấp hơn **Phục hồi AI 1×**, đồng thời vùng nền ngoài khuôn mặt không được khử nhiễu/khối. Những ảnh đó nên dùng **Khử nhiễu AI**, **Giảm nén AI** hoặc **Phục hồi AI** trước.
+- **Ảnh vốn đã nét:** chạy lên mặt đã nét làm giảm độ khớp điểm ảnh (42,27 → 36,37 dB ở ảnh phi hành gia).
+- **Ảnh đen trắng:** mô hình tự sinh màu nhẹ trên ảnh xám nếu không chặn, nên `face.py` giữ ba kênh bằng nhau khi ảnh vào là ảnh xám.
+- **Mặc định tắt:** nằm trong **Công cụ nâng cao**, không đưa vào bảng đo PSNR, không dùng làm bước trước khi phóng, và **Tự động** không bao giờ tự chọn. Ghép bằng mặt nạ hình elip viền mềm đảm bảo mọi điểm ảnh ngoài vùng mặt giữ nguyên từng giá trị.
