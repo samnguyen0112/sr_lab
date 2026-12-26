@@ -855,3 +855,45 @@ Trên ảnh thật, `w = 0,5` và `0,7` vẽ lại nét mạnh hơn nhưng dễ 
 - **Ảnh vốn đã nét:** chạy lên mặt đã nét làm giảm độ khớp điểm ảnh (42,27 → 36,37 dB ở ảnh phi hành gia).
 - **Ảnh đen trắng:** mô hình tự sinh màu nhẹ trên ảnh xám nếu không chặn, nên `face.py` giữ ba kênh bằng nhau khi ảnh vào là ảnh xám.
 - **Mặc định tắt:** nằm trong **Công cụ nâng cao**, không đưa vào bảng đo PSNR, không dùng làm bước trước khi phóng, và **Tự động** không bao giờ tự chọn. Ghép bằng mặt nạ hình elip viền mềm đảm bảo mọi điểm ảnh ngoài vùng mặt giữ nguyên từng giá trị.
+
+## 20. Đếm ảnh rung trước khi thêm mô hình khử rung
+
+Đo ngày 2026-12-26. Câu hỏi là có đáng thử [NAFNet](https://github.com/megvii-research/NAFNet) để khử rung không, nên việc đầu tiên là đếm xem ảnh thật có bao nhiêu tấm bị rung. Chưa tải và chưa đo mô hình nào.
+
+**Cách đo.** Rung tay làm nhòe cả ảnh, nên ảnh còn cạnh sắc ở mọi hướng thì không bị rung. Bản sao của ảnh được thu về cạnh dài tối đa 1600 px rồi xét hai dấu hiệu:
+
+1. *Cạnh mềm.* Chia ô 160 px, đo độ rộng cạnh theo 6 hướng bằng `_edge_sigma` (mục 6), lấy mức 10% nét nhất của mỗi hướng. `M` là giá trị của hướng mềm nhất.
+2. *Vạch trong phổ.* Độ lệch chuẩn của log phổ trung bình sau khi trừ trung bình từng vòng tần số (mục 7). Vệt rung thẳng hay cong thường làm số này tăng.
+
+Nghi rung rõ: `M` từ 0,80 (hoặc quá ít cạnh để đo) và vạch từ 0,30. Chưa chắc: `M` từ 0,60 và vạch từ 0,36, hoặc `M` từ 0,80 mà không có vạch. Còn lại coi là không rung, trừ một ảnh hòa nhạc quá nhiều hạt để đo cạnh, được xếp vào chưa chắc.
+
+**Thử lại bằng rung giả lập** trên các ảnh của chính bộ này, thêm nhiễu và JPEG Q85. 16 ảnh qua Zalo gồm cả 2 ảnh chưa chắc, vốn đã gần ngưỡng. Mỗi ô ghi số ca được xếp vào nghi rung rõ hoặc chưa chắc:
+
+| Vệt rung | 16 ảnh qua Zalo | 10 ảnh tải từ mạng |
+|---|---:|---:|
+| Thẳng 4 px | 32/32 | 18/20 |
+| Thẳng 8 px | 32/32 | 18/20 |
+| Thẳng 16 px | 32/32 | 20/20 |
+| Cong 4 px | 43/48 | 23/30 |
+| Cong 8 px | 46/48 | 28/30 |
+| Cong 16 px | 48/48 | 25/30 |
+
+**Kết quả** trên 34 ảnh thật:
+
+| Nhóm ảnh | Không rung | Nghi rung rõ | Chưa chắc |
+|---|---:|---:|---:|
+| 17 ảnh qua Zalo | 14 | 1 | 2 |
+| 4 ảnh chân dung nhỏ (365–664 px) | 1 | 3 | 0 |
+| 13 ảnh gốc điện thoại tải từ mạng | 10 | 1 | 2 |
+
+Ở 14 ảnh Zalo không rung, `M` từ 0,36 đến 0,71; ảnh nghi rung rõ là 0,96.
+
+**Quyết định: chưa thêm NAFNet.** Ảnh rung quá ít so với cái giá của một mô hình nữa: thêm một tệp lớn, thêm RAM và một đợt kiểm tra riêng cho ảnh chân dung đêm. Khử mờ với **Rung có hướng** (mục 7) vẫn là cách tool dùng cho ảnh rung.
+
+**Giới hạn:**
+- Các ngưỡng được chọn khi đã nhìn số đo của chính 34 ảnh này, nên tỉ lệ bắt được ở trên có thể cao hơn thực tế.
+- Kết quả chỉ dựa trên số đo, chưa được xác nhận bằng mắt.
+- Không đo được ảnh chỉ nhòe một phần, ví dụ người đang đi trên nền nét. Một phép đo theo ô đã được thử, nhưng nó bỏ sót nhiều ca giả lập nên không dùng.
+- Bộ ảnh không được chọn để tìm ảnh rung. Người chụp thường xóa ảnh rung, nên tỉ lệ thật trong điện thoại có thể cao hơn.
+
+**Khi nào xem lại:** khi có thêm ảnh rung thật cần cứu. Lúc đó đo NAFNet ngoài dự án trên chính các ảnh ấy, so với cách khử mờ đang có, trước khi tích hợp.
