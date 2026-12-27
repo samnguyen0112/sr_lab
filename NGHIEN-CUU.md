@@ -897,3 +897,31 @@ Nghi rung rõ: `M` từ 0,80 (hoặc quá ít cạnh để đo) và vạch từ 
 - Bộ ảnh không được chọn để tìm ảnh rung. Người chụp thường xóa ảnh rung, nên tỉ lệ thật trong điện thoại có thể cao hơn.
 
 **Khi nào xem lại:** khi có thêm ảnh rung thật cần cứu. Lúc đó đo NAFNet ngoài dự án trên chính các ảnh ấy, so với cách khử mờ đang có, trước khi tích hợp.
+
+## 21. Lệnh đo chung và các chỉ số đã xét
+
+Đo ngày 2026-12-27. `evaluate_all.py` gom các phép đo có sẵn vào một lệnh và thêm FPS, RAM, bộ nhớ GPU. Trước đó phóng ảnh và video chỉ đo được từng tệp trên trang web, còn script tạo các bảng ở mục 5 và 8 không được lưu lại.
+
+**Bộ mẫu** đều có sẵn hoặc dựng bằng code: ba vùng của ảnh NASA, hình chữ, một cảnh đêm có đèn nhỏ, và clip mẫu của tab Video. Cảnh đêm được thêm vì điểm trung bình từng tăng trong khi đèn LED biến mất. Nó là mẫu có lợi ít nhất ở cả 12 dòng phóng ảnh.
+
+**Độ lặp lại.** Chạy hai lần, cả 408 số đo chất lượng giống nhau đến chữ số cuối. Thời gian thì không: cùng một việc chênh tới 37% giữa các lần, và tới 1,8 lần khi máy đang chạy việc nặng khác. Lệnh chỉ báo chậm đi khi quá 1,5 lần và quá 10 ms, kèm lời nhắc đo lại. RAM và bộ nhớ GPU thì ổn định, lệch không quá 5%. Ngưỡng báo kém đi của chất lượng là 0,1 dB, 0,003 SSIM và 0,05 mức nhấp nháy.
+
+**Tốc độ và bộ nhớ** trên Core Ultra 7 155H, Intel Arc, video ×2 AI ghép khung:
+
+| Khung vào | ms mỗi khung | FPS | RAM cao nhất | Bộ nhớ GPU |
+|---|---:|---:|---:|---:|
+| 320×180 | 76 | 13,2 | 305 MB | 32 MB |
+| 640×360 | 264 | 3,8 | 552 MB | 112 MB |
+| 1280×720 | 1244 | 0,80 | 1318 MB | 427 MB |
+| 1920×1080 | 3093 | 0,32 | 2591 MB | 947 MB |
+
+Ảnh 1920×1080: Phục hồi AI 3,2 giây và 374 MB, phóng AI ×2 4,4 giây và 454 MB. Đây là lần nhanh nhất trong ba lần đo, riêng video 1080p chỉ đo được một lần vì hai lần kia thiếu RAM trống. Máy lúc đó mở nhiều ứng dụng, nên số có thể chậm hơn bình thường: README ghi khoảng 2 giây mỗi khung 1080p. RAM của ảnh gần như không tăng theo cỡ vì mạng chạy theo ô. GPU này là loại tích hợp, dùng chung RAM, nên không có VRAM riêng để đo. Mỗi cỡ chỉ đo 6–12 khung.
+
+**Chỉ số đã xét nhưng chưa đưa vào:**
+
+- *NIQE* (không cần ảnh gốc). Bản dựng theo bài báo, thống kê lấy từ 25 ảnh trên máy chứ không phải tệp chính thức, thử trên 8 ảnh khác phóng ×4. Nó chấm AI 100% tốt hơn cả ảnh gốc sạch ở 5/8 ảnh (sạch) và 6/8 ảnh (giống ảnh điện thoại), trong khi PSNR và SSIM trung bình đều chọn AI 50%. Dùng nó để chọn cách xử lý thì sẽ thiên về vẽ thêm chi tiết.
+- *BRISQUE.* OpenCV có sẵn hàm nhưng gói cài không kèm tệp mô hình. Chưa thử.
+- *Sai số bù chuyển động không cần bản gốc.* Nó chấm bicubic bị làm mờ là ổn định hơn AI ghép khung ở 3/4 clip giả lập và 4/4 clip thật. Phép đo nhấp nháy của mục 8 không bị lừa ở cả 4 clip giả lập, nên được giữ.
+- *LPIPS.* Chưa thử vì phải tải trọng số AlexNet 233 MB.
+
+**Giới hạn.** Mọi điểm chất lượng vẫn đo trên lỗi giả lập, và phần video chỉ có một clip dựng từ ảnh tĩnh nếu không thêm `--video`. Điểm tốt lên chưa đủ để đổi cách xử lý; vẫn phải xem ảnh thật.

@@ -6,6 +6,7 @@ __pycache__/
 # Ket qua chay thu
 real-comparisons/
 evaluation.json
+evaluation/
 
 # Trong so goc, chi can khi xuat lai mo hinh
 *.pth

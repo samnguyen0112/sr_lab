@@ -163,6 +163,12 @@ Video được đọc và ghi bằng chương trình ffmpeg đi kèm gói `image
 
 - **Benchmark trên giao diện:** chọn ảnh đủ nét để làm chuẩn (ví dụ `examples/nasa-astronaut.png`). Công cụ tạo lỗi mô phỏng ở nguyên kích thước, sau đó đo PSNR/SSIM so với ảnh chuẩn. So với hàng **Trước xử lý**. Đừng dùng ảnh đã hỏng làm chuẩn để tuyên bố chất lượng hồi phục trên ảnh đó.
 - **Đánh giá nhiều trường hợp:** `python evaluate_v4.py --json evaluation.json`. Xem `examples/v4-evaluation.json` và [NGHIEN-CUU.md](NGHIEN-CUU.md) để thấy cả mẫu cải thiện và mẫu kém đi. Tông da/màu do bạn ưa thích không được chấm bằng PSNR.
+- **Đo tất cả trong một lần:** `.venv\Scripts\python.exe evaluate_all.py`, mất khoảng 2–3 phút. Lệnh này đo phục hồi 1×, phóng ×2/×4, video (gồm nhấp nháy), rồi FPS, RAM và bộ nhớ GPU theo từng cỡ khung. Bộ mẫu luôn giống nhau nên so được giữa các lần chạy.
+  - Kết quả là một tệp JSON và một tệp CSV trong thư mục `evaluation`, không nằm trong git. Lần sau tool tự so với lần gần nhất, liệt kê số đo kém đi và tốt lên. Có số đo chất lượng kém đi thì mã thoát là 1.
+  - `--only repair,enlarge,video,speed` để chạy một vài phần; `--compare tệp.json` để so với một lần cụ thể.
+  - `--photo` và `--video` thêm ảnh, video hoặc cả thư mục của bạn. Ảnh được cắt giữa tối đa 384 px, không thu nhỏ. **Chỉ dùng ảnh thật nét làm chuẩn:** với một ảnh mờ, AI bị chấm kém bicubic tới 6,5 dB vì nó làm nét hơn "chuẩn".
+  - Khi đo tốc độ, đóng bớt ứng dụng và đừng xử lý ảnh cùng lúc. Cỡ nào cần nhiều RAM hơn mức đang trống thì được bỏ qua và ghi rõ lý do. FPS không tính phần đọc và ghi tệp video.
+  - Cột `psnr_paper` trong CSV là PSNR theo thang độ chói 16–235 mà nhiều bài báo dùng, luôn cao hơn cột `psnr` 1,32 dB.
 - **Chạy kiểm thử:** `.venv\Scripts\python.exe -m unittest discover -s tests -v` (Windows); Linux/macOS dùng `.venv/bin/python`.
 - **Kiểm thử trang trên điện thoại giả lập:** `node --test tests/browser/phone.test.mjs`, mất khoảng 1–2 phút. Bộ này mở trang bằng Edge hoặc Chrome không hiện cửa sổ, rồi thử các ca điện thoại khóa máy, mất mạng, đóng trang giữa chừng. Cần Node 22 trở lên; trình duyệt nằm chỗ khác thì đặt đường dẫn vào biến `SR_LAB_BROWSER`. Bước AI được thay bằng thời gian cố định nên bộ này không đo chất lượng ảnh, và nó không thay được việc thử trên iPhone thật.
 
