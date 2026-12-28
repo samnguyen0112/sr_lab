@@ -223,6 +223,58 @@ class FakeFaceTests(unittest.TestCase):
                     self.assertEqual(reply.status_code, 422)
                     self.assertIn('bộ nhớ', reply.get_json()['error'].lower())
 
+    def test_bad_sha256_is_refused_for_yunet_codeformer_and_check_image(self):
+        saved_detector = face._detector
+        saved_verified = face._yunet_verified
+        saved_cache = dict(face._check_cache)
+        try:
+            with TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                bad_yunet = root / 'yunet.onnx'
+                bad_yunet.write_bytes(b'not-the-real-yunet')
+                face._detector = None
+                face._yunet_verified = False
+                with (patch.object(face, 'YUNET', bad_yunet),
+                      patch.object(cv.FaceDetectorYN, 'create', side_effect=AssertionError('loaded YuNet'))):
+                    with self.assertRaises(face.FaceError) as err:
+                        face._get_detector()
+                self.assertEqual(
+                    str(err.exception),
+                    'Tệp dò khuôn mặt YuNet không đúng mã SHA-256. Hãy tải lại theo models_v4/README.md.',
+                )
+                self.assertIsNone(face._detector)
+                self.assertFalse(face._yunet_verified)
+
+                bad_model = root / 'codeformer.onnx'
+                bad_model.write_bytes(b'not-the-real-codeformer')
+                model = face.CodeFormerModel(model_path=bad_model)
+                with patch.object(engine, '_core', side_effect=AssertionError('loaded CodeFormer')):
+                    with self.assertRaises(face.FaceError) as err:
+                        with model.use():
+                            pass
+                self.assertEqual(
+                    str(err.exception),
+                    'Tệp models_local/codeformer.onnx không đúng mã SHA-256. '
+                    'Hãy xuất lại theo hướng dẫn trong models_v4/README.md.',
+                )
+
+                bad_check = root / 'codeformer_check.png'
+                Image.new('RGB', (1024, 512), (12, 34, 56)).save(bad_check, 'PNG')
+                face._check_cache.clear()
+                with (patch.object(face, 'CHECK_IMAGE', bad_check),
+                      patch.object(face.Image, 'open', side_effect=AssertionError('opened check image'))):
+                    with self.assertRaises(face.FaceError) as err:
+                        face._load_check_pair(bad_check)
+                self.assertEqual(
+                    str(err.exception),
+                    'Tệp models_v4/codeformer_check.png không đúng mã SHA-256.',
+                )
+        finally:
+            face._detector = saved_detector
+            face._yunet_verified = saved_verified
+            face._check_cache.clear()
+            face._check_cache.update(saved_cache)
+
     def test_gpu_mismatch_falls_back_to_cpu_without_parallel_cpu_check(self):
         class FakeTensor:
             def __init__(self, arr):

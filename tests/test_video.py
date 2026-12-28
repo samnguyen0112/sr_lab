@@ -124,6 +124,25 @@ class ReadingTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(video_io.VideoError):
                 video_io.probe(self.dir/name)
 
+    def test_read_commands_restrict_ffmpeg_protocols(self):
+        seen = []
+        real_command = video_io._command
+
+        def capture(*args):
+            cmd = real_command(*args)
+            seen.append(cmd)
+            return cmd
+
+        with patch.object(video_io, '_command', side_effect=capture):
+            clip = video_io.probe(self.dir/'plain.mp4')
+            list(video_io.read_frames(clip, 0, .1))
+        read_cmds = [cmd for cmd in seen if '-i' in cmd]
+        self.assertGreaterEqual(len(read_cmds), 3)
+        for cmd in read_cmds:
+            self.assertIn('-protocol_whitelist', cmd)
+            idx = cmd.index('-protocol_whitelist')
+            self.assertEqual(cmd[idx + 1], 'file,pipe')
+
 
 class ModelTests(unittest.TestCase):
     def test_strength_zero_is_bicubic(self):

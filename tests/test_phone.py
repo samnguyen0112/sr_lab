@@ -101,6 +101,22 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(self.client.get('/', base_url=PAGE, headers=funnel).status_code, 403)
         self.assertEqual(self.cancel(PAGE, PAGE, **funnel), 403)
 
+    def test_every_response_sets_no_referrer_including_errors(self):
+        cases = (
+            ('200 page', self.client.get('/', base_url=PAGE), 200),
+            ('200 style', self.client.get('/style.css', base_url=PAGE), 200),
+            ('204 cancel', self.client.post('/api/cancel', base_url=PAGE, headers={'Origin': PAGE}), 204),
+            ('400 bad restore', self.client.post('/api/restore', base_url=PAGE, headers={'Origin': PAGE}), 400),
+            ('400 untrusted host', self.client.get('/', base_url='http://evil.example'), 400),
+            ('403 foreign origin', self.client.post('/api/cancel', base_url=PAGE, headers={'Origin': 'https://evil.example'}), 403),
+            ('403 funnel', self.client.get('/', base_url=PAGE, headers={'Tailscale-Funnel-Request': '?1'}), 403),
+            ('404 missing route', self.client.get('/no-such-page', base_url=PAGE), 404),
+        )
+        for label, reply, status in cases:
+            with self.subTest(label), reply:
+                self.assertEqual(reply.status_code, status)
+                self.assertEqual(reply.headers.get('Referrer-Policy'), 'no-referrer')
+
 
 class JpegTests(unittest.TestCase):
     def send(self, data, route='/api/restore', **fields):

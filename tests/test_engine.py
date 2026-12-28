@@ -1,6 +1,7 @@
 """OpenVINO engine: accuracy, fallback to the CPU, tiling and privacy."""
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import os
 import subprocess
@@ -157,9 +158,11 @@ import openvino_telemetry.utils.sender as sender
 sender._flush_at_exit()
 print('calls', len(calls))
 '''
-        env = {k: v for k, v in os.environ.items() if k not in ('OPENVINO_TELEMETRY_OPTOUT', 'CI')}
-        run = subprocess.run([sys.executable, '-c', code, str(ROOT/'models_ml/ffdnet_rgb_core.onnx')],
-                             cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+        with TemporaryDirectory() as home:
+            env = {k: v for k, v in os.environ.items() if k not in ('OPENVINO_TELEMETRY_OPTOUT', 'CI')}
+            env.update(LOCALAPPDATA=home, USERPROFILE=home, HOME=home, XDG_CONFIG_HOME=home)
+            run = subprocess.run([sys.executable, '-c', code, str(ROOT/'models_ml/ffdnet_rgb_core.onnx')],
+                                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(run.stdout.strip(), 'calls 0', run.stderr[-600:])
 
 

@@ -614,6 +614,81 @@ class FixedBaselineAndSafetyTests(unittest.TestCase):
             self.assertIn('mine.png', seen_photos)
             self.assertIn('mine.mp4', seen_videos)
 
+    def test_new_measurements_not_in_baseline_print_info_without_changing_exit_code(self):
+        base = [
+            row(sample='night', method='sr_bicubic', psnr=28., ssim=.85),
+            row(sample='night', method='sr_ai', psnr=30., ssim=.90),
+        ]
+        extra = [
+            row(sample='moi.png', source='aaaa', method='sr_bicubic', psnr=27., ssim=.82),
+            row(sample='moi.png', source='aaaa', method='sr_ai', psnr=29., ssim=.88),
+        ]
+        got = ev.compare(base, base + extra)
+        self.assertEqual(got['matched'], 2)
+        self.assertEqual(len(got['extra']), 2)
+        self.assertFalse(got['quality_worse'])
+
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(ev.PARTS, enlarge=lambda *_: [dict(r) for r in base]):
+                self.assertEqual(quiet('--only', 'enlarge', '--out', folder)[0], 0)
+            with patch.dict(ev.PARTS, enlarge=lambda *_: [dict(r) for r in base + extra]):
+                code, text = quiet('--only', 'enlarge', '--out', folder)
+        self.assertEqual(code, 0)
+        self.assertNotIn('MẤT SỐ ĐO', text)
+        self.assertIn('2', text)
+        self.assertIn('moi.png', text)
+        self.assertIn('chưa được so', text)
+
+    def test_ram_skipped_speed_sizes_are_separate_from_missing_and_all_skipped_exits_0(self):
+        sp_320_bic = row(part='speed', sample=None, source=None, condition='video', width=320, height=180,
+                         method='vsr_bicubic', ms=1., psnr=None, ssim=None)
+        sp_320_frm = row(part='speed', sample=None, source=None, condition='video', width=320, height=180,
+                         method='vsr_frame', ms=70., psnr=None, ssim=None)
+        sp_1080_bic = row(part='speed', sample=None, source=None, condition='video', width=1920, height=1080,
+                          method='vsr_bicubic', ms=20., psnr=None, ssim=None)
+        sp_1080_frm = row(part='speed', sample=None, source=None, condition='video', width=1920, height=1080,
+                          method='vsr_frame', ms=2500., psnr=None, ssim=None)
+        skip_1080 = row(part='speed', sample=None, source=None, condition='video', width=1920, height=1080,
+                        method='video', ms=None, psnr=None, ssim=None,
+                        note='Bỏ qua: cần khoảng 2882 MB RAM trống, đang có 1200 MB. Hãy đóng bớt ứng dụng.')
+        skip_320 = row(part='speed', sample=None, source=None, condition='video', width=320, height=180,
+                       method='video', ms=None, psnr=None, ssim=None,
+                       note='Bỏ qua: cần khoảng 320 MB RAM trống, đang có 200 MB. Hãy đóng bớt ứng dụng.')
+
+        # 1) Partial RAM skip: separate info line, NOT under MẤT SỐ ĐO, exit 0.
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(ev.PARTS, speed=lambda *_: [dict(r) for r in (sp_320_bic, sp_320_frm, sp_1080_bic, sp_1080_frm)]):
+                self.assertEqual(quiet('--only', 'speed', '--out', folder)[0], 0)
+            with patch.dict(ev.PARTS, speed=lambda *_: [dict(r) for r in (sp_320_bic, sp_320_frm, skip_1080)]):
+                code, text = quiet('--only', 'speed', '--out', folder)
+            self.assertEqual(code, 0)
+            self.assertNotIn('MẤT SỐ ĐO', text)
+            self.assertIn('1920×1080', text)
+            self.assertIn('RAM', text)
+
+            # 2) Method missing for another reason STILL appears under MẤT SỐ ĐO, while RAM skip stays separate.
+            with patch.dict(ev.PARTS, speed=lambda *_: [dict(r) for r in (sp_320_bic, skip_1080)]):
+                code, text = quiet('--only', 'speed', '--out', folder)
+            self.assertEqual(code, 0)
+            self.assertIn('MẤT SỐ ĐO: 1', text)
+            self.assertIn('vsr_frame', text)
+            missing_block = text.split('MẤT SỐ ĐO: 1', 1)[1].splitlines()[1]
+            self.assertNotIn('1920×1080', missing_block)
+
+            # 3) ALL sizes skipped for low RAM: explain why, do NOT suggest --moc, exit 0 (not 2).
+            with patch.dict(ev.PARTS, speed=lambda *_: [dict(r) for r in (skip_320, skip_1080)]):
+                code, text = quiet('--only', 'speed', '--out', folder)
+            self.assertEqual(code, 0)
+            self.assertNotIn('MẤT SỐ ĐO', text)
+            self.assertNotIn('--moc', text)
+            self.assertNotIn('Không có số đo chất lượng nào kém đi', text)
+            self.assertIn('thiếu RAM', text)
+
+    def test_module_docstring_mentions_fixed_baseline_not_previous_run(self):
+        doc = (ev.__doc__ or '').lower()
+        self.assertNotIn('previous run', doc)
+        self.assertIn('baseline', doc)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -9,7 +9,7 @@ from PIL import Image
 
 from app import app
 from benchmark import _scores
-from restore import METHODS, deblock_rgb, denoise_rgb
+from restore import MAX_PIXELS, MAX_SIDE, METHODS, deblock_rgb, denoise_rgb, restore_image
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -113,3 +113,14 @@ class RestoreApiTest(TestCase):
         out=deblock_rgb(dirty,.55)
         self.assertGreater(_scores(ref,out,8)['ssim'],_scores(ref,dirty,8)['ssim'])
         self.assertTrue(np.array_equal(deblock_rgb(ref,0),ref))
+
+    def test_restore_image_rejects_oversized_pixels_and_side_without_allocating(self):
+        pixel = np.zeros((1, 1, 3), dtype=np.uint8)
+        over_pixels = np.broadcast_to(pixel, (4001, 4001, 3))
+        self.assertGreater(over_pixels.shape[0] * over_pixels.shape[1], MAX_PIXELS)
+        self.assertLessEqual(max(over_pixels.shape[:2]), MAX_SIDE)
+        over_width = np.broadcast_to(pixel, (1, MAX_SIDE + 1, 3))
+        over_height = np.broadcast_to(pixel, (MAX_SIDE + 1, 1, 3))
+        for label, arr in (('pixels', over_pixels), ('width', over_width), ('height', over_height)):
+            with self.subTest(label), self.assertRaises(ValueError):
+                restore_image(arr, 'photo', 0.0)

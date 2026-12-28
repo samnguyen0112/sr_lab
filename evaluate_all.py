@@ -1,7 +1,7 @@
 """Measure repair, enlarging and video in one run, with speed and memory.
 
 It joins the measurements the tool already has, runs them on the same built-in
-samples every time, saves JSON and CSV, and compares with the previous run.
+samples every time, saves JSON and CSV, and compares with a fixed baseline.
 Quality is measured on simulated damage, so a better score is not yet a better
 photo: look at real ones before changing a method.
 """
@@ -405,19 +405,28 @@ def _measured_row(row: dict) -> bool:
 
 
 def compare(old: list[dict], new: list[dict], active_samples: set[tuple] | None = None) -> dict:
-    """What changed or disappeared for the same picture, damage, size and method."""
+    """What changed, disappeared or is newly added for the same picture, damage, size and method."""
     def value(row, measure):
         return math.inf if measure == 'psnr' and row.get('psnr_infinite') else row.get(measure)
 
     before = {tuple(r.get(k) for k in _KEY): r for r in old if _measured_row(r)}
     after = {tuple(r.get(k) for k in _KEY): r for r in new if _measured_row(r)}
+    ram_skipped_jobs = {
+        (r.get('condition'), r.get('width'), r.get('height'))
+        for r in new
+        if r.get('part') == 'speed' and (r.get('note') or '').startswith('Bỏ qua:')
+    }
+    all_ram_skipped = bool(new) and all(
+        r.get('part') == 'speed' and (r.get('note') or '').startswith('Bỏ qua:') for r in new
+    )
     active = active_samples if active_samples is not None else {
         (r.get('part'), r.get('sample'), r.get('source')) for r in new
     }
-    changes, missing, skipped, matched = [], [], set(), 0
+    changes, missing, extra, skipped, skipped_ram, matched = [], [], [], set(), set(), 0
     for key, r in after.items():
         b = before.get(key)
         if b is None:
+            extra.append({k: r.get(k) for k in _KEY})
             continue
         matched += 1
         for measure in ('ms', 'ram_mb') if r['part'] == 'speed' else ('psnr', 'ssim', 'flicker'):
@@ -433,14 +442,20 @@ def compare(old: list[dict], new: list[dict], active_samples: set[tuple] | None 
         if key in after:
             continue
         part, sample, source = b.get('part'), b.get('sample'), b.get('source')
-        if part == 'speed' or sample in _BUILTIN_SAMPLES.get(part, ()) or (part, sample, source) in active:
+        job = (b.get('condition'), b.get('width'), b.get('height'))
+        if part == 'speed' and job in ram_skipped_jobs:
+            skipped_ram.add(job)
+            missing.append({**{k: b.get(k) for k in _KEY}, 'measure': None, 'old': None, 'new': None,
+                            'ram_skipped': True})
+        elif part == 'speed' or sample in _BUILTIN_SAMPLES.get(part, ()) or (part, sample, source) in active:
             missing.append({**{k: b.get(k) for k in _KEY}, 'measure': None, 'old': None, 'new': None})
         else:
             skipped.add((part, sample, source))
     quality_worse = (any(c['worse'] and c['part'] != 'speed' for c in changes) or
                      any(m['part'] != 'speed' for m in missing))
-    return {'matched': matched, 'changes': changes, 'missing': missing,
-            'skipped_custom': sorted(skipped), 'quality_worse': quality_worse}
+    return {'matched': matched, 'changes': changes, 'missing': missing, 'extra': extra,
+            'skipped_custom': sorted(skipped), 'skipped_ram': sorted(skipped_ram),
+            'all_ram_skipped': all_ram_skipped, 'quality_worse': quality_worse}
 
 
 # --- Files -------------------------------------------------------------------
@@ -560,11 +575,20 @@ def _where(item: dict) -> str:
 
 
 def _print_comparison(result: dict, name: str, title: str = '') -> None:
-    changes, missing, skipped = result['changes'], result['missing'], result['skipped_custom']
+    changes = result['changes']
+    missing = [m for m in result['missing'] if not m.get('ram_skipped')]
+    skipped = result['skipped_custom']
+    skipped_ram = result.get('skipped_ram', [])
+    extra = result.get('extra', [])
     label = f'{name} ({title})' if title else name
     if result['matched'] == 0:
-        print(f'\nSo với mốc {label}: 0 số đo chung — không so được.')
-        print('Không thể kết luận chất lượng ổn hay kém đi. Nếu bộ mẫu đã đổi, hãy chạy lại với --moc để lập mốc mới.')
+        if result.get('all_ram_skipped'):
+            sizes = ', '.join(f'{c} {w}×{h}' for c, w, h in skipped_ram)
+            detail = f' ({sizes})' if sizes else ''
+            print(f'\nSo với mốc {label}: chưa so được vì mọi cỡ đo tốc độ đều bị bỏ qua do thiếu RAM trống{detail}.')
+        else:
+            print(f'\nSo với mốc {label}: 0 số đo chung — không so được.')
+            print('Không thể kết luận chất lượng ổn hay kém đi. Nếu bộ mẫu đã đổi, hãy chạy lại với --moc để lập mốc mới.')
     else:
         print(f"\nSo với mốc {label}: {result['matched']} số đo chung.")
         if not result['quality_worse']:
@@ -579,9 +603,18 @@ def _print_comparison(result: dict, name: str, title: str = '') -> None:
                 print(f'  {_where(m)}: biến mất ở lần này')
         if len(missing) > 20:
             print(f'  … và {len(missing)-20} số đo bị mất nữa, xem trong tệp JSON.')
+    if skipped_ram and not (result['matched'] == 0 and result.get('all_ram_skipped')):
+        sizes = ', '.join(f'{c} {w}×{h}' for c, w, h in skipped_ram)
+        print(f'Thông tin: bỏ qua {len(skipped_ram)} cỡ tốc độ vì thiếu RAM trống nên chưa so với mốc ({sizes}).')
     if skipped:
         names = ', '.join(sorted({sample for _, sample, _ in skipped if sample}))
         print(f'Thông tin: bỏ qua {len(skipped)} mẫu riêng có ở mốc nhưng không đưa vào lần này ({names}).')
+    if extra:
+        names = ', '.join(sorted({
+            str(e['sample']) if e.get('sample') else f"{e.get('condition', '')} {e.get('width')}×{e.get('height')}"
+            for e in extra
+        }))
+        print(f'Thông tin: {len(extra)} số đo mới chưa có ở mốc nên chưa được so ({names}).')
     for worse, heading in ((True, 'KÉM ĐI'), (False, 'Tốt lên')):
         found = [c for c in changes if c['worse'] is worse]
         if found:
@@ -677,7 +710,8 @@ def main(argv: list[str] | None = None) -> int:
         result = compare(old_rows, part_rows, active_samples=active)
         _print_comparison(result, ref_path.stem, _TITLES[part])
         if result['matched'] == 0:
-            uncomparable = True
+            if not result.get('all_ram_skipped'):
+                uncomparable = True
         elif result['quality_worse']:
             any_quality_worse = True
     print(f"\nXong sau {report['seconds']:.0f} giây. Đã lưu:", *files, sep='\n  ')
