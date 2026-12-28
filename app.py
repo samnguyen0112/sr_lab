@@ -26,6 +26,7 @@ from crop import read_crop
 from engine import InferenceError, ModelError
 from face import FaceError, face_restore
 from film import film_grain
+from photo import from_16bit_gray
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
 from restore_bench import benchmark_restore
 from runtime import WORK, Cancelled, awake, cancel, current_stage, job, only, progress, stage, step
@@ -196,15 +197,7 @@ def read_image(shrink=False):
             src,part = src.crop(part),None  # keeps src.info
         if src.mode in ('RGB','RGBA') and src.info.get('icc_profile'):
             meta['icc_profile'] = src.info['icc_profile']
-        if src.mode.startswith('I;16'):
-            # Pillow clamps values above 255 on convert('RGB'); scale 0..65535 -> 0..255 first.
-            raw = np.asarray(src,dtype=np.uint16)
-            grey = ((raw.astype(np.uint32)+128)//257).astype(np.uint8)
-            transparent = src.info.get('transparency')
-            src = Image.fromarray(grey,'L')
-            if isinstance(transparent,int):
-                src = src.convert('LA')
-                src.putalpha(Image.fromarray(np.where(raw == transparent,0,255).astype(np.uint8),'L'))
+        src = from_16bit_gray(src)
         alpha = None
         if 'A' in src.getbands() or 'transparency' in src.info:
             src = src.convert('RGBA')

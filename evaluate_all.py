@@ -27,13 +27,14 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from evaluate_v4 import REGRESSION_PSNR, REGRESSION_SSIM, evaluate, fixtures
+from photo import from_16bit_gray
 from recommendations import denoise_level
 from restore import RESTORATION_METHODS, restore_image
 from runtime import awake
 from superres import SR_METHODS, upscale_rgb
 from superres_bench import SR_DEGRADATIONS, benchmark_sr
-from video_bench import benchmark_light, benchmark_video, make_sample
-from video_io import probe
+from video_bench import VideoInputError, benchmark_light, benchmark_video, make_sample
+from video_io import VideoError, probe
 from video_sr import FrameNet, upscale_clip
 
 ROOT = Path(__file__).resolve().parent
@@ -53,6 +54,13 @@ _ROOM = {'video': (250, 1.3), 'repair': (370, .05), 'enlarge': (430, .05)}
 _PHOTOS = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tif', '.tiff', '.heic', '.heif'}
 _VIDEOS = {'.mp4', '.mov', '.mkv', '.webm', '.avi', '.ts', '.flv'}
 _MB = 2**20
+_SPEED_TIMEOUT = 600
+_SPEED_TAG = 'SR_LAB_SPEED_JSON:'
+_BUILTIN_SAMPLES = {
+    'repair': {'portrait', 'detail', 'chart', 'night'},
+    'enlarge': {'photo', 'chart', 'night'},
+    'video': {'sample-clean.mp4'},
+}
 
 
 def _row(**values) -> dict:
@@ -106,7 +114,7 @@ def _read(path: Path) -> np.ndarray:
             from pillow_heif import register_heif_opener
             register_heif_opener()
         with Image.open(path) as image:
-            rgb = np.array(ImageOps.exif_transpose(image).convert('RGB'))
+            rgb = np.array(from_16bit_gray(ImageOps.exif_transpose(image)).convert('RGB'))
     except OSError as error:
         raise ValueError(f'Không đọc được ảnh {path.name}. Hãy bỏ tệp này ra hoặc chọn ảnh khác.') from error
     if min(rgb.shape[:2]) < 32:  # halved, a smaller one has too little left to enlarge
@@ -166,6 +174,9 @@ def enlarge_rows(samples: list[Sample], methods=SR_METHODS, run: Callable = _enl
     for sample in samples:
         for scale in (2, 4):
             if min(sample.rgb.shape[:2]) < 16*scale:
+                rows.append(_row(part='enlarge', sample=sample.name, source=sample.source, scale=scale,
+                                 width=sample.rgb.shape[1], height=sample.rgb.shape[0],
+                                 note=f'Ảnh quá nhỏ để đo ×{scale} (cần mỗi cạnh từ {16*scale} px).'))
                 continue
             for condition in SR_DEGRADATIONS:
                 report = benchmark_sr(sample.rgb, list(methods), scale, STRENGTH, condition, run)
@@ -191,7 +202,7 @@ def video_rows(own: Iterable[Path] = ()) -> list[dict]:
                     clip = probe(path)
                     report = (benchmark_light(clip, 0, folder) if scale == 1 else
                               benchmark_video(clip, 0, scale, VIDEO_STRENGTH, folder))
-                except ValueError as error:  # too small or too short; the other clips still count
+                except (VideoError, VideoInputError) as error:  # too small, too short or unreadable
                     rows.append(_row(**about, note=str(error)))
                     continue
                 rows += [_row(**about, **report['reference'], **_scored(item)) for item in report['items']]
@@ -248,14 +259,21 @@ def measure_speed(job: str, w: int, h: int) -> list[dict]:
     """Time one job in this process. The first run prepares the model and is not counted."""
     about = {'part': 'speed', 'condition': job, 'scale': 1 if job == 'repair' else 2, 'width': w, 'height': h}
     if job != 'video':
+        from engine import _prepared
         photo = _scene(w, h)
-        method, run = (('learned', lambda: restore_image(photo, 'learned', STRENGTH)) if job == 'repair' else
-                       ('sr_ai', lambda: upscale_rgb(photo, 2, 'sr_ai', STRENGTH)))
+        scale = 1 if job == 'repair' else 2
+        level = denoise_level(photo, scale)
+        method, run = (('learned', lambda: restore_image(photo, 'learned', STRENGTH, denoise=level))
+                       if job == 'repair' else
+                       ('sr_ai', lambda: upscale_rgb(photo, 2, 'sr_ai', STRENGTH, level)))
         run()
         start = time.perf_counter()
         run()
         ms = 1000*(time.perf_counter()-start)
-        return [_row(**about, method=method, strength=STRENGTH, ms=round(ms, 3), ram_mb=peak_mb(), gpu_mb=_gpu_mb())]
+        last = next(reversed(_prepared.items()), None)
+        device = 'GPU' if last and last[0][2] == 'GPU' and last[1] is not None else 'CPU'
+        return [_row(**about, method=method, strength=STRENGTH, ms=round(ms, 3),
+                     ram_mb=peak_mb(), gpu_mb=_gpu_mb(), device=device)]
     count = 12 if w*h < 500_000 else 6
     scene = _scene(w+3*count, h+2*count)
     frames = [np.ascontiguousarray(scene[2*n:2*n+h, 3*n:3*n+w]) for n in range(count)]
@@ -275,6 +293,18 @@ def measure_speed(job: str, w: int, h: int) -> list[dict]:
     return rows
 
 
+def _parse_speed(stdout: str) -> list[dict] | None:
+    """Pull the tagged JSON payload out of child stdout so stray library logs cannot break it."""
+    for line in reversed(stdout.splitlines()):
+        if line.startswith(_SPEED_TAG):
+            try:
+                data = json.loads(line[len(_SPEED_TAG):])
+            except ValueError:
+                return None
+            return data if isinstance(data, list) and all(isinstance(r, dict) for r in data) else None
+    return None
+
+
 def speed_rows(jobs=JOBS) -> list[dict]:
     """One process per job, one after another: peaks stay apart and jobs do not slow each other."""
     rows = []
@@ -285,12 +315,21 @@ def speed_rows(jobs=JOBS) -> list[dict]:
         if free < need:
             note = f'Bỏ qua: cần khoảng {need:.0f} MB RAM trống, đang có {free:.0f} MB. Hãy đóng bớt ứng dụng.'
         else:
-            done = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--speed-job', job, str(w), str(h)],
-                                  capture_output=True, text=True, encoding='utf-8', errors='replace')
-            if done.returncode == 0:
-                rows += json.loads(done.stdout)
-                continue
-            note = 'Không chạy được: '+(done.stderr.strip().splitlines() or ['không rõ lý do'])[-1]
+            try:
+                done = subprocess.run(
+                    [sys.executable, str(Path(__file__).resolve()), '--speed-job', job, str(w), str(h)],
+                    capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=_SPEED_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                note = f'Không chạy được: quá thời gian giới hạn {_SPEED_TIMEOUT} giây.'
+            else:
+                if done.returncode == 0:
+                    parsed = _parse_speed(done.stdout)
+                    if parsed is not None:
+                        rows += parsed
+                        continue
+                    note = 'Không chạy được: kết quả từ tiến trình con không đọc được.'
+                else:
+                    note = 'Không chạy được: '+(done.stderr.strip().splitlines() or ['không rõ lý do'])[-1]
         rows.append(_row(part='speed', condition=job, method=job, width=w, height=h, note=note))
     return rows
 
@@ -331,11 +370,15 @@ def summarize(rows: list[dict]) -> list[dict]:
                 gains.append((psnr, r['ssim']-b['ssim'], r['sample']))
         known = [g for g in gains if g[0] is not None]
         worst = min(known, key=lambda g: g[0]) if known else min(gains, key=lambda g: g[1], default=(None,)*3)
+        worst_ssim = min(gains, key=lambda g: g[1], default=(None,)*3)
+        all_inf = bool(members) and all(r.get('psnr_infinite') for r in members)
         result.append({
             'part': part, 'condition': condition, 'scale': scale, 'method': method, 'n': len(members),
-            'psnr': _mean(r['psnr'] for r in members), 'ssim': _mean(r['ssim'] for r in members),
+            'psnr': _mean(r['psnr'] for r in members), 'psnr_infinite': all_inf,
+            'ssim': _mean(r['ssim'] for r in members),
             'flicker': _mean(r['flicker'] for r in members), 'gain': _mean(g[0] for g in gains),
-            'worst': worst[0], 'worst_ssim': min((g[1] for g in gains), default=None), 'worst_sample': worst[2]})
+            'worst': worst[0], 'worst_ssim': worst_ssim[1],
+            'worst_sample': worst[2], 'worst_ssim_sample': worst_ssim[2]})
     return result
 
 
@@ -344,34 +387,60 @@ def _changed(measure: str, old: float, new: float) -> bool | None:
     if old == new:
         return None
     if measure in ('ms', 'ram_mb'):
-        # The same code took up to 37% longer from one run to the next, and very short times mean nothing.
-        limit, least = {'ms': (1.5, 10), 'ram_mb': (1.2, 0)}[measure]
+        # The same code varied up to 37% in speed and 20% in video RAM between runs.
+        limit, least = {'ms': (1.5, 10), 'ram_mb': (1.35, 0)}[measure]
         return new > old if max(old, new) > limit*min(old, new) and abs(new-old) > least else None
     drop = new-old if measure == 'flicker' else old-new
     limit = {'psnr': REGRESSION_PSNR, 'ssim': REGRESSION_SSIM, 'flicker': .05}[measure]
     return drop > 0 if abs(drop) > limit else None
 
 
-def compare(old: list[dict], new: list[dict]) -> dict:
-    """What changed for the same picture, damage, size and method."""
+def _measured_row(row: dict) -> bool:
+    if row.get('note'):
+        return False
+    if row.get('part') == 'speed':
+        return row.get('ms') is not None
+    return any((row.get('psnr') is not None, row.get('psnr_infinite'),
+                row.get('ssim') is not None, row.get('flicker') is not None))
+
+
+def compare(old: list[dict], new: list[dict], active_samples: set[tuple] | None = None) -> dict:
+    """What changed or disappeared for the same picture, damage, size and method."""
     def value(row, measure):
         return math.inf if measure == 'psnr' and row.get('psnr_infinite') else row.get(measure)
 
-    before = {tuple(r.get(k) for k in _KEY): r for r in old}
-    changes, matched = [], 0
-    for r in new:
-        b = before.get(tuple(r[k] for k in _KEY))
+    before = {tuple(r.get(k) for k in _KEY): r for r in old if _measured_row(r)}
+    after = {tuple(r.get(k) for k in _KEY): r for r in new if _measured_row(r)}
+    active = active_samples if active_samples is not None else {
+        (r.get('part'), r.get('sample'), r.get('source')) for r in new
+    }
+    changes, missing, skipped, matched = [], [], set(), 0
+    for key, r in after.items():
+        b = before.get(key)
         if b is None:
             continue
         matched += 1
         for measure in ('ms', 'ram_mb') if r['part'] == 'speed' else ('psnr', 'ssim', 'flicker'):
-            pair = value(b, measure), value(r, measure)
-            worse = None if None in pair else _changed(measure, *pair)
+            old_val, new_val = value(b, measure), value(r, measure)
+            if old_val is not None and new_val is None:
+                missing.append({**{k: r[k] for k in _KEY}, 'measure': measure, 'old': old_val, 'new': None})
+                continue
+            worse = None if None in (old_val, new_val) else _changed(measure, old_val, new_val)
             if worse is not None:
                 changes.append({**{k: r[k] for k in _KEY}, 'measure': measure,
-                                'old': pair[0], 'new': pair[1], 'worse': worse})
-    return {'matched': matched, 'changes': changes,
-            'quality_worse': any(c['worse'] and c['part'] != 'speed' for c in changes)}
+                                'old': old_val, 'new': new_val, 'worse': worse})
+    for key, b in before.items():
+        if key in after:
+            continue
+        part, sample, source = b.get('part'), b.get('sample'), b.get('source')
+        if part == 'speed' or sample in _BUILTIN_SAMPLES.get(part, ()) or (part, sample, source) in active:
+            missing.append({**{k: b.get(k) for k in _KEY}, 'measure': None, 'old': None, 'new': None})
+        else:
+            skipped.add((part, sample, source))
+    quality_worse = (any(c['worse'] and c['part'] != 'speed' for c in changes) or
+                     any(m['part'] != 'speed' for m in missing))
+    return {'matched': matched, 'changes': changes, 'missing': missing,
+            'skipped_custom': sorted(skipped), 'quality_worse': quality_worse}
 
 
 # --- Files -------------------------------------------------------------------
@@ -379,18 +448,53 @@ def compare(old: list[dict], new: list[dict]) -> dict:
 def _load(path: Path) -> dict | None:
     try:
         report = json.loads(path.read_text(encoding='utf-8'))
-        return report if {'parts', 'rows'} <= report.keys() else None
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError):
+        return None
+    if not isinstance(report, dict):
+        return None
+    parts, rows = report.get('parts'), report.get('rows')
+    if not (isinstance(parts, list) and all(isinstance(p, str) for p in parts)):
+        return None
+    if not (isinstance(rows, list) and all(isinstance(r, dict) for r in rows)):
+        return None
+    if 'moc' in report and not (isinstance(report['moc'], list) and all(isinstance(p, str) for p in report['moc'])):
+        return None
+    return report
+
+
+def _made_time(report: dict) -> datetime | None:
+    made = report.get('made')
+    if not isinstance(made, str):
+        return None
+    try:
+        return datetime.fromisoformat(made).astimezone()
+    except (ValueError, OSError):
         return None
 
 
-def previous(folder: Path, parts: list[str]) -> Path | None:
-    """The newest earlier run that measured at least these parts."""
-    for path in sorted(folder.glob('*.json'), key=lambda p: p.stem, reverse=True):
+def _file_order(path: Path) -> tuple[str, int]:
+    parts = path.stem.split('-')
+    if len(parts) == 3 and parts[2].isdigit():
+        return (f'{parts[0]}-{parts[1]}', int(parts[2]))
+    return (path.stem, 1)
+
+
+def baseline(folder: Path, part: str) -> tuple[Path, dict] | None:
+    """The newest fixed baseline for one part, ordered by its 'made' timestamp."""
+    if not folder.is_dir():
+        return None
+    best: tuple[datetime, tuple[str, int], Path, dict] | None = None
+    for path in folder.glob('*.json'):
         report = _load(path)
-        if report and set(parts) <= set(report['parts']):
-            return path
-    return None
+        if not report or 'moc' not in report or part not in report['moc']:
+            continue
+        made = _made_time(report)
+        if made is None:
+            continue
+        candidate = (made, _file_order(path), path, report)
+        if best is None or candidate[:2] > best[:2]:
+            best = candidate
+    return (best[2], best[3]) if best else None
 
 
 def write(report: dict, folder: Path) -> tuple[Path, Path]:
@@ -431,9 +535,10 @@ def _print_quality(rows: list[dict]) -> None:
         if g['part'] != part:
             part = g['part']
             print(f"\n{_TITLES[part]}\n{'lỗi giả lập':16} {'cỡ':>3} {'cách':12} {'mẫu':>4} {'PSNR':>7} {'so mốc':>7}"
-                  f" {'tệ nhất':>8} {'SSIM':>7} {'tệ nhất':>8} {'nháy':>6}  mẫu tệ nhất")
+                  f" {'tệ nhất':>8} {'SSIM':>7} {'tệ nhất':>8} {'nháy':>6}  mẫu tệ nhất (PSNR)")
         ours = g['method'] not in BASELINES
-        print(f"{g['condition']:16} {'×'+str(g['scale']):>3} {g['method']:12} {g['n']:4d} {_number(g['psnr']):>7}"
+        psnr = math.inf if g.get('psnr_infinite') else g['psnr']
+        print(f"{g['condition']:16} {'×'+str(g['scale']):>3} {g['method']:12} {g['n']:4d} {_number(psnr):>7}"
               f" {_number(g['gain'] if ours else None, sign='+'):>7} {_number(g['worst'] if ours else None, sign='+'):>8}"
               f" {_number(g['ssim'], 4):>7} {_number(g['worst_ssim'] if ours else None, 4, '+'):>8}"
               f" {_number(g['flicker']):>6}  {g['worst_sample'] if ours else 'mốc so sánh'}")
@@ -447,20 +552,43 @@ def _print_speed(rows: list[dict]) -> None:
                                  f" {_number(r['ram_mb'], 0):>7} {_number(r['gpu_mb'], 0):>7}"))
 
 
-def _print_comparison(result: dict, name: str) -> None:
-    changes = result['changes']
-    print(f"\nSo với lần chạy {name}: {result['matched']} số đo chung.")
-    if not result['quality_worse']:
-        print('Không có số đo chất lượng nào kém đi.')
-    for worse, title in ((True, 'KÉM ĐI'), (False, 'Tốt lên')):
+def _where(item: dict) -> str:
+    where = ' '.join(str(item[k]) for k in ('part', 'condition', 'sample', 'method') if item.get(k))
+    scale = f" ×{item['scale']}" if item.get('scale') else ''
+    size = f" {item['width']}×{item['height']}" if item.get('width') and item.get('height') else ''
+    return f'{where}{scale}{size}'
+
+
+def _print_comparison(result: dict, name: str, title: str = '') -> None:
+    changes, missing, skipped = result['changes'], result['missing'], result['skipped_custom']
+    label = f'{name} ({title})' if title else name
+    if result['matched'] == 0:
+        print(f'\nSo với mốc {label}: 0 số đo chung — không so được.')
+        print('Không thể kết luận chất lượng ổn hay kém đi. Nếu bộ mẫu đã đổi, hãy chạy lại với --moc để lập mốc mới.')
+    else:
+        print(f"\nSo với mốc {label}: {result['matched']} số đo chung.")
+        if not result['quality_worse']:
+            print('Không có số đo chất lượng nào kém đi.')
+    if missing:
+        print(f'MẤT SỐ ĐO: {len(missing)}')
+        for m in missing[:20]:
+            if m['measure']:
+                digits = {'ssim': 4, 'ms': 0, 'ram_mb': 0}.get(m['measure'], 2)
+                print(f"  {_where(m)}: {m['measure']} {_number(m['old'], digits)} → —")
+            else:
+                print(f'  {_where(m)}: biến mất ở lần này')
+        if len(missing) > 20:
+            print(f'  … và {len(missing)-20} số đo bị mất nữa, xem trong tệp JSON.')
+    if skipped:
+        names = ', '.join(sorted({sample for _, sample, _ in skipped if sample}))
+        print(f'Thông tin: bỏ qua {len(skipped)} mẫu riêng có ở mốc nhưng không đưa vào lần này ({names}).')
+    for worse, heading in ((True, 'KÉM ĐI'), (False, 'Tốt lên')):
         found = [c for c in changes if c['worse'] is worse]
         if found:
-            print(f'{title}: {len(found)}')
+            print(f'{heading}: {len(found)}')
         for c in found[:20]:
             digits = {'ssim': 4, 'ms': 0, 'ram_mb': 0}.get(c['measure'], 2)
-            where = ' '.join(str(c[k]) for k in ('part', 'condition', 'sample', 'method') if c[k])
-            print(f"  {where} ×{c['scale']} {c['width']}×{c['height']}: {c['measure']}"
-                  f" {_number(c['old'], digits)} → {_number(c['new'], digits)}")
+            print(f"  {_where(c)}: {c['measure']} {_number(c['old'], digits)} → {_number(c['new'], digits)}")
         if len(found) > 20:
             print(f'  … và {len(found)-20} số đo nữa, xem trong tệp CSV.')
     if any(c['worse'] and c['measure'] == 'ms' for c in changes):
@@ -473,36 +601,54 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--photo', action='append', type=Path, default=[], help='thêm ảnh nét của bạn, hoặc cả thư mục')
     parser.add_argument('--video', action='append', type=Path, default=[], help='thêm video nét của bạn, hoặc cả thư mục')
     parser.add_argument('--out', type=Path, default=ROOT/'evaluation', help='nơi lưu JSON và CSV')
-    parser.add_argument('--compare', type=Path, help='so với tệp JSON này thay vì lần chạy gần nhất')
+    parser.add_argument('--compare', type=Path, help='so với tệp JSON này thay vì mốc cố định')
+    parser.add_argument('--moc', action='store_true', help='đặt các phần vừa đo làm mốc cố định mới')
     parser.add_argument('--speed-job', nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.speed_job:
         job, w, h = args.speed_job
-        print(json.dumps(measure_speed(job, int(w), int(h))))
+        print(_SPEED_TAG+json.dumps(measure_speed(job, int(w), int(h))))
         return 0
     parts = list(dict.fromkeys(name.strip() for name in args.only.split(',')))
     if any(name not in PARTS for name in parts):
         parser.error('--only chỉ nhận: '+', '.join(PARTS))
     if missing := [p for p in (*args.photo, *args.video) if not p.exists()]:
         parser.error(f'Không tìm thấy {missing[0]}')
-    earlier = args.compare or previous(args.out, parts)
-    old = _load(earlier) if earlier else None
-    if args.compare and old is None:
+    compare_report = _load(args.compare) if args.compare else None
+    if args.compare and compare_report is None:
         parser.error(f'{args.compare} không phải tệp kết quả của lệnh này.')
+    baselines = {part: ((args.compare, compare_report) if args.compare else baseline(args.out, part))
+                 for part in parts}
     try:
         photos, videos = photo_samples(args.photo), _files(args.video, _VIDEOS)
     except ValueError as error:
         parser.error(str(error))
 
     from engine import gpu_name
-    rows, start = [], time.perf_counter()
+    rows, errors, start = [], {}, time.perf_counter()
     with awake():
         for name in parts:
             print(f'Đang đo: {_TITLES[name]}…', flush=True)
-            rows += PARTS[name](photos, videos)
-    report = {'parts': parts, 'made': datetime.now().isoformat(timespec='seconds'), 'code': _revision(),
-              'gpu': gpu_name() or None, 'numpy': np.__version__, 'opencv': cv.__version__,
-              'seconds': round(time.perf_counter()-start, 1), 'summary': summarize(rows), 'rows': rows}
+            try:
+                part_rows = PARTS[name](photos, videos)
+            except Exception as error:
+                errors[name] = f'{type(error).__name__}: {error}'
+                print(f'Lỗi ở phần {_TITLES[name]}: {errors[name]}', file=sys.stderr, flush=True)
+                continue
+            rows += part_rows
+            if name == 'speed':
+                failed = [r['note'] for r in part_rows if r.get('note') and not r['note'].startswith('Bỏ qua:')]
+                if failed:
+                    errors[name] = failed[0] if len(failed) == 1 else f'{len(failed)} cỡ tốc độ bị lỗi ({failed[0]})'
+    moc = []
+    for part in parts:
+        part_rows = [r for r in rows if r.get('part') == part]
+        if part not in errors and any(_measured_row(r) for r in part_rows) and (args.moc or baselines[part] is None):
+            moc.append(part)
+    report = {'parts': parts, 'moc': moc, 'made': datetime.now().isoformat(timespec='microseconds'),
+              'code': _revision(), 'gpu': gpu_name() or None, 'numpy': np.__version__, 'opencv': cv.__version__,
+              'seconds': round(time.perf_counter()-start, 1), 'errors': errors,
+              'summary': summarize(rows), 'rows': rows}
     files = write(report, args.out)
     _print_quality(rows)
     if speed := [r for r in rows if r['part'] == 'speed']:
@@ -510,13 +656,34 @@ def main(argv: list[str] | None = None) -> int:
     for r in rows:
         if r['note'] and r['part'] != 'speed':
             print(f"{r['sample']} ×{r['scale']}: {r['note']}")
-    result = compare(old['rows'], rows) if old else None
-    if result:
-        _print_comparison(result, earlier.stem)
-    else:
-        print('\nChưa có lần chạy trước để so.')
+    uncomparable, any_quality_worse = False, False
+    for part in parts:
+        if part in errors:
+            print(f"\n{_TITLES[part]}: phần này bị lỗi ({errors[part]}), không lập làm mốc.")
+            continue
+        part_rows = [r for r in rows if r.get('part') == part]
+        ref = baselines[part]
+        if ref is None:
+            if part in moc:
+                print(f"\nChưa có lần chạy trước làm mốc cho {_TITLES[part]}; lần này được lưu làm mốc.")
+            else:
+                print(f"\n{_TITLES[part]}: không có số đo nào nên không lưu làm mốc.")
+            continue
+        ref_path, ref_report = ref
+        old_rows = [r for r in ref_report['rows'] if r.get('part') == part]
+        active = {(r.get('part'), r.get('sample'), r.get('source')) for r in part_rows}
+        if part in ('repair', 'enlarge'):
+            active |= {(part, s.name, s.source) for s in photos if part in s.parts}
+        result = compare(old_rows, part_rows, active_samples=active)
+        _print_comparison(result, ref_path.stem, _TITLES[part])
+        if result['matched'] == 0:
+            uncomparable = True
+        elif result['quality_worse']:
+            any_quality_worse = True
     print(f"\nXong sau {report['seconds']:.0f} giây. Đã lưu:", *files, sep='\n  ')
-    return int(bool(result and result['quality_worse']))
+    if errors or uncomparable:
+        return 2
+    return 1 if any_quality_worse else 0
 
 
 if __name__ == '__main__':

@@ -1,12 +1,27 @@
 """Non-generative finishing at the input pixel grid; no invented detail."""
 import cv2 as cv
 import numpy as np
+from PIL import Image
 
 from runtime import step
 
 _TONE_V = (0, 21, 47, 76, 117, 148, 185, 225, 244, 255)
 _TONE_O = (0, 22, 51, 85, 129, 160, 194, 229, 245, 255)
 _TONE = np.interp(np.arange(256), _TONE_V, _TONE_O).astype(np.float32)
+
+
+def from_16bit_gray(image: Image.Image) -> Image.Image:
+    """Scale 16-bit greyscale images down to 8-bit; Pillow clamps above 255 on convert('RGB')."""
+    if not image.mode.startswith('I;16'):
+        return image
+    raw = np.asarray(image, dtype=np.uint16)
+    grey = ((raw.astype(np.uint32) + 128) // 257).astype(np.uint8)
+    transparent = image.info.get('transparency')
+    out = Image.fromarray(grey, 'L')
+    if isinstance(transparent, int):
+        out = out.convert('LA')
+        out.putalpha(Image.fromarray(np.where(raw == transparent, 0, 255).astype(np.uint8), 'L'))
+    return out
 
 
 def finish_photo(rgb: np.ndarray, strength: float) -> np.ndarray:

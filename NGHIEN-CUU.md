@@ -902,9 +902,9 @@ Nghi rung rõ: `M` từ 0,80 (hoặc quá ít cạnh để đo) và vạch từ 
 
 Đo ngày 2026-12-27. `evaluate_all.py` gom các phép đo có sẵn vào một lệnh và thêm FPS, RAM, bộ nhớ GPU. Trước đó phóng ảnh và video chỉ đo được từng tệp trên trang web, còn script tạo các bảng ở mục 5 và 8 không được lưu lại.
 
-**Bộ mẫu** đều có sẵn hoặc dựng bằng code: ba vùng của ảnh NASA, hình chữ, một cảnh đêm có đèn nhỏ, và clip mẫu của tab Video. Cảnh đêm được thêm vì điểm trung bình từng tăng trong khi đèn LED biến mất. Nó là mẫu có lợi ít nhất ở cả 12 dòng phóng ảnh.
+**Bộ mẫu** đều có sẵn hoặc dựng bằng code: hai vùng cắt của ảnh NASA (cho phục hồi 1×) và cả ảnh NASA 512×512 (cho phóng ảnh), hình chữ, một cảnh đêm có đèn nhỏ, và clip mẫu của tab Video. Cảnh đêm được thêm vì điểm trung bình từng tăng trong khi đèn LED biến mất. Nó là mẫu có lợi ít nhất theo PSNR ở cả 12 dòng phóng ảnh (theo SSIM thì có 5/12 dòng mẫu kém nhất là ảnh NASA).
 
-**Độ lặp lại.** Chạy hai lần, cả 408 số đo chất lượng giống nhau đến chữ số cuối. Thời gian thì không: cùng một việc chênh tới 37% giữa các lần, và tới 1,8 lần khi máy đang chạy việc nặng khác. Lệnh chỉ báo chậm đi khi quá 1,5 lần và quá 10 ms, kèm lời nhắc đo lại. RAM và bộ nhớ GPU thì ổn định, lệch không quá 5%. Ngưỡng báo kém đi của chất lượng là 0,1 dB, 0,003 SSIM và 0,05 mức nhấp nháy.
+**Độ lặp lại.** Chạy hai lần, cả 408 số đo chất lượng giống nhau đến chữ số cuối. Thời gian thì không: cùng một việc chênh tới 37% giữa các lần, và tới 1,8 lần khi máy đang chạy việc nặng khác. Lệnh chỉ báo chậm đi khi quá 1,5 lần và quá 10 ms, kèm lời nhắc đo lại. Bộ nhớ GPU và RAM phần ảnh ổn định (lệch không quá 5%), nhưng RAM video lệch tới khoảng 20% giữa các lần chạy nên ngưỡng báo tốn RAM hơn đặt ở 1,35 lần. Ngưỡng báo kém đi của chất lượng là 0,1 dB, 0,003 SSIM và 0,05 mức nhấp nháy.
 
 **Tốc độ và bộ nhớ** trên Core Ultra 7 155H, Intel Arc, video ×2 AI ghép khung:
 
@@ -915,7 +915,7 @@ Nghi rung rõ: `M` từ 0,80 (hoặc quá ít cạnh để đo) và vạch từ 
 | 1280×720 | 1244 | 0,80 | 1318 MB | 427 MB |
 | 1920×1080 | 3093 | 0,32 | 2591 MB | 947 MB |
 
-Ảnh 1920×1080: Phục hồi AI 3,2 giây và 374 MB, phóng AI ×2 4,4 giây và 454 MB. Đây là lần nhanh nhất trong ba lần đo, riêng video 1080p chỉ đo được một lần vì hai lần kia thiếu RAM trống. Máy lúc đó mở nhiều ứng dụng, nên số có thể chậm hơn bình thường: README ghi khoảng 2 giây mỗi khung 1080p. RAM của ảnh gần như không tăng theo cỡ vì mạng chạy theo ô. GPU này là loại tích hợp, dùng chung RAM, nên không có VRAM riêng để đo. Mỗi cỡ chỉ đo 6–12 khung.
+Ảnh 1920×1080 (đo lại ngày 2026-12-28 bằng đúng mức khử hạt tự động như khi đo chất lượng và trên trang web, chạy trên GPU): Phục hồi AI 4,0 giây và 435 MB RAM (108 MB GPU), phóng AI ×2 5,4 giây và 469 MB RAM (108 MB GPU). Bảng video phía trên là lần nhanh nhất trong ba lần đo ngày 2026-12-27, riêng video 1080p chỉ đo được một lần vì hai lần kia thiếu RAM trống. Máy lúc đó mở nhiều ứng dụng, nên số có thể chậm hơn bình thường: README ghi khoảng 2 giây mỗi khung 1080p. RAM của ảnh gần như không tăng theo cỡ vì mạng chạy theo ô; cột RAM cao nhất gồm cả lúc chuẩn bị mô hình OpenVINO. GPU này là loại tích hợp, dùng chung RAM, nên không có VRAM riêng để đo. Mỗi cỡ video chỉ đo 6–12 khung nên số FPS nhỉnh hơn video dài: đo riêng ở 640×360 với AI ghép khung, FPS đo bằng 6 khung cao hơn 40 khung khoảng 19% (vì hai khung đầu và cuối ghép ít khung lân cận hơn).
 
 **Chỉ số đã xét nhưng chưa đưa vào:**
 

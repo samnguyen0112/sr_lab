@@ -9,6 +9,7 @@ benchmark_light() measures the flicker removal alone, at the clip's own size.
 """
 from __future__ import annotations
 
+import math
 import time
 from pathlib import Path
 
@@ -26,6 +27,10 @@ LIGHT_FRAMES = 48  # the light is averaged over up to 31 frames
 MAX_REFERENCE = 960*540
 _SEED, _BLUR, _NOISE, _CRF, _BORDER = 42, .8, 3., 26, 8
 _LAMP, _HERTZ, _READOUT, _EXPOSURE = .2, 100, 1/60, .08
+
+
+class VideoInputError(ValueError):
+    """Input clip is too small or too short to benchmark."""
 
 
 def lamp(rows: int, frame: int, fps: float, rng: np.random.Generator) -> np.ndarray:
@@ -78,9 +83,17 @@ def flicker(reference: list[np.ndarray], output: list[np.ndarray]) -> float:
 
 def _measured(method: str, reference: list[np.ndarray], frames: list[np.ndarray]) -> dict:
     rows = [_scores(a, b, _BORDER) for a, b in zip(reference, frames)]
+    if all(r['psnr_infinite'] for r in rows):
+        psnr, psnr_infinite = None, True
+    elif all(r['psnr'] is not None for r in rows):
+        psnr, psnr_infinite = float(np.mean([r['psnr'] for r in rows])), False
+    else:
+        # Mixed clip: recover per-frame MSE instead of dropping clip PSNR when one frame is exact.
+        mse = float(np.mean([0. if r['psnr_infinite'] else 255.**2 * 10.**(-r['psnr']/10.) for r in rows]))
+        psnr, psnr_infinite = 10*math.log10(255.**2/mse), False
+    ssim = float(np.mean([r['ssim'] for r in rows])) if all(r['ssim'] is not None for r in rows) else None
     return {'method': method, 'flicker': round(flicker(reference, frames), 3),
-            **{key: float(np.mean([r[key] for r in rows])) if all(r[key] is not None for r in rows) else None
-               for key in ('psnr', 'ssim')}}
+            'psnr': psnr, 'psnr_infinite': psnr_infinite, 'ssim': ssim}
 
 
 def benchmark_video(clip: Clip, start: float, scale: int, strength: float, folder: Path) -> dict:
@@ -89,11 +102,11 @@ def benchmark_video(clip: Clip, start: float, scale: int, strength: float, folde
     k = min(1., (MAX_REFERENCE/(w*h))**.5)  # crop, never resize, the reference
     h, w = (int(n*k)//(2*scale)*(2*scale) for n in (h, w))
     if min(h, w) < 40*scale:
-        raise ValueError(f'Video chuẩn cần ít nhất {40*scale} px mỗi chiều để đo ×{scale}.')
+        raise VideoInputError(f'Video chuẩn cần ít nhất {40*scale} px mỗi chiều để đo ×{scale}.')
     y, x = (clip.height-h)//2, (clip.width-w)//2
     reference = [np.ascontiguousarray(f[y:y+h, x:x+w]) for f in read_frames(clip, start, length)]
     if len(reference) < 5:
-        raise ValueError('Cần ít nhất 5 khung hình để đo. Hãy chọn điểm bắt đầu sớm hơn.')
+        raise VideoInputError('Cần ít nhất 5 khung hình để đo. Hãy chọn điểm bắt đầu sớm hơn.')
     low = shrink_clip(reference, scale, clip.fps, folder)
     reference = reference[:len(low)]
     result: dict[str, list] = {m: [] for m in reversed(VIDEO_METHODS)}
@@ -124,11 +137,11 @@ def benchmark_light(clip: Clip, start: float, folder: Path) -> dict:
     k = min(1., (MAX_REFERENCE/(clip.width*clip.height))**.5)
     h, w = (int(n*k)//2*2 for n in (clip.height, clip.width))
     if min(h, w) < 40:
-        raise ValueError('Video chuẩn cần ít nhất 40 px mỗi chiều để đo.')
+        raise VideoInputError('Video chuẩn cần ít nhất 40 px mỗi chiều để đo.')
     y, x = (clip.height-h)//2, (clip.width-w)//2
     reference = [np.ascontiguousarray(f[y:y+h, x:x+w]) for f in read_frames(clip, start, length)]
     if len(reference) < 5:
-        raise ValueError('Cần ít nhất 5 khung hình để đo. Hãy chọn điểm bắt đầu sớm hơn.')
+        raise VideoInputError('Cần ít nhất 5 khung hình để đo. Hãy chọn điểm bắt đầu sớm hơn.')
     flickering = shrink_clip(reference, 1, clip.fps, folder, True)
     reference = reference[:len(flickering)]
     t = time.perf_counter()
