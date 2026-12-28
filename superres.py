@@ -24,7 +24,7 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-from engine import Network, as_input
+from engine import ModelError, Network, as_input
 from recommendations import GRAIN_BANDS, blockiness
 from runtime import aside, inference_threads, step, tiles
 
@@ -78,9 +78,9 @@ def model_bytes(path: Path = MODEL, checksum: str = MODEL_SHA256) -> bytes:
     try:
         b = path.read_bytes()
     except OSError as exc:
-        raise RuntimeError('Thiếu mô hình phóng ảnh. Hãy giải nén toàn bộ bản SR Lab.') from exc
+        raise ModelError('Thiếu mô hình phóng ảnh. Hãy giải nén toàn bộ bản SR Lab.') from exc
     if hashlib.sha256(b).hexdigest() != checksum:
-        raise RuntimeError('Mô hình phóng ảnh không khớp SHA-256. Hãy giải nén lại bản gốc.')
+        raise ModelError('Mô hình phóng ảnh không khớp SHA-256. Hãy giải nén lại bản gốc.')
     return b
 
 

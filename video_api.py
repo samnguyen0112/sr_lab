@@ -24,7 +24,7 @@ import cv2 as cv
 from flask import Blueprint, abort, jsonify, request, send_file
 
 from deflicker import measure
-from engine import InferenceError, gpu_name
+from engine import InferenceError, ModelError, gpu_name
 from runtime import WORK, Cancelled, awake, current_stage, inference_threads, job, progress, stage, step
 from superres import SCALES
 from video_bench import benchmark_light, benchmark_video, make_sample
@@ -208,7 +208,7 @@ def _begin(job_id: str, clip_id: str, opened: Opened, work, need: float = 0) -> 
             return
         except Cancelled:
             task.error, state = 'Đã dừng xử lý.', 'cancelled'
-        except ValueError as error:
+        except (ValueError, ModelError) as error:
             task.error, state = str(error), 'error'
         except (cv.error, InferenceError, MemoryError):
             log.exception('Video job failed')

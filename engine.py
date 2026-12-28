@@ -31,6 +31,10 @@ class InferenceError(RuntimeError):
     """A model could not run on the CPU either, for example out of memory."""
 
 
+class ModelError(RuntimeError):
+    """A shipped model file is missing or does not match its SHA-256."""
+
+
 @lru_cache(maxsize=1)
 def _core():
     # Without this, importing OpenVINO contacts Google Analytics.

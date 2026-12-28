@@ -202,4 +202,23 @@ describe("The page stays",{concurrency:3},()=>{
   await page.js("location.hash='#video'");await page.reload();await page.until(CLIP);
   assert.deepEqual(await page.js("[tab,v.sample]"),["video","plain"]);
  },{phone:false});
+ check("and a video finishes while the Photo tab is open: Photo is unlocked",async({page})=>{
+  await page.choose(B);await startVideo(page,1);await page.js("showTab('photo')");
+  assert.equal(await page.js("$('run').disabled"),true);
+  assert.match(await page.js("$('frameAlert').textContent"),/Tab Video đang xử lý/);
+  await page.until("!v.job&&!!v.outputs&&$('vProgress').hidden",40);
+  assert.deepEqual(await page.js("[$('run').disabled,$('frameAlert').hidden]"),[false,true]);
+ });
+ check("and dropping the last photo clears the list just like Close",async({page})=>{
+  await page.choose(A,B);await page.js(runList("photo"));await page.until(listDone(2));
+  const id=await page.js("batch.id");
+  await page.js("document.querySelector('#batchList .drop').click()");await wait(200);
+  assert.deepEqual(await page.js("[batch.items.length,batch.id,!!batch.folder]"),[1,id,true]);
+  await page.js("document.querySelector('#batchList .drop').click()");await wait(200);
+  assert.deepEqual(await page.js("[batch.items.length,batch.id,batch.folder,batch.shown]"),[0,"",null,null]);
+  assert.equal(await page.js(KEPT),false);
+  await page.choose(A,B);await page.js(runList("photo"));await page.until(listDone(2));const job=await startVideo(page);
+  await page.js("showTab('photo');for(const b of [...document.querySelectorAll('#batchList .drop')])b.click()");await wait(200);
+  assert.equal(await page.js("keep.note?.job"),job);
+ });
 });

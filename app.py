@@ -23,7 +23,7 @@ import replies
 from area import blend_area, read_area
 from batch import SaveError, photos, save, set_output_root
 from crop import read_crop
-from engine import InferenceError
+from engine import InferenceError, ModelError
 from face import FaceError, face_restore
 from film import film_grain
 from restore import METHODS, RESTORATION_METHODS, MAX_PIXELS, MAX_SIDE, restore_image
@@ -196,6 +196,15 @@ def read_image(shrink=False):
             src,part = src.crop(part),None  # keeps src.info
         if src.mode in ('RGB','RGBA') and src.info.get('icc_profile'):
             meta['icc_profile'] = src.info['icc_profile']
+        if src.mode.startswith('I;16'):
+            # Pillow clamps values above 255 on convert('RGB'); scale 0..65535 -> 0..255 first.
+            raw = np.asarray(src,dtype=np.uint16)
+            grey = ((raw.astype(np.uint32)+128)//257).astype(np.uint8)
+            transparent = src.info.get('transparency')
+            src = Image.fromarray(grey,'L')
+            if isinstance(transparent,int):
+                src = src.convert('LA')
+                src.putalpha(Image.fromarray(np.where(raw == transparent,0,255).astype(np.uint8),'L'))
         alpha = None
         if 'A' in src.getbands() or 'transparency' in src.info:
             src = src.convert('RGBA')
@@ -550,6 +559,18 @@ def size_error(error):
 def face_error(error):
     app.logger.warning('Face restoration failed: %s',error,exc_info=error)
     return jsonify(error=str(error)),422
+
+
+@app.errorhandler(ModelError)
+def model_error(error):
+    app.logger.warning('Model unavailable: %s',error,exc_info=error)
+    return jsonify(error=str(error)),422
+
+
+@app.errorhandler(MemoryError)
+def memory_error(error):
+    app.logger.warning('Out of memory: %s',error,exc_info=error)
+    return jsonify(error='Không đủ bộ nhớ để xử lý ảnh này. Hãy đóng bớt ứng dụng khác hoặc dùng ảnh nhỏ hơn.'),422
 
 
 @app.errorhandler(cv.error)

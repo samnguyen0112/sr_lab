@@ -350,7 +350,7 @@ async function follow(id,label){
 async function vWork(path,values,label,finish,going){
  const id=going||crypto.randomUUID().replaceAll("-",""); // going: started before the phone threw the page away
  vNotify();vPause();v.job=id;v.percent=null;light(true);$("vProgress").hidden=false;$("vCancel").disabled=false;vBar(null);
- $("vProgressText").textContent=path==="run"&&steady()?"Đang đo độ sáng từng khung…":usesAI()?"Đang nạp mô hình AI…":label+"…";vUpdate();
+ $("vProgressText").textContent=path==="run"&&steady()?"Đang đo độ sáng từng khung…":usesAI()?"Đang nạp mô hình AI…":label+"…";vUpdate();update();
  try{
   const body=new FormData();
   for(const [k,x] of Object.entries({id:v.clip.id,job:id,scale:v.scale,strength:+$("vStrength").value/100,start:vStart(),...values}))body.append(k,x);
@@ -360,7 +360,7 @@ async function vWork(path,values,label,finish,going){
   const result=await follow(id,label);
   v.job=null;await finish(result,id);if(path==="run")keepDone();
  }catch(e){vNotify(vError(e));if(keep.note?.job===id&&!(e instanceof TypeError))keepForget()}
- finally{light(false);v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate()}
+ finally{light(false);v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate();update()}
 }
 const vShow=(scale,ordered)=>async(r,id)=>{
  // Played straight from the server: a long result would not fit in the page's memory.

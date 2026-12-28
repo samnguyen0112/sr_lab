@@ -12,7 +12,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from engine import GPU_PIXELS, Network, blocks
+from engine import GPU_PIXELS, ModelError, Network, blocks
 
 
 _MODEL = Path(__file__).resolve().parent / 'models_ml' / 'ffdnet_rgb_core.onnx'
@@ -26,9 +26,9 @@ def _load_net(gpu: bool = True) -> Network:
     try:
         data = _MODEL.read_bytes()
     except OSError as exc:
-        raise RuntimeError('Thiếu mô hình FFDNet. Hãy giải nén lại toàn bộ SR Lab.') from exc
+        raise ModelError('Thiếu mô hình FFDNet. Hãy giải nén lại toàn bộ SR Lab.') from exc
     if hashlib.sha256(data).hexdigest() != _SHA:
-        raise RuntimeError('Tệp FFDNet không khớp SHA-256. Hãy giải nén lại bản gốc.')
+        raise ModelError('Tệp FFDNet không khớp SHA-256. Hãy giải nén lại bản gốc.')
     return Network(data, gpu)
 
 

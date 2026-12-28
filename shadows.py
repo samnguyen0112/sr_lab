@@ -65,10 +65,9 @@ def lift_rgb(rgb: np.ndarray, strength: float, clean: np.ndarray | None = None) 
         return source.copy()
     gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
     base = _base(gray)
-    h = rgb.shape[0]
     out = np.empty_like(rgb)
-    for y in range(0, h, _STRIPE):
-        step(y, h)
+    for y in range(0, rgb.shape[0], _STRIPE):
+        step()
         rows = slice(y, y+_STRIPE)
         p = source[rows].astype(np.float32)
         gain = _gain(base[rows], strength)
@@ -78,7 +77,6 @@ def lift_rgb(rgb: np.ndarray, strength: float, clean: np.ndarray | None = None) 
         # Colour grows a little less than light, or skin and colour specks turn garish.
         p = light*gain[..., None]+(p-light)*(gain**.75)[..., None]
         out[rows] = np.clip(np.rint(p), 0, 255)
-    step(h, h)
     return out
 
 

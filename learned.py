@@ -16,7 +16,7 @@ from threading import BoundedSemaphore
 import cv2 as cv
 import numpy as np
 
-from engine import Network, as_input
+from engine import ModelError, Network, as_input
 from runtime import tiles
 from superres import load_network
 
@@ -35,9 +35,9 @@ def _load(denoise: float = 1.):
     try:
         b = MODEL.read_bytes()
     except OSError as exc:
-        raise RuntimeError('Thiếu mô hình AI. Hãy giải nén toàn bộ bản SR Lab.') from exc
+        raise ModelError('Thiếu mô hình AI. Hãy giải nén toàn bộ bản SR Lab.') from exc
     if hashlib.sha256(b).hexdigest() != MODEL_SHA256:
-        raise RuntimeError('Mô hình AI không khớp SHA-256. Hãy giải nén lại bản gốc.')
+        raise ModelError('Mô hình AI không khớp SHA-256. Hãy giải nén lại bản gốc.')
     return Network(b)
 
 

@@ -41,7 +41,7 @@ function batchRow(item){
  drop.innerHTML='<svg><use href="#close"/></svg>';drop.title="Bỏ khỏi danh sách";drop.setAttribute("aria-label","Bỏ "+item.file.name+" khỏi danh sách");
  row.append(open,drop);
  open.onclick=()=>viewPhoto(item);
- drop.onclick=()=>{batch.items=batch.items.filter(i=>i!==item);row.remove();if(batch.shown===item)batch.shown=null;update()};
+ drop.onclick=()=>{batch.items=batch.items.filter(i=>i!==item);row.remove();if(!batch.items.length){batchClear();return}if(batch.shown===item)batch.shown=null;update()};
  Object.assign(item,{row,open,drop});thumb(item);
  return item;
 }
@@ -171,7 +171,8 @@ async function runBatch(){
 $("batchRun").onclick=()=>batch.running?$("cancel").click():runBatch();
 $("batchKeep").onclick=keepResults;
 $("batchAdd").onclick=()=>$("file").click();
-$("batchClose").onclick=()=>{Object.assign(batch,{items:[],shown:null,id:"",folder:null});$("batchList").replaceChildren();if(keep.note?.kind!=="video")keepForget();update()};
+function batchClear(){Object.assign(batch,{items:[],shown:null,id:"",folder:null});$("batchList").replaceChildren();if(keep.note?.kind!=="video")keepForget();update()}
+$("batchClose").onclick=batchClear;
 $("batchShow").onclick=async()=>{
  const r=await fetch("/api/batch/"+batch.folder.id+"/show",{method:"POST"}).catch(()=>null);
  if(!r?.ok)notify("Không mở được thư mục "+batch.folder.path+". Có thể nó đã bị xóa hoặc đổi tên.");

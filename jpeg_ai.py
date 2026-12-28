@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from engine import GPU_PIXELS, Network, blocks
+from engine import GPU_PIXELS, ModelError, Network, blocks
 
 _MODEL=Path(__file__).resolve().parent/"models_v4"/"dncnn3_y.onnx"
 _SHA="eafb95c3ecb344e1742a8015a0d6e41f16c7991a6f1af90447e66e7a2ec6d0d3"
@@ -20,9 +20,9 @@ def deblock_ai_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
     try:
         blob=_MODEL.read_bytes()
         if sha256(blob).hexdigest()!=_SHA:
-            raise RuntimeError("Sai SHA-256 của mô hình DnCNN-3. Hãy giải nén lại gói SR Lab.")
+            raise ModelError("Sai SHA-256 của mô hình DnCNN-3. Hãy giải nén lại gói SR Lab.")
     except OSError as exc:
-        raise RuntimeError("Thiếu mô hình DnCNN-3. Hãy giải nén lại toàn bộ gói SR Lab.") from exc
+        raise ModelError("Thiếu mô hình DnCNN-3. Hãy giải nén lại toàn bộ gói SR Lab.") from exc
     h,w=rgb.shape[:2]
     net=Network(blob,h*w>GPU_PIXELS)
     ycc=cv.cvtColor(rgb,cv.COLOR_RGB2YCrCb)
