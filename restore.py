@@ -5,12 +5,15 @@ import cv2 as cv
 import numpy as np
 
 from photo import finish_photo
+from runtime import aside, inference_threads, step as check_stop, tiles
 
 RESTORATION_METHODS = ("denoise", "ml_denoise", "deblock", "jpeg_ai", "deblur", "restore", "learned")
 METHODS = (*RESTORATION_METHODS, "photo", "portrait", "landscape", "phone", "shadows", "tone", "letters", "auto", "detail", "face")
 MAX_PIXELS = 16_000_000
 MAX_SIDE = 16_000
 DEFAULTS = {"blur": 1.2, "motion": 0.0, "angle": 0.0}
+_DENOISE_TILE = 768
+_DENOISE_HALO = 16  # fastNlMeansDenoisingColored(5, 15) reads up to 2 + 7 = 9 px away
 cv.setNumThreads(2)
 
 
@@ -22,13 +25,22 @@ def denoise_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
     """Color Non-local Means; estimate regularity from similar patches."""
     if strength == 0 or min(rgb.shape[:2]) < 3:
         return rgb.copy()
-    bgr = cv.cvtColor(rgb, cv.COLOR_RGB2BGR)
-    smooth = cv.fastNlMeansDenoisingColored(
-        bgr, None, 2+19*strength, 3+23*strength, 5, 15
-    )
-    smooth = cv.cvtColor(smooth, cv.COLOR_BGR2RGB)
+    h, w = rgb.shape[:2]
+    h_luma, h_color = 2+19*strength, 3+23*strength
     blend = min(1.0, 1.45*strength)
-    return cv.addWeighted(rgb, 1-blend, smooth, blend, 0)
+    out = rgb.copy()
+    # Overlap-save with >= 9 px halo matches whole-image NLM bit-for-bit.
+    # 768 px tiles under inference_threads() avoid per-call overhead while stopping under 0.4 s.
+    with inference_threads():
+        for y, x in tiles(h, w, _DENOISE_TILE):
+            y0, x0 = max(0, y-_DENOISE_HALO), max(0, x-_DENOISE_HALO)
+            ye, xe = min(h, y+_DENOISE_TILE), min(w, x+_DENOISE_TILE)
+            patch = rgb[y0:min(h, ye+_DENOISE_HALO), x0:min(w, xe+_DENOISE_HALO)]
+            bgr = cv.cvtColor(patch, cv.COLOR_RGB2BGR)
+            smooth = cv.fastNlMeansDenoisingColored(bgr, None, h_luma, h_color, 5, 15)
+            smooth = cv.cvtColor(smooth, cv.COLOR_BGR2RGB)[y-y0:ye-y0, x-x0:xe-x0]
+            out[y:ye, x:xe] = cv.addWeighted(rgb[y:ye, x:xe], 1-blend, smooth, blend, 0)
+    return out
 
 
 def _grid_phase(a: np.ndarray) -> int | None:
@@ -55,6 +67,7 @@ def _grid_phase(a: np.ndarray) -> int | None:
 
 
 def _deblock_axis(a: np.ndarray, strength: float) -> bool:
+    check_stop()
     phase = _grid_phase(a)
     if phase is None:
         return False
@@ -62,6 +75,7 @@ def _deblock_axis(a: np.ndarray, strength: float) -> bool:
     if not x.size:
         return False
     for start in range(0,a.shape[0],320):
+        check_stop()
         stripe = a[start:start+320]
         p1,p0,q0,q1 = (stripe[:,x+k,:] for k in (-2,-1,0,1))
         step = q0-p0
@@ -148,5 +162,7 @@ def restore_image(rgb: np.ndarray, method: str, strength: float = .55,
     if method=="deblur":
         return deblur_rgb(rgb,strength,**p)
     staged = deblock_rgb(rgb,.82*strength)
-    staged = denoise_rgb(staged,.78*strength)
+    # deblur_rgb reads outside a marked area, so denoise every tile without moving progress.
+    with aside():
+        staged = denoise_rgb(staged,.78*strength)
     return deblur_rgb(staged,.76*strength,**p)

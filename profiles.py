@@ -4,6 +4,8 @@ from math import ceil
 import cv2 as cv
 import numpy as np
 
+from runtime import tiles
+
 
 MODES = ("portrait", "landscape", "phone")
 _TILE = 448
@@ -151,11 +153,10 @@ def profile_rgb(rgb: np.ndarray, mode: str, strength: float) -> np.ndarray:
         return rgb.copy()
     n, nc = _noise(rgb)
     h, w = rgb.shape[:2]
-    out = np.empty_like(rgb)
-    for y in range(0, h, _TILE):
-        for x in range(0, w, _TILE):
-            y0, x0 = max(0, y-_HALO), max(0, x-_HALO)
-            ye, xe = min(h, y+_TILE), min(w, x+_TILE)
-            part = _profile_tile(rgb[y0:ye+_HALO, x0:xe+_HALO], mode, strength, n, nc)
-            out[y:ye, x:xe] = part[y-y0:ye-y0, x-x0:xe-x0]
+    out = rgb.copy()
+    for y, x in tiles(h, w, _TILE):
+        y0, x0 = max(0, y-_HALO), max(0, x-_HALO)
+        ye, xe = min(h, y+_TILE), min(w, x+_TILE)
+        part = _profile_tile(rgb[y0:ye+_HALO, x0:xe+_HALO], mode, strength, n, nc)
+        out[y:ye, x:xe] = part[y-y0:ye-y0, x-x0:xe-x0]
     return out

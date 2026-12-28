@@ -2,6 +2,8 @@
 import cv2 as cv
 import numpy as np
 
+from runtime import step
+
 _TONE_V = (0, 21, 47, 76, 117, 148, 185, 225, 244, 255)
 _TONE_O = (0, 22, 51, 85, 129, 160, 194, 229, 245, 255)
 _TONE = np.interp(np.arange(256), _TONE_V, _TONE_O).astype(np.float32)
@@ -16,25 +18,31 @@ def finish_photo(rgb: np.ndarray, strength: float) -> np.ndarray:
     """
     if strength == 0:
         return rgb.copy()
+    step()
     ycc = cv.cvtColor(rgb, cv.COLOR_RGB2YCrCb)
     y = ycc[:,:,0].astype(np.float32)
     low = cv.GaussianBlur(y,(0,0),.85)
     broad = cv.GaussianBlur(y,(0,0),3.0)
+    step()
     fine = y-low
     mid = low-broad
     # A soft threshold suppresses gains on low-amplitude texture/noise.
     fine = np.clip(np.sign(fine)*np.maximum(np.abs(fine)-2.0,0),-11.0,11.0)
     mid = np.clip(np.sign(mid)*np.maximum(np.abs(mid)-3.0,0),-13.0,13.0)
+    step()
     mask = np.clip((y-12)/32,0,1) * np.clip((247-y)/35,0,1)
     tonal = (_TONE[ycc[:,:,0]]-y)
     out_y = y + strength*(tonal + mask*(.56*fine + .22*mid))
     ycc[:,:,0] = np.rint(np.clip(out_y,0,255)).astype(np.uint8)
+    step()
 
     cr = ycc[:,:,1].astype(np.float32)-128
     cb = ycc[:,:,2].astype(np.float32)-128
     color = np.maximum(np.abs(cr),np.abs(cb))
     # Boost existing, moderately saturated colors, not neutral cloud whites.
     sat = 1+ .13*strength*mask*np.clip((color-4)/16,0,1)*np.clip((80-color)/45,0,1)
+    step()
     ycc[:,:,1] = np.rint(np.clip(128 + cr*sat,0,255)).astype(np.uint8)
     ycc[:,:,2] = np.rint(np.clip(128 + cb*sat,0,255)).astype(np.uint8)
+    step()
     return cv.cvtColor(ycc,cv.COLOR_YCrCb2RGB)

@@ -4,6 +4,8 @@ from __future__ import annotations
 import cv2 as cv
 import numpy as np
 
+from runtime import step
+
 _STRIPE=288
 _HALO=16
 _ELEM=cv.getStructuringElement(cv.MORPH_RECT,(3,3))
@@ -37,11 +39,13 @@ def _band(y: np.ndarray, strength: float) -> np.ndarray:
 def detail_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
     if strength==0 or min(rgb.shape[:2])<3:
         return rgb.copy()
+    h=rgb.shape[0]
     out=np.empty_like(rgb)
-    for y in range(0,rgb.shape[0],_STRIPE):
-        y1=min(rgb.shape[0],y+_STRIPE)
+    for y in range(0,h,_STRIPE):
+        step(y,h)
+        y1=min(h,y+_STRIPE)
         lo=max(0,y-_HALO)
-        hi=min(rgb.shape[0],y1+_HALO)
+        hi=min(h,y1+_HALO)
         block=rgb[lo:hi]
         ycc=cv.cvtColor(block,cv.COLOR_RGB2YCrCb)
         plane=ycc[:,:,0].copy()
@@ -50,4 +54,5 @@ def detail_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
         result=cv.cvtColor(ycc,cv.COLOR_YCrCb2RGB)
         result[new==plane]=block[new==plane]
         out[y:y1]=result[y-lo:y1-lo]
+    step(h,h)
     return out

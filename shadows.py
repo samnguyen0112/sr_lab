@@ -4,7 +4,7 @@ from __future__ import annotations
 import cv2 as cv
 import numpy as np
 
-from runtime import aside
+from runtime import aside, step
 
 TARGET = .60  # brightness (0-1) that dark places move toward
 EDGE = .006  # variance from which a change in brightness counts as an edge
@@ -37,10 +37,15 @@ def _base(gray: np.ndarray) -> np.ndarray:
 
     def mean(x):
         return cv.blur(x, (2*r+1, 2*r+1), borderType=cv.BORDER_REFLECT_101)
+    step()
     mu = mean(y)
+    step()
     var = np.maximum(mean(y*y)-mu*mu, 0)
     a = var/(var+EDGE)
-    return mean(a)*y+mean((1-a)*mu)
+    step()
+    first = mean(a)*y
+    step()
+    return first+mean((1-a)*mu)
 
 
 def _gain(base: np.ndarray, strength: float) -> np.ndarray:
@@ -60,8 +65,10 @@ def lift_rgb(rgb: np.ndarray, strength: float, clean: np.ndarray | None = None) 
         return source.copy()
     gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
     base = _base(gray)
+    h = rgb.shape[0]
     out = np.empty_like(rgb)
-    for y in range(0, rgb.shape[0], _STRIPE):
+    for y in range(0, h, _STRIPE):
+        step(y, h)
         rows = slice(y, y+_STRIPE)
         p = source[rows].astype(np.float32)
         gain = _gain(base[rows], strength)
@@ -71,6 +78,7 @@ def lift_rgb(rgb: np.ndarray, strength: float, clean: np.ndarray | None = None) 
         # Colour grows a little less than light, or skin and colour specks turn garish.
         p = light*gain[..., None]+(p-light)*(gain**.75)[..., None]
         out[rows] = np.clip(np.rint(p), 0, 255)
+    step(h, h)
     return out
 
 

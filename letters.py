@@ -60,16 +60,24 @@ def _box(reach):
 
 def _split(gray, ground, near):
     """What is lighter and what is darker than the ground, in light, without grain, glow and the rims phones add."""
+    step()
     v = gray.astype(np.float32)/255
     off = v-ground
     power = _GLOWING if np.maximum(off, 0).sum() > np.maximum(-off, 0).sum() else _PRINTED
+    step()
     grain = 1.4826*float(np.median(np.abs(off[::3, ::3])))*power*ground**(power-1)
     base = ground**power
+    step()
     off = v**power-base
     sides = [np.maximum(way*off, 0) for way in (1, -1)]
-    strong = [_soft(cv.dilate(side, _box(near)), max(1., near/2)) for side in sides]
-    clean = [np.maximum(side-np.maximum(np.maximum(_GLOW*own, _RIM*other), grain), 0)/(1-_GLOW)+1e-4
-             for side, own, other in zip(sides, strong, strong[::-1])]
+    strong = []
+    for side in sides:
+        step()
+        strong.append(_soft(cv.dilate(side, _box(near)), max(1., near/2)))
+    clean = []
+    for side, own, other in zip(sides, strong, strong[::-1]):
+        step()
+        clean.append(np.maximum(side-np.maximum(np.maximum(_GLOW*own, _RIM*other), grain), 0)/(1-_GLOW)+1e-4)
     return base, clean, power
 
 
@@ -164,10 +172,13 @@ def _busiest(gray, ground, side):
 
 def measure(gray):
     """Blur (sigma) that best fits the letters and their height, both in pixels; zeros without letters."""
+    step()
     ground = _ground(gray, 160)
+    step()
     tall = letter_height(gray, ground)
     if not tall:
         return 0., 0.
+    step()
     unit = tall/45  # the blurs to try are for letters of about this height
     part = _busiest(gray, ground, int(900*max(1., unit)))
     by = max(1., 2*unit)
@@ -176,6 +187,7 @@ def measure(gray):
     power = sum(float((y**2).mean()) for y in sides)
     before, fits = 0., _TRIED[-1]
     for n, sigma in enumerate(_TRIED):
+        step()
         s = sigma*unit/by
         miss = (sum(float(((_soft(_deblur(y, s), s)-y)**2).mean()) for y in sides)/power)**.5
         if miss > _MISFIT:  # sharpened by the phone, or simply less blurred than this
@@ -200,8 +212,11 @@ def letters_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
     sigma = (min(max(blur, least*tall), _MOST*tall) if tall else 2.)*(.45+strength)
     ycc = cv.cvtColor(rgb, cv.COLOR_RGB2YCrCb)
     # Only judging uses smaller copies. The photo itself is worked on pixel by pixel.
+    step()
     calm = _soft(gray, .21*sigma)  # finer than the blur, so only grain
-    base, sides, power = _split(calm, _ground(gray, max(24., 3.5*(tall or 45))), (tall or 45)/2)
+    step()
+    ground = _ground(gray, max(24., 3.5*(tall or 45)))
+    base, sides, power = _split(calm, ground, (tall or 45)/2)
     new = np.empty_like(base)
     halo = int(np.ceil(9*sigma))
     corners = [(y, x) for y in range(0, h, _TILE) for x in range(0, w, _TILE)]
@@ -216,8 +231,10 @@ def letters_rgb(rgb: np.ndarray, strength: float) -> np.ndarray:
         new[top:top+_TILE, left:left+_TILE] = (base[part]+light-dark)[inner]
     step(len(corners), len(corners))
     new = np.clip(new, 0, 1)**(1/power)*255
+    step(len(corners), len(corners))
     share = min(1., 4*strength)
     ycc[..., 0] = np.clip(np.rint(gray+share*(new-gray)), 0, 255)
     for i in (1, 2):  # phones leave colour specks on thin strokes
+        step(len(corners), len(corners))
         ycc[..., i] = cv.addWeighted(cv.GaussianBlur(ycc[..., i], (0, 0), sigma), share, ycc[..., i], 1-share, 0)
     return cv.cvtColor(ycc, cv.COLOR_YCrCb2RGB)

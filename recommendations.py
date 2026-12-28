@@ -9,6 +9,7 @@ import numpy as np
 from deblur import deblur_rgb
 from letters import needs_letters
 from motion import MAX_LENGTH, echo, estimate_motion
+from runtime import step
 
 LABELS = {
     "deblur": "Khử mờ",
@@ -261,7 +262,9 @@ def _repair_fits(gray: np.ndarray, length: int, angle: int) -> bool:
 
 def _shake(gray: np.ndarray, limit: float) -> dict | None:
     """Best straight-shake guess; sure if edges are also soft along its path and a trial repair fits."""
+    step()
     found=estimate_motion(gray)
+    step()
     if found is None or found[2]<MOTION_GUESS:
         return None
     length,angle,match=found
@@ -410,9 +413,12 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
     share is small. Clear grain gets the strength that takes it away in any case.
     Pages of print are the exception: there JPEG marks and faint grain are worth removing.
     """
+    step()
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     printed=is_print(gray)
+    step()
     noise=page_noise(gray) if printed else float(np.median([_noise(p) for p in _crops(gray)]))
+    step()
     if printed and noise>=PAGE_SOILED:
         return "ml_denoise",_page_strength(noise),{}
     if noise>=NOISE_HEAVY:
@@ -422,10 +428,12 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
     motion=_shake(gray,_blur_limit(gray)) if noise<NOISE_LIGHT else None
     if motion and motion["sure"]:
         return "deblur",SHAKE_STRENGTH,{"motion":float(motion["length"]),"angle":float(motion["angle"])}
+    step()
     if needs_letters(gray):
         return "letters",LETTERS_STRENGTH,{}
     if printed:
         return "",0.,{}
+    step()
     dose,_=grain_dose(rgb,gray)
     return ("ml_denoise",dose,{}) if dose else ("",0.,{})
 
@@ -465,19 +473,27 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
 
     full is the pixel count of the photo that rgb was cut from, if it was.
     """
+    step()
     gray=cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
     h,w=gray.shape
     patches=list(_crops(gray))
-    document,printed=is_document(gray),is_print(gray)
+    document=is_document(gray)
+    step()
+    printed=is_print(gray)
+    step()
     noise=page_noise(gray) if printed else float(np.median([_noise(p) for p in patches]))
+    step()
     grain=_grain_level(gray)
+    step()
     block=blockiness(gray)
     faces=_faces(gray)
-    face=None if faces is None else len(faces)
+    step()
     dark=_dark_strength(gray,faces)
+    face=None if faces is None else len(faces)
     @cache
     def dose():  # takes a second or more, so only the branches that need it ask
         return 0. if dark or printed else grain_dose(rgb,gray)[0]
+    step()
     blur=_blur(gray)
     limit=_blur_limit(gray)
     blurred=blur is not None and blur>=limit
@@ -485,6 +501,7 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     # cuts keep the stricter limit: the network cleans them better.
     too_soft=blurred and blur>=_blur_limit(gray,full)
     motion=_shake(gray,limit)
+    step()
     contrast=float(np.median([np.std(p) for p in patches]))
     if noise<7.2 and not (motion and motion["sure"]) and needs_letters(gray):
         method,strength,reason="letters",LETTERS_STRENGTH,(
