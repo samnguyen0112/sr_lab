@@ -31,14 +31,14 @@ async function addPhotos(files){
  }
  $("batchList").replaceChildren(...batch.items.map(i=>i.row));
  await viewPhoto(first);
- if(skipped&&$("notice").hidden)notify("Đã bỏ qua "+skipped+" tệp không phải ảnh.");
+ if(skipped&&$("notice").hidden)notify("Đã bỏ qua "+skipped+" tệp không phải ảnh.","warn");
 }
 function batchRow(item){
  const row=make("li"),open=make("button"),drop=make("button");
  open.className="photo";drop.className="drop";
  item.label=make("span");item.label.className="status";
  open.append(make("span",item.file.name),item.label);open.title=item.file.name;
- drop.innerHTML='<svg><use href="#close"/></svg>';drop.title="Bỏ khỏi danh sách";drop.setAttribute("aria-label","Bỏ "+item.file.name+" khỏi danh sách");
+ drop.innerHTML=icon("close");drop.title="Bỏ khỏi danh sách";drop.setAttribute("aria-label","Bỏ "+item.file.name+" khỏi danh sách");
  row.append(open,drop);
  open.onclick=()=>viewPhoto(item);
  drop.onclick=()=>{batch.items=batch.items.filter(i=>i!==item);row.remove();if(!batch.items.length){batchClear();return}if(batch.shown===item)batch.shown=null;update()};
@@ -162,7 +162,7 @@ async function runBatch(){
    await display(()=>showSaved(item));keepNote();
    if(toPhone&&!android&&item.saved)fetchShare();
   }
- }catch(e){notify(signal.aborted?"Đã dừng. Các ảnh xong trước đó vẫn được lưu.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
+ }catch(e){if(signal.aborted)notify("Đã dừng. Các ảnh xong trước đó vẫn được lưu.","info");else notify(e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
  finally{keepDone();track();state.job=null;batch.running=false;$("progress").hidden=true;update();vUpdate();
   light(false);
   if(toPhone&&!android){await batch.fetching;await fetchShare()}

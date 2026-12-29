@@ -24,41 +24,70 @@ document.documentElement.classList.toggle("phone",phone.matches);
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
-<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
-<symbol id="save" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
-<symbol id="send" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></symbol>
-<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-<symbol id="ok" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
-<symbol id="picture" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 16-5-5-9 10"/></symbol>
-<symbol id="chart" viewBox="0 0 24 24"><path d="M4 4v16h16M9 14v-3m5 3V5m5 9V8"/></symbol>
-<symbol id="arrows" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
-<symbol id="enlarge" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></symbol>
-<symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></symbol>
-<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
-<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M9 6v12M15 6v12"/></symbol>
-<symbol id="prev" viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM6 6v12"/></symbol>
-<symbol id="next" viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></symbol>
-<symbol id="sound" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
-<symbol id="mute" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4m0-4-4 4"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M20.5 12v5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3H12"/><path d="m20 16-4-4-8 8M18.5 2.5v6m-3-3h6"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9M5 20h14"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5l4-4 4 4M7 11H6a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-1"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m20.5 16-4.8-4.6L6 20"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 12h18"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4 2.6c-.9.4-1.3 1-1.3 2M12 17h.01"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17h.01"/></symbol>
+<symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M9 16v-5m5 5V6m5 10V9"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+<symbol id="i-changes" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2"/><path d="M8.5 12h7M12 8.5v7"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="3" d="M9 6v12M15 6v12"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM6 6v12"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4m0-4-4 4"/></symbol>
+<symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 9.5-9.5M15 4v3m0 4v3m5-5h-3m-4 0h-3"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 4l1.9 5.1L19 11l-5.1 1.9L12 18l-1.9-5.1L5 11l5.1-1.9z"/><path d="M19 17v4m-2-2h4"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24"><path stroke-width="2.2" d="M5 6h.01M9 9h.01M5 12h.01M9 15h.01M5 18h.01M9 4h.01"/><path d="M14 4v16M18 4v16"/></symbol>
+<symbol id="i-grain" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path stroke-width="2.2" d="M9 9h.01M14 8h.01M11.5 12h.01M16 12.5h.01M8 14h.01M13 16h.01"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+<symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path fill="currentColor" d="M12 4a8 8 0 0 1 0 16z"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14m-3 0h6"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+<symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
+<symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2m8 0h2a2 2 0 0 1 2 2v2m0 8v2a2 2 0 0 1-2 2h-2m-8 0H6a2 2 0 0 1-2-2v-2"/><path d="M9.5 10v.01M14.5 10v.01M9 14.5a4.2 4.2 0 0 0 6 0"/></symbol>
+<symbol id="i-hills" viewBox="0 0 24 24"><circle cx="17" cy="7" r="2"/><path d="M2.5 19 9 9l4 6 2.5-3.5 6 7.5z"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></symbol>
+<symbol id="i-edges" viewBox="0 0 24 24"><path d="M4 19 12 5l8 14M8.5 19l3.5-6 3.5 6"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 4 8.5 4.5L12 13 3.5 8.5zM3.5 13 12 17.5l8.5-4.5"/></symbol>
+<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c-1-9 5-14 15-14 0 10-5 16-13 13M5 20.5C6 16 9 13 13 11"/></symbol>
+<symbol id="i-curve" viewBox="0 0 24 24"><path d="M3 17c5 0 5-11 9-11s4 11 9 11"/></symbol>
+<symbol id="i-steps" viewBox="0 0 24 24"><path d="M4 18h4v-4.3h4V9.3h4V5h4"/></symbol>
+<symbol id="i-frames" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="12" rx="2.5"/><path d="M7.5 4.5H18a3 3 0 0 1 3 3V16"/></symbol>
 </svg>
 <header><div class="wrap">
-<div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" stroke-width="2.4"><path d="M5 16V5h11m11 11v11H16M6 26l20-20M17 6h9v9M6 17v9h9"/></svg></div><strong>SR <span>Lab</span></strong><span id="version">4</span><h1>SR Lab: phục hồi và phóng to ảnh, video</h1>
-<div id="tabs" role="tablist" aria-label="Loại tệp"><button id="tabPhoto" role="tab" aria-selected="true" aria-controls="photoTab"><svg><use href="#picture"/></svg>Ảnh</button><button id="tabVideo" role="tab" aria-selected="false" aria-controls="videoTab" tabindex="-1"><svg><use href="#film"/></svg><span>Video<span id="vTabNote"></span></span></button></div></div>
-<nav><span class="local"><i></i>Xử lý trên máy</span>
-<button id="help" class="icon" title="Hướng dẫn" aria-label="Hướng dẫn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1.1-2 2.5M12 17h.01"/></svg></button>
-<button class="btn dark" id="open" aria-label="Chọn ảnh"><svg><use href="#upload"/></svg><span>Chọn ảnh</span></button><button class="btn dark" id="vOpen" hidden aria-label="Chọn video"><svg><use href="#upload"/></svg><span>Chọn video</span></button><input id="vFile" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.3gp,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg" hidden><input id="file" type="file" accept="image/*,image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" multiple hidden></nav>
+<div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#123d33"/><path fill="#8fd6bd" d="M22 9H16v5h-5v5H8v10h3v5h5v5h6z"/><path fill="#fff" d="M26 9a15 15 0 0 1 0 30z"/></svg></div><strong>SR Lab</strong><h1>SR Lab: phục hồi và phóng to ảnh, video</h1>
+<div id="tabs" role="tablist" aria-label="Loại tệp"><button id="tabPhoto" role="tab" aria-selected="true" aria-controls="photoTab"><svg><use href="#i-photo"/></svg>Ảnh</button><button id="tabVideo" role="tab" aria-selected="false" aria-controls="videoTab" tabindex="-1"><svg><use href="#i-film"/></svg><span>Video<span id="vTabNote"></span></span></button></div></div>
+<nav><span class="local">Xử lý trên máy</span>
+<button id="help" class="icon" title="Hướng dẫn" aria-label="Hướng dẫn"><svg><use href="#i-help"/></svg></button>
+<button class="btn" id="open" aria-label="Chọn ảnh"><svg><use href="#i-open"/></svg><span>Chọn ảnh</span></button><button class="btn" id="vOpen" hidden aria-label="Chọn video"><svg><use href="#i-open"/></svg><span>Chọn video</span></button><input id="vFile" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.3gp,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg" hidden><input id="file" type="file" accept="image/*,image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,.heic,.heif" multiple hidden></nav>
 </div></header>
 <main>
 <div id="photoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabPhoto">
 <section class="left" aria-label="Không gian xem ảnh">
-<div id="notice" class="between" hidden role="alert"><span id="noticeText"></span><button id="dismiss" aria-label="Đóng thông báo"><svg><use href="#close"/></svg></button></div>
+<div id="notice" class="between" hidden role="alert"><svg><use href="#i-error"/></svg><span id="noticeText"></span><button id="dismiss" aria-label="Đóng thông báo"><svg><use href="#i-close"/></svg></button></div>
 <div class="card" id="batch" hidden><div class="between"><h2>Danh sách ảnh</h2><span id="batchMeta" class="tabular" role="status"></span><button id="batchAdd">Thêm ảnh</button><button id="batchClose">Đóng</button></div>
 <ul id="batchList"></ul>
 <div class="between" id="batchBar"><div class="row"><button id="batchShow" hidden>Mở thư mục</button><button id="batchKeep" class="btn" hidden></button><button id="batchRun" class="btn"></button></div></div>
 <p id="batchNote"></p></div>
 <div class="viewer card">
 <div class="between filebar">
-<div class="file"><svg><use href="#picture"/></svg><div class="info"><span id="fileName">Ảnh mẫu</span><span id="fileMeta"></span></div>
+<div class="file"><svg><use href="#i-photo"/></svg><div class="info"><span id="fileName">Ảnh mẫu</span><span id="fileMeta"></span></div>
 </div>
 <div class="zoom" role="group" aria-label="Chỉ thay đổi cách xem, không đổi kích thước tệp" title="Chỉ đổi mức xem, không đổi số điểm ảnh của tệp tải về"><span id="zoomNote">Xem</span><button data-zoom="0" aria-pressed="true">Vừa khung</button><button data-zoom="1" aria-pressed="false">100%</button><button data-zoom="2" aria-pressed="false">200%</button><button data-zoom="4" aria-pressed="false">400%</button></div>
 </div>
@@ -68,10 +97,10 @@ document.documentElement.classList.toggle("phone",phone.matches);
 </div></div>
 <div id="splitbox" hidden>
 <input id="split" aria-label="Vị trí vạch so sánh" type="range" min="0" max="1000" value="500" hidden>
-<div id="line" hidden><span><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></svg></span></div></div>
+<div id="line" hidden><span><svg><use href="#i-split"/></svg></span></div></div>
 <div id="badges" hidden><span id="leftBadge"></span><span id="rightBadge"></span></div>
 <p id="mapNote" role="status" hidden></p>
-<button id="mapOn" aria-pressed="false" title="Tô sáng những chỗ khác ảnh gốc" hidden><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M12 8.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>Chỗ đã đổi</button>
+<button id="mapOn" aria-pressed="false" title="Tô sáng những chỗ khác ảnh gốc" hidden><svg><use href="#i-changes"/></svg>Chỗ đã đổi</button>
 <div id="veil" hidden>Thả ảnh để mở</div>
 <div id="progress" role="status" hidden><i></i><span id="progressText"></span><button id="cancel">Dừng</button></div>
 </div>
@@ -82,19 +111,19 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <p id="areaHelp"></p></div>
 <div id="cropBar" role="group" aria-label="Khung cắt" hidden><span id="cropSize"></span><button id="cropReset">Đặt lại khung</button><button id="cropCancel">Hủy cắt</button>
 <p>Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ<span class="mouse">, kéo ngoài khung để vẽ khung mới</span>.</p></div>
-<div class="between" id="idle"><span><svg><use href="#upload"/></svg><span>Kéo thả một hoặc nhiều ảnh vào đây<span class="extra">, hoặc dán bằng Ctrl + V</span>.</span></span><button id="choose">Mở ảnh khác</button></div>
+<div class="between" id="idle"><span><svg><use href="#i-drop"/></svg><span>Kéo thả một hoặc nhiều ảnh vào đây<span class="extra">, hoặc dán bằng Ctrl + V</span>.</span></span><button id="choose">Mở ảnh khác</button></div>
 <div id="tip" role="status" hidden><p></p><div class="row"><button id="tipPhoto" class="btn"><span><span class="long">Thử </span>Ảnh tự nhiên</span></button><button id="tipSize" class="btn" aria-label="Phóng ×2"><span><span class="long">Phóng </span>×2</span></button></div></div>
 <div id="comparebar" hidden>
-<div id="pair" class="row"><select id="before" aria-label="Ảnh bên trái"></select><button id="swap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#arrows"/></svg></button><select id="after" aria-label="Ảnh bên phải"></select></div>
-<div class="row" id="keep"><a class="btn" id="download" download><svg><use href="#save"/></svg><span>Tải </span><bdi id="downloadType">PNG</bdi></a><button class="btn" id="share" hidden><svg><use href="#send"/></svg><span id="shareLabel">Chia sẻ</span></button></div>
+<div id="pair" class="row"><select id="before" aria-label="Ảnh bên trái"></select><button id="swap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#i-swap"/></svg></button><select id="after" aria-label="Ảnh bên phải"></select></div>
+<div class="row" id="keep"><a class="btn" id="download" download><svg><use href="#i-save"/></svg><span>Tải </span><bdi id="downloadType">PNG</bdi></a><button class="btn" id="share" hidden><svg><use href="#i-send"/></svg><span id="shareLabel">Chia sẻ</span></button></div>
 </div>
 </div>
 <div class="card" id="results" hidden><div class="between"><h2>Kết quả</h2><span id="resultMeta" class="tabular"></span></div><div id="chips"></div><button id="goOn">Chỉnh tiếp từ ảnh này</button></div>
-<div id="sampleTools"><div id="nativeHint"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m8 12 3 3 5-6"/></svg>Thu phóng chỉ thay đổi cách xem.</div><div class="row"><button id="goBack" hidden>Về ảnh gốc ban đầu</button><button id="toggleSample" disabled>Thử ảnh mẫu</button></div></div>
+<div id="sampleTools"><div id="nativeHint"><svg><use href="#i-info"/></svg>Thu phóng chỉ thay đổi cách xem.</div><div class="row"><button id="goBack" hidden>Về ảnh gốc ban đầu</button><button id="toggleSample" disabled>Thử ảnh mẫu</button></div></div>
 <p id="hint"></p>
 </section>
 <aside class="card">
-<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
+<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="reset"><svg><use href="#i-reset"/></svg>Đặt lại</button></div>
 <div class="native" data-panel="size"><div class="between"><span>Kích thước ảnh ra</span><output id="dims"></output></div>
 <div class="seg" id="scales" role="group" aria-label="Hệ số phóng"><button data-scale="1" aria-pressed="true">Giữ 1×</button><button data-scale="1.5" aria-pressed="false"><span><span class="long">Phóng </span>×1,5</span></button><button data-scale="2" aria-pressed="false"><span><span class="long">Phóng </span>×2</span></button><button data-scale="3" aria-pressed="false"><span><span class="long">Phóng </span>×3</span></button><button data-scale="4" aria-pressed="false"><span><span class="long">Phóng </span>×4</span></button><button data-scale="4k" aria-pressed="false" title="Phóng vừa đủ để cạnh dài thành 3840 px, tối đa ×4">Vừa 4K</button></div><p id="sizeHint" hidden><span></span><button></button></p></div>
 <div class="group" id="areaWrap" data-panel="area" hidden><p class="label">Áp dụng cho</p>
@@ -126,50 +155,50 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div id="formatWrap" class="between" data-panel="more"><label for="format" class="label">Lưu dạng</label><select id="format"><option value="png">PNG, nguyên chất lượng</option><option value="jpg">JPG, nhẹ hơn</option></select></div>
 <div id="filmWrap" data-panel="more"><div class="between"><label for="filmAmount" class="label">Hạt phim</label><output id="filmValue" for="filmAmount"></output></div><input id="filmAmount" type="range" min="0" max="100" step="5" value="0" aria-describedby="filmNote"><p id="filmNote">Thêm hạt như ảnh chụp phim, sau mọi bước khác. Chỉ là kiểu ảnh, không làm ảnh rõ hơn.</p></div>
 <div id="frameAlert" role="status" hidden></div>
-<button id="run" class="btn" disabled><svg viewBox="0 0 24 24"><path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6zM19 2v4m-2-2h4"/></svg><span id="runLabel">Phục hồi tự động</span></button>
+<button id="run" class="btn" disabled><svg><use id="runIcon" href="#i-wand"/></svg><span id="runLabel">Phục hồi tự động</span></button>
 <div id="measure" data-panel="more"><div class="between"><label for="degradation">Lỗi mô phỏng</label>
 <select id="degradation"></select></div>
-<button id="bench" class="btn" disabled aria-describedby="benchInfo"><svg><use href="#chart"/></svg>Đo PSNR &amp; SSIM</button><p id="benchInfo"></p></div>
+<button id="bench" class="btn" disabled aria-describedby="benchInfo"><svg><use href="#i-chart"/></svg>Đo PSNR &amp; SSIM</button><p id="benchInfo"></p></div>
 </aside>
 </div>
 <div id="videoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabVideo" hidden>
 <section class="left" aria-label="Không gian xem video">
-<div id="vNotice" class="between" hidden role="alert"><span id="vNoticeText"></span><button id="vDismiss" aria-label="Đóng thông báo"><svg><use href="#close"/></svg></button></div>
+<div id="vNotice" class="between" hidden role="alert"><svg><use href="#i-error"/></svg><span id="vNoticeText"></span><button id="vDismiss" aria-label="Đóng thông báo"><svg><use href="#i-close"/></svg></button></div>
 <div class="viewer card">
 <div class="between filebar">
-<div class="file"><svg><use href="#film"/></svg><div class="info"><span id="vFileName">Clip mẫu</span><span id="vFileMeta"></span></div></div>
+<div class="file"><svg><use href="#i-film"/></svg><div class="info"><span id="vFileName">Clip mẫu</span><span id="vFileMeta"></span></div></div>
 <div class="zoom" role="group" aria-label="Chỉ thay đổi cách xem, không đổi kích thước tệp"><span id="vZoomNote">Xem</span><button data-vzoom="0" aria-pressed="true">Vừa khung</button><button data-vzoom="1" aria-pressed="false">100%</button><button data-vzoom="2" aria-pressed="false">200%</button></div>
 </div>
 <div id="vStage">
 <div id="vScroll"><div id="vBoard"><div class="layer"><video id="vBack" playsinline preload="auto"></video></div><div class="layer" id="vFront" hidden><div class="slide"><video id="vFrontVideo" playsinline preload="auto" muted></video></div></div></div></div>
 <div id="vSplitbox" hidden>
 <input id="vSplit" aria-label="Vị trí vạch so sánh" type="range" min="0" max="1000" value="500">
-<div id="vLine"><span><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></svg></span></div></div>
+<div id="vLine"><span><svg><use href="#i-split"/></svg></span></div></div>
 <div id="vBadges" hidden><span id="vLeftBadge"></span><span id="vRightBadge"></span></div>
 <div id="vVeil" hidden>Thả video để mở</div>
 <div id="vProgress" role="status" hidden><i></i><span id="vProgressText"></span><button id="vCancel">Dừng</button><div id="vMeter" hidden><b></b></div></div>
 </div>
 <div class="transport" role="group" aria-label="Điều khiển phát">
-<button id="vPlay" disabled><svg><use id="vPlayIcon" href="#play"/></svg></button>
-<button id="vPrev" title="Lùi một khung hình" aria-label="Lùi một khung hình" disabled><svg><use href="#prev"/></svg></button>
-<button id="vNext" title="Tới một khung hình" aria-label="Tới một khung hình" disabled><svg><use href="#next"/></svg></button>
+<button id="vPlay" disabled><svg><use id="vPlayIcon" href="#i-play"/></svg></button>
+<button id="vPrev" title="Lùi một khung hình" aria-label="Lùi một khung hình" disabled><svg><use href="#i-prev"/></svg></button>
+<button id="vNext" title="Tới một khung hình" aria-label="Tới một khung hình" disabled><svg><use href="#i-next"/></svg></button>
 <input id="vTimeline" type="range" min="0" max="1" step="1" value="0" aria-label="Vị trí phát" disabled>
 <span id="vClock">0:00,0 / 0:00,0</span>
 <select id="vSpeed" aria-label="Tốc độ phát" title="Tốc độ phát" disabled><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option></select>
-<button id="vMute" hidden><svg><use id="vMuteIcon" href="#sound"/></svg></button>
+<button id="vMute" hidden><svg><use id="vMuteIcon" href="#i-sound"/></svg></button>
 </div>
-<div class="between" id="vIdle"><span><svg><use href="#upload"/></svg><span>Kéo thả video vào đây<span class="extra">, tối đa 512 MiB</span>.</span></span><button id="vChoose">Mở video khác</button></div>
+<div class="between" id="vIdle"><span><svg><use href="#i-drop"/></svg><span>Kéo thả video vào đây<span class="extra">, tối đa 512 MiB</span>.</span></span><button id="vChoose">Mở video khác</button></div>
 <div id="vComparebar" hidden>
-<div id="vPair" class="row"><select id="vBefore" aria-label="Video bên trái"></select><button id="vSwap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#arrows"/></svg></button><select id="vAfter" aria-label="Video bên phải"></select></div>
-<a class="btn" id="vDownload" download><svg><use href="#save"/></svg><span>Tải </span>MP4</a>
+<div id="vPair" class="row"><select id="vBefore" aria-label="Video bên trái"></select><button id="vSwap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#i-swap"/></svg></button><select id="vAfter" aria-label="Video bên phải"></select></div>
+<a class="btn" id="vDownload" download><svg><use href="#i-save"/></svg><span>Tải </span>MP4</a>
 </div>
 </div>
 <div class="card" id="vResults" hidden><div class="between"><h2>Kết quả</h2><span id="vResultMeta" class="tabular"></span></div><div id="vChips"></div><p id="vRunMeta"></p></div>
-<div id="vSampleTools"><div id="vNativeHint"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m8 12 3 3 5-6"/></svg>Video được xử lý trên máy, không gửi lên mạng.</div><div class="row"><button id="vSample" hidden>Thử clip mẫu</button><button id="vSampleLight">Thử clip nhấp nháy</button></div></div>
+<div id="vSampleTools"><div id="vNativeHint"><svg><use href="#i-info"/></svg>Video được xử lý trên máy, không gửi lên mạng.</div><div class="row"><button id="vSample" hidden>Thử clip mẫu</button><button id="vSampleLight">Thử clip nhấp nháy</button></div></div>
 <p id="vHint"></p>
 </section>
 <aside class="card">
-<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="vReset"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></svg>Đặt lại</button></div>
+<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="vReset"><svg><use href="#i-reset"/></svg>Đặt lại</button></div>
 <div class="native" data-panel="size"><div class="between"><span>Kích thước video ra</span><output id="vDims"></output></div>
 <div class="seg" role="group" aria-label="Hệ số phóng video"><button data-vscale="1" aria-pressed="false">Giữ 1×</button><button data-vscale="2" aria-pressed="true">Phóng ×2</button><button data-vscale="4" aria-pressed="false">Phóng ×4</button></div></div>
 <div class="group" id="vMethodWrap" data-panel="method"><p class="label">Cách phóng</p>
@@ -183,12 +212,12 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div class="vRow"><label for="vLength">Độ dài</label><input id="vLength" type="range" min="1" max="600" step="0.1" value="5"><input id="vLengthValue" type="text" autocomplete="off" aria-label="Độ dài, gõ phút:giây" title="Gõ được, ví dụ 1:30"></div>
 <p><span id="vPart"></span> <b id="vEstimate" role="status"></b></p></div>
 <div id="vAlert" role="status" hidden></div>
-<button id="vRun" class="btn" disabled><svg viewBox="0 0 24 24"><path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6zM19 2v4m-2-2h4"/></svg><span id="vRunLabel">Phóng ×2</span></button>
-<div id="vMeasure" data-panel="more"><button id="vBench" class="btn" disabled aria-describedby="vBenchInfo"><svg><use href="#chart"/></svg>Đo PSNR, SSIM &amp; nhấp nháy</button><p id="vBenchInfo"></p></div>
+<button id="vRun" class="btn" disabled><svg><use id="vRunIcon" href="#i-frames"/></svg><span id="vRunLabel">Phóng ×2</span></button>
+<div id="vMeasure" data-panel="more"><button id="vBench" class="btn" disabled aria-describedby="vBenchInfo"><svg><use href="#i-chart"/></svg>Đo PSNR, SSIM &amp; nhấp nháy</button><p id="vBenchInfo"></p></div>
 </aside>
 </div>
 </main>
-<dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
+<dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
 <p class="touchonly"><b>Trên điện thoại:</b> kéo ngang trên ảnh để so trước/sau. Giữ ngón tay trên ảnh để xem ảnh gốc, nhả ra để xem trọn kết quả. Chụm hai ngón hoặc chạm hai lần để phóng, chạm một lần để xem toàn màn hình. Thiết lập nằm ở hàng nút dưới ảnh, bấm lại nút đang mở để thu gọn. Để mở như một ứng dụng: trên iPhone, bấm Chia sẻ của Safari rồi <b>Thêm vào MH chính</b>; trên Android, mở menu của Chrome rồi <b>Thêm vào màn hình chính</b>. Trên Android, sau đó có thể chọn ảnh trong thư viện, bấm <b>Chia sẻ</b> rồi chọn <b>SR Lab</b>.</p>
 <ol>
 <li><b>Chọn ảnh</b>, kéo thả hoặc dán từ clipboard. Ảnh được xử lý trong ứng dụng chạy trên máy của bạn.</li>
@@ -208,7 +237,7 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <p><b>Đo PSNR và SSIM</b> trên ảnh sạch có tối đa 4 MP, không trong suốt. Ứng dụng tạo bản mô phỏng nhiễu, nén hoặc mờ, giữ nguyên kích thước rồi đối chiếu với ảnh sạch. Ảnh mẫu có sẵn bản tham chiếu sạch. Tự động, Tăng chi tiết 1× và các cách chỉnh theo loại ảnh không tham gia kiểm định.</p>
 <p><b>Giới hạn:</b> ảnh tĩnh PNG, JPEG, HEIC, BMP hoặc WebP, dưới 64 MiB. Ảnh trên 16 MP (tối đa 110 MP) được tự thu nhỏ về 16 MP khi mở. Ảnh sau khi phóng tối đa 40 MP: đầu vào tới 10 MP với ×2, 4,4 MP với ×3, 2,5 MP với ×4; ảnh lớn hơn thì dùng <b>Cắt vùng</b>. <b>Vừa 4K</b> đưa cạnh dài về đúng 3840 px, dùng được cho ảnh có cạnh dài từ 960 đến 3839 px. Chi tiết hoàn toàn thiếu trong tệp nguồn không thể được xác minh hay khôi phục đúng nguyên trạng.</p>
 </dialog>
-<dialog id="vGuide"><div class="between"><h2>Dùng tab Video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
+<dialog id="vGuide"><div class="between"><h2>Dùng tab Video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
 <ol>
 <li><b>Chọn video</b> hoặc kéo thả tệp MP4, MOV, MKV, WebM, AVI. Video quay dọc, HDR của iPhone và tốc độ khung thay đổi được tự chuẩn hóa. Tệp nằm trong thư mục tạm trên máy và được xóa khi tắt ứng dụng.</li>
 <li><b>Chọn đoạn cần xử lý</b> bằng Bắt đầu và Độ dài: kéo thanh, gõ số như <b>1:30</b>, hoặc bấm <b>Cả video</b>. Tối đa 10 phút mỗi lần. Khung xem chỉ phát đúng đoạn đó. Nên thử vài giây trước, rồi xem dòng ước tính trước khi chạy đoạn dài: 1 phút video 1280 × 720 phóng ×2 có thể mất gần nửa giờ.</li>
@@ -222,15 +251,15 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <p><b>Giới hạn:</b> tệp dưới 512 MiB, kết quả tối đa 4K (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps. Chỗ đã cháy trắng hoặc đen kịt thì khử nhấp nháy không lấy lại được chi tiết; sọc sáng tối đứng yên một chỗ thì vẫn còn. Chỉ bật khử nhấp nháy khi video thật sự nhấp nháy. Kết quả là MP4 H.264, giữ âm thanh của đoạn đã chọn.</p>
 <p><b>Khi chạy đoạn dài:</b> giữ tab này mở; đóng tab là dừng. Tab Ảnh phải đợi tới khi xong. Chỉ kết quả mới nhất được giữ trong thư mục tạm, nên hãy tải về trước khi tắt ứng dụng. Ổ đĩa sắp đầy thì tool không chạy, hoặc dừng giữa chừng.</p>
 </dialog>
-<dialog id="vReport"><div class="between"><h2>Kết quả đo video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
+<dialog id="vReport"><div class="between"><h2>Kết quả đo video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
 <p id="vProtocol"></p><div id="vTableWrap"><table><thead><tr><th>Phương pháp</th><th>PSNR (dB) ↑</th><th>SSIM ↑</th><th>Nhấp nháy ↓</th></tr></thead><tbody id="vRows"></tbody></table></div>
 <p class="muted">PSNR và SSIM càng cao càng gần bản chuẩn. Nhấp nháy tính bằng mức xám, càng thấp càng ổn định theo thời gian. Đo trước khi nén kết quả thành MP4.</p>
-<a id="vCsv" class="btn" download="sr-lab-video.csv"><svg><use href="#save"/></svg>Tải CSV</a>
+<a id="vCsv" class="btn" download="sr-lab-video.csv"><svg><use href="#i-save"/></svg>Tải CSV</a>
 </dialog>
-<dialog id="report"><div class="between"><h2>Kết quả kiểm định</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#close"/></svg></button></div>
+<dialog id="report"><div class="between"><h2>Kết quả kiểm định</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
 <p id="protocol"></p><p id="stats"></p><div id="tableWrap"><table><thead><tr><th>Phương pháp</th><th>PSNR (dB)</th><th>SSIM</th><th>ms</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="muted">Điểm cao hơn nghĩa là kênh độ sáng Y′ gần ảnh tham chiếu hơn trong phép thử này, không nhất thiết đẹp hơn. ∞: trùng khớp hoàn toàn. Dấu —: không đủ dữ liệu. Thời gian chỉ để tham khảo.</p>
-<a id="csv" class="btn" download="sr-lab-benchmark.csv"><svg><use href="#save"/></svg>Tải CSV</a>
+<a id="csv" class="btn" download="sr-lab-benchmark.csv"><svg><use href="#i-save"/></svg>Tải CSV</a>
 </dialog>
 <script src="/main.js"></script>
 <script src="/phone.js"></script>

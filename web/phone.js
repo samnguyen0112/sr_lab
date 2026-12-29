@@ -33,7 +33,6 @@ const views={
   moves:{info:["vResultMeta"],status:["vAlert"],extra:["vPair","vSpeed","vSample","vSampleLight"],actions:["vChoose","vRun","vDownload"]}
  }
 };
-const icon=path=>'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
 
 // --- Layout ---------------------------------------------------------------
 for(const view of Object.values(views)){
@@ -42,9 +41,9 @@ for(const view of Object.values(views)){
  const see=box("see"),dock=view.dock=box("dock","nav"),status=box("notes"),actions=box("actions"),extra=box("others");
  // Beside the name: hold for the original, back to the whole picture, full screen.
  const hold=view.hold=make("button"),fits=view.fits=make("button"),full=make("button"),leave=box("leave","button");
- hold.innerHTML=icon("M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z");hold.title="Giữ để xem "+view.what+" gốc";
- full.innerHTML=icon("M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5");full.title="Xem toàn màn hình";
- leave.innerHTML='<svg><use href="#close"/></svg>';leave.title="Thoát toàn màn hình";
+ hold.innerHTML=icon("eye");hold.title="Giữ để xem "+view.what+" gốc";
+ full.innerHTML=icon("full");full.title="Xem toàn màn hình";
+ leave.innerHTML=icon("close");leave.title="Thoát toàn màn hình";
  for(const b of [hold,full,leave])b.setAttribute("aria-label",b.title);
  hold.onpointerdown=e=>{hold.setPointerCapture(e.pointerId);peek(view,true)};
  hold.onlostpointercapture=()=>peek(view,false);

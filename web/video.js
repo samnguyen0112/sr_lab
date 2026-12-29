@@ -5,6 +5,7 @@ const vMethods={
  vsr_frame:["AI từng khung","Real-ESRGAN","Phóng riêng từng khung như ảnh tĩnh. Nét tương đương nhưng chi tiết dễ rung."],
  vsr_bicubic:["Bicubic","Nội suy · mốc","Chỉ nội suy, không thêm chi tiết. Rất nhanh, dùng làm mốc so sánh."]
 };
+const vIcons={vsr_fusion:"frames",vsr_frame:"spark",vsr_bicubic:"steps"};
 const vName=id=>id==="original"?"Video gốc":id==="deflicker"?"Khử nhấp nháy":vMethods[id][0];
 const vNew=()=>({chosen:["vsr_fusion"],multi:false,scale:2});
 const v={...vNew(),clip:null,sample:false,outputs:null,view:"source",active:null,zoom:0,frame:0,playing:false,
@@ -19,7 +20,7 @@ const vStart=()=>+$("vStart").value,vLength=()=>+$("vLength").value;
 const vSpan=()=>Math.min(vLength(),v.clip.duration-vStart()); // the last tenth may reach past the end
 const usesAI=()=>v.scale>1&&v.chosen.some(id=>id!=="vsr_bicubic");
 const steady=()=>v.scale===1||$("vLight").checked;
-function vNotify(msg){$("vNotice").hidden=!msg;$("vNoticeText").textContent=msg||"";if(msg)$("vNotice").scrollIntoView({block:"nearest"})}
+const vNotify=(msg,kind)=>tell($("vNotice"),msg,kind);
 $("vDismiss").onclick=()=>vNotify();
 
 // --- Tabs ---------------------------------------------------------------
@@ -129,7 +130,7 @@ function vPause(){
  if(!v.playing)return;
  turn++;v.playing=false;for(const el of [vBack,vFront])el.pause();playIcon();if(v.clip)seek(v.frame);
 }
-function playIcon(){$("vPlayIcon").setAttribute("href",v.playing?"#pause":"#play");$("vPlay").setAttribute("aria-label",v.playing?"Tạm dừng":"Phát");$("vPlay").title=v.playing?"Tạm dừng (phím cách)":"Phát (phím cách)"}
+function playIcon(){$("vPlayIcon").setAttribute("href",v.playing?"#i-pause":"#i-play");$("vPlay").setAttribute("aria-label",v.playing?"Tạm dừng":"Phát");$("vPlay").title=v.playing?"Tạm dừng (phím cách)":"Phát (phím cách)"}
 $("vPlay").onclick=()=>v.playing?vPause():vPlay();
 $("vPrev").onclick=()=>{const n=v.frame-1;vPause();seek(n)};
 $("vNext").onclick=()=>{const n=v.frame+1;vPause();seek(n)};
@@ -226,12 +227,13 @@ function vUpdate(){
  $("vAlert").hidden=!(vTooBig()||image||zero);
  $("vAlert").textContent=vTooBig()?(same?"Video quá lớn. Kết quả tối đa là 4K (3840 × 2160 px).":"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px."):image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
  const how=make("span",same||v.multi?"":" bằng "+vMethods[v.chosen[0]][0]);how.className="far";
+ $("vRunIcon").setAttribute("href","#i-"+(same?"sun":v.multi?"layers":vIcons[v.chosen[0]]||"frames"));
  $("vRunLabel").replaceChildren(same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale,how);
  $("vRun").disabled=busy||!c||vTooBig()||image||!same&&v.multi&&n<2;
  $("vBench").disabled=busy||!c||image;
  $("vBenchInfo").textContent=same?"Lấy tối đa 48 khung"+(v.sample?" bản sạch của clip mẫu":" từ điểm bắt đầu")+" làm chuẩn, giả lập đèn nhấp nháy rồi khử. Nên chọn video có ánh sáng ổn định.":steady()?"Phép đo này chỉ đo phần phóng. Muốn đo khử nhấp nháy, chọn Giữ 1×.":v.sample?"Dùng bản sạch của clip mẫu làm chuẩn.":"Lấy tối đa 24 khung từ điểm bắt đầu làm chuẩn, làm xấu rồi phóng lại. Nên chọn video nét.";
  for(const id of ["vPlay","vPrev","vNext","vTimeline","vSpeed","vMute"])$(id).disabled=!c||id==="vPlay"&&!v.playable&&!showing();
- $("vMute").hidden=!c?.audio;$("vMuteIcon").setAttribute("href",v.sound?"#sound":"#mute");
+ $("vMute").hidden=!c?.audio;$("vMuteIcon").setAttribute("href",v.sound?"#i-sound":"#i-mute");
  $("vMute").setAttribute("aria-label",v.sound?"Tắt tiếng":"Bật tiếng");$("vMute").title=v.sound?"Tắt tiếng":"Bật tiếng";
  $("vSample").hidden=v.sample==="plain";$("vSampleLight").hidden=v.sample==="light";
  $("vTabNote").textContent=v.job?(v.percent==null?" · …":" · "+v.percent+"%"):"";
@@ -239,7 +241,7 @@ function vUpdate(){
 }
 for(const [id,[name,family,text]] of Object.entries(vMethods)){
  const b=make("button");b.className="method";b.dataset.method=id;b.title=text;
- b.innerHTML='<span class="mark"><svg><use href="#ok"/></svg></span>';b.append(make("span",name),make("b",family));
+ b.innerHTML='<span class="mark">'+icon("ok")+'</span>'+icon(vIcons[id]);b.append(make("span",name),make("b",family));
  b.onclick=()=>{v.chosen=v.multi?(v.chosen.includes(id)?v.chosen.filter(m=>m!==id):[...v.chosen,id]):[id];vUpdate()};
  $("vMethods").append(b);
 }
@@ -336,7 +338,7 @@ async function follow(id,label){
   if(r.status===404)throw Error("SR Lab đã được mở lại nên lượt chạy này không còn. Hãy mở lại video rồi chạy lại.");
   if(!r.ok)await answer(r);
   if(s.state==="done")return s.result;
-  if(s.state!=="running")throw Error(s.error);
+  if(s.state!=="running")throw Object.assign(Error(s.error),{stopped:s.state==="cancelled"});
   if(!s.total||!s.done)continue;
   const now=performance.now(),measuring=s.stage<s.stages;
   if(s.stage!==part){part=s.stage;first=null}
@@ -359,7 +361,7 @@ async function vWork(path,values,label,finish,going){
   mine(); // not before: a refused run must not take the place of the one going on
   const result=await follow(id,label);
   v.job=null;await display(()=>finish(result,id));if(path==="run")keepDone();
- }catch(e){vNotify(vError(e));if(keep.note?.job===id&&!(e instanceof TypeError||e.page))keepForget()}
+ }catch(e){vNotify(vError(e),e.stopped?"info":"error");if(keep.note?.job===id&&!(e instanceof TypeError||e.page))keepForget()}
  finally{light(false);v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate();update()}
 }
 const vShow=(scale,ordered)=>async(r,id)=>{
@@ -390,7 +392,7 @@ async function recallVideo(n){
  for(let tries=1;!r;tries++){ // the phone may need a moment to connect again
   r=await reach("/api/video/job/"+n.job,{signal:AbortSignal.timeout?.(8000)}).catch(()=>null);
   if(!r&&tries>12)return "Chưa kết nối được SR Lab. Video của lượt trước vẫn được nhớ, hãy tải lại trang khi có mạng.";
-  if(!r){notify("Đang nối lại với SR Lab…");await pause(1500)}
+  if(!r){notify("Đang nối lại với SR Lab…","info");await pause(1500)}
  }
  notify();
  const s=r.ok?await r.json():null;

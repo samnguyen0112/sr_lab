@@ -24,6 +24,9 @@ const methods={
  sr_lanczos:["Lanczos","Nội suy","Nội suy 8×8 điểm lân cận. Nét hơn bicubic một chút, không thêm chi tiết mới."],
  sr_bicubic:["Bicubic","Nội suy · mốc","Nội suy 4×4 điểm lân cận. Mốc so sánh chuẩn khi đánh giá Super Resolution."]
 };
+const methodIcons={auto:"wand",learned:"spark",portrait:"person",landscape:"hills",phone:"phone",shadows:"half",tone:"sun",letters:"text",
+ denoise:"grain",ml_denoise:"dots",deblock:"blocks",jpeg_ai:"grid",deblur:"focus",detail:"edges",restore:"layers",photo:"leaf",face:"face",
+ sr_ai:"spark",sr_text:"text",sr_lanczos:"curve",sr_bicubic:"steps"};
 const srMethods=["sr_ai","sr_text","sr_lanczos","sr_bicubic"],MAX_OUTPUT=40000000,SCREEN=3840;
 const degradations={
  restore:[["noise","Nhiễu hạt"],["jpeg","Nén JPEG"],["blur","Mờ mềm"],["motion","Rung có hướng"],["mixed","Hỗn hợp"]],
@@ -68,6 +71,7 @@ function sizeProblem(){
 }
 const settings=()=>({scale:state.scale,strength:+$("strength").value/100,film:+$("filmAmount").value/100,denoise:state.denoiseAuto?"auto":+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0,...(upscaling()?{first:$("first").value,first_strength:+$("firstStrength").value/100}:{})});
 const make=(tag,txt)=>{const node=document.createElement(tag);if(txt!=null)node.textContent=txt;return node};
+const icon=name=>'<svg><use href="#i-'+name+'"/></svg>'; // drawn in index.html
 // Phones: smaller files, and a share sheet that can save to the photo library. Sharing needs HTTPS.
 const touch=matchMedia("(pointer:coarse)").matches;
 const canShare=touch&&!!navigator.canShare?.({files:[new File(["0"],"a.jpg",{type:"image/jpeg"})]});
@@ -80,7 +84,12 @@ const bytes=n=>n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFix
 const ms=n=>n>=1000?(n/1000).toFixed(2)+" s":n.toFixed(1)+" ms";
 const pressed=(node,value)=>node.setAttribute("aria-pressed",String(value));
 const busy=()=>!!state.job||state.reading||state.analyzing;
-function notify(msg){$("notice").hidden=!msg;$("noticeText").textContent=msg||"";if(msg)$("notice").scrollIntoView({block:"nearest"})}
+function tell(box,msg,kind="error"){
+ // "info": something happened as asked. "warn": worth knowing before going on. "error": it did not work.
+ box.dataset.kind=kind;box.setAttribute("role",kind==="error"?"alert":"status");box.querySelector("use").setAttribute("href","#i-"+kind);
+ box.hidden=!msg;box.querySelector("span").textContent=msg||"";if(msg)box.scrollIntoView({block:"nearest"});
+}
+const notify=(msg,kind)=>tell($("notice"),msg,kind);
 $("dismiss").onclick=()=>notify();
 all("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 async function sampleFile(){
@@ -216,6 +225,7 @@ function update(){
  if(state.denoiseAuto)$("denoiseValue").value="";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
+ $("runIcon").setAttribute("href","#i-"+(state.multi?"layers":methodIcons[state.chosen[0]]||"wand"));
  $("runLabel").textContent=batch.items.length&&!state.multi?(phone.matches?"Thử ảnh này":"Thử trên ảnh đang xem"):state.multi?"So sánh "+n+(phone.matches?" cách":" phương pháp"):({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
  $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":state.source.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
  all("#photoTab aside button,#photoTab aside input,#photoTab aside select,#areaBar button,#areaBar input,#cropBar button,#open,#choose,#toggleSample,#goBack,#tip button").forEach(el=>el.disabled=busy());
@@ -260,7 +270,7 @@ async function load(file,force,from){
   if(w*h>16000000||Math.max(w,h)>16000){
    const before=dims(w,h);shrink=true;
    [w,h]=w*h>25000000?await preview():sizeFor(w,h); // the screen copy also spares the phone's memory
-   notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.");
+   notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.","warn");
   }
   if(!force&&keep.note?.kind!=="video")keepForget(); // a video goes on while photos are looked at
   if(state.source)URL.revokeObjectURL(state.source.url);
@@ -289,7 +299,7 @@ document.addEventListener("dragleave",()=>{depth=Math.max(0,depth-1);if(!depth)v
 document.addEventListener("drop",e=>{e.preventDefault();depth=0;veil(false);openFiles(e.dataTransfer.files)});
 for(const [id,[name,family]] of Object.entries(methods)){
  const b=make("button");b.className="method";b.dataset.method=id;b.title=methods[id][2];
- b.innerHTML='<span class="mark"><svg><use href="#ok"/></svg></span>';
+ b.innerHTML='<span class="mark">'+icon("ok")+'</span>'+icon(methodIcons[id]);
  b.append(make("span",name),make("b",family));
  b.onclick=()=>{
   if(state.multi)state.chosen=state.chosen.includes(id)?state.chosen.filter(m=>m!==id):[...state.chosen,id];else state.chosen=[id];
@@ -357,7 +367,7 @@ function pair(a,b){
  $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+"."+type.toLowerCase();
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
  $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":"")+levelNote(active)+(active.detail?" → "+active.detail:"")+(active.faces===0?" · không thấy khuôn mặt phù hợp":active.faces>0?" · "+active.faces+" khuôn mặt":"")+(active.film?" → Hạt phim "+active.film+"%":"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
- if(active.faces===0)notify(NO_FACE);else if($("noticeText").textContent===NO_FACE)notify();
+ if(active.faces===0)notify(NO_FACE,"info");else if($("noticeText").textContent===NO_FACE)notify();
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
  // Auto only polishes a photo without a clear fault. Say so, or it looks as if nothing ran.
  const little=state.active==="auto"&&presets.has(active.picked)&&active.changed!=null&&active.changed<(active.picked==="tone"?LITTLE_TONE:LITTLE),double=state.source&&input().w*input().h*4<=MAX_OUTPUT;
@@ -395,7 +405,8 @@ $("share").onclick=async()=>{
   if(!item.blob){const r=await fetch(item.url);if(!r.ok)throw Error(r.status);item.blob=await r.blob()}
   await navigator.share({files:[new File([item.blob],name,{type:item.blob.type})]});
  }catch(e){
-  if(e.name!=="AbortError")notify(e.name==="NotAllowedError"?"Ảnh đã sẵn sàng. Bấm Chia sẻ lần nữa.":"Không chia sẻ được ảnh này. Hãy dùng nút Tải.");
+  if(e.name==="NotAllowedError")notify("Ảnh đã sẵn sàng. Bấm Chia sẻ lần nữa.","info");
+  else if(e.name!=="AbortError")notify("Không chia sẻ được ảnh này. Hãy dùng nút Tải.");
   if(!["AbortError","NotAllowedError"].includes(e.name))document.documentElement.classList.remove("byshare");
  }
 };
@@ -600,7 +611,7 @@ async function run(benchmark){
    if(phone.matches)openPanel(views.photo,"");
    else if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});
   }
- }catch(e){notify(signal.aborted?"Đã dừng xử lý.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
+ }catch(e){if(signal.aborted)notify("Đã dừng xử lý.","info");else notify(e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
  finally{if(!benchmark)keepDone();light(false);track();state.job=null;$("progress").hidden=true;update();vUpdate()}
 }
 $("run").onclick=()=>run(false);$("bench").onclick=()=>run(true);$("cancel").onclick=()=>{stopServer();state.job?.abort()};
@@ -621,4 +632,4 @@ const shared=sharedFiles().catch(()=>[]).then(async files=>{if(files.length){con
 sampleFile().then(async file=>{sample=file;await shared;if(!state.source&&!state.reading)await load(file);else update()}).catch(()=>{
  $("toggleSample").hidden=true;
  if(!state.source)$("hint").textContent="Chọn ảnh để bắt đầu. Ảnh mẫu NASA chưa được nạp.";
-}).finally(async()=>{const said=lost?"Chưa nhận được ảnh chia sẻ. Hãy chia sẻ lại lần nữa.":await shared;if(said)notify(said)})});
+}).finally(async()=>{const said=lost?"Chưa nhận được ảnh chia sẻ. Hãy chia sẻ lại lần nữa.":await shared;if(said)notify(said,"warn")})});
