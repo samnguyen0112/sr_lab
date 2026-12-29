@@ -8,7 +8,7 @@ const sameFile=(a,b)=>a.name===b.name&&a.size===b.size&&a.lastModified===b.lastM
 const android=/Android/.test(navigator.userAgent),toPhone=remote&&touch&&(android||canShare);
 const SHARE_BYTES=200*1048576; // Safari holds all it shares in memory
 // A saved result counts only while the settings that made it are still selected.
-const batchKey=()=>JSON.stringify([state.chosen,settings(),$("format").value]);
+const batchKey=()=>JSON.stringify([Object.keys(methods).filter(m=>state.chosen.includes(m)),settings(),$("format").value]);
 const batchState=(item,key)=>item.running?"run":item.saved?.key===key?"done":item.error?.key===key?"error":"wait";
 
 function openFiles(list){
@@ -79,7 +79,7 @@ function batchUpdate(){
  $("batchKeep").hidden=!waiting.length;$("batchKeep").disabled=!!batch.fetching;
  $("batchKeep").textContent=batch.fetching?"Đang tải về "+ready+"/"+group.length:ready<group.length?"Tải về lại":"Lưu "+(group.length<waiting.length?group.length+"/":"")+waiting.length+" ảnh";
  // The second part, where the files are, is left out on a phone.
- const note=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":state.multi?"Chọn Đơn lẻ trong Thiết lập để xử lý cả danh sách.":toPhone&&batch.folder&&(batch.running||count.done)?[(batch.running?"Giữ trang này mở tới khi xong.":batch.fetching?"Đang đưa ảnh từ máy tính về máy này. Giữ trang mở.":!waiting.length?"Đã đưa ảnh về máy này.":ready<group.length?"Chưa tải đủ ảnh từ máy tính.":android?"Bấm Lưu để tải ảnh vào mục Tải về.":"Bấm Lưu rồi chọn Lưu hình ảnh trong bảng hiện ra."+(group.length<waiting.length?" Ảnh nặng nên được chia thành nhiều lần.":"")),"Máy tính cũng giữ một bản trong "+batch.folder.path+"."]
+ const note=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":state.multi?"Tắt So sánh nhiều cách để xử lý cả danh sách.":toPhone&&batch.folder&&(batch.running||count.done)?[(batch.running?"Giữ trang này mở tới khi xong.":batch.fetching?"Đang đưa ảnh từ máy tính về máy này. Giữ trang mở.":!waiting.length?"Đã đưa ảnh về máy này.":ready<group.length?"Chưa tải đủ ảnh từ máy tính.":android?"Bấm Lưu để tải ảnh vào mục Tải về.":"Bấm Lưu rồi chọn Lưu hình ảnh trong bảng hiện ra."+(group.length<waiting.length?" Ảnh nặng nên được chia thành nhiều lần.":"")),"Máy tính cũng giữ một bản trong "+batch.folder.path+"."]
   :batch.folder&&!toPhone?"Đã lưu vào "+batch.folder.path+(remote?" trên máy tính. Bấm tên ảnh để xem rồi tải về máy này.":""):["Mọi ảnh dùng chung Thiết lập đang chọn.","Kết quả tự lưu vào "+(batch.root||"thư mục SR Lab trong Tải xuống")+(remote?" trên máy tính":"")+", ảnh gốc giữ nguyên."+(toPhone?" Xong cả lượt thì bấm Lưu để đưa về máy này.":"")];
  const [short,far]=[note].flat(),rest=make("span",far?" "+far:"");rest.className="far";$("batchNote").replaceChildren(short,rest);
 }
@@ -142,7 +142,7 @@ async function runBatch(){
  try{
   for(const [n,item] of todo.entries()){
    item.running=true;keepStep(item.id);update();
-   const box=$("batchList"),top=item.row.offsetTop-box.offsetTop;
+   const box=$("batchList"),top=item.row.offsetTop; // from the top of the list
    if(phone.matches)item.row.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});
    else if(top<box.scrollTop||top+item.row.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=top-box.clientHeight/2;
    track("Ảnh "+(n+1)+"/"+todo.length+" · "+methods[method][0],false);

@@ -41,7 +41,7 @@ function cropClear(){Object.assign(crop,{on:false,box:null,drag:null})}
 function cropMode(on){
  if(busy()||crop.on===on||on&&!cropReady())return;
  crop.on=on;if(on){area.on=false;crop.box??=cropStart()}
- cropForget();parameterChange();
+ cropForget();startOver();
 }
 function cropShow(img,original){
  // Beside a result, the original shows only what was inside the frame.

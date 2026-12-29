@@ -1,20 +1,21 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const all=selector=>Array.from(document.querySelectorAll(selector));
+// In the order in which the page shows them.
 const methods={
- auto:["Tự động","Chọn cách xử lý","Ước lượng dấu hiệu thiếu sáng, nhiễu, nhòe, rung tay và nén để chọn cách xử lý. Soi lại ở 100%, vì gợi ý có thể nhầm."],
+ auto:["Tự động","Đo ảnh rồi chọn cách phù hợp","Ước lượng dấu hiệu thiếu sáng, nhiễu, nhòe, rung tay và nén để chọn cách xử lý. Soi lại ở 100%, vì gợi ý có thể nhầm."],
  learned:["Phục hồi AI","Real-ESRGAN 1×","Thử khi ảnh nhỏ có nhiều lỗi nhẹ như nhiễu, nén hoặc nhòe. Mô hình chỉ tạo hiệu chỉnh ở 1×; hãy soi chữ, tóc và họa tiết ở 100% vì chi tiết có thể sai."],
+ ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu."],
+ deblur:["Khử mờ","Mờ mềm / rung","Làm rõ cạnh theo dạng mờ bạn ước lượng. Chỉnh từng bước nhỏ để tránh viền sáng."],
+ jpeg_ai:["Giảm nén AI","DnCNN-3","Giảm vết ô vuông và viền do nén JPEG bằng mô hình DnCNN-3. Dùng trên ảnh đã nén, không nhằm đổi dung lượng tệp."],
+ shadows:["Nâng vùng tối","Mặt & vùng tối","Làm sáng mặt và chỗ tối, giữ nguyên vùng đang sáng. Nếu ảnh có hạt thì khử hạt trước, vừa đủ để hạt không lộ ra. Giảm độ mạnh nếu ảnh nhạt đi."],
+ letters:["Làm rõ chữ mờ","Màn hình, bảng, giấy","Dùng cho ảnh chụp chữ bị mờ hoặc phóng số. Tách các nét dính nhau, bỏ quầng sáng. Không dùng cho ảnh người, cảnh. Nét đã dính hẳn thì không lấy lại được: đừng dựa vào kết quả để đọc số hay tên."],
+ tone:["Sáng & màu","Ảnh sáng, tươi hơn","Chỉnh sáng, tương phản và màu theo từng ảnh, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên."],
  portrait:["Chân dung","Giữ kết cấu da","Giảm nhiễu nhẹ và làm rõ nét vừa phải, không tái tạo khuôn mặt. Kiểm tra chi tiết da ở 100%."],
  landscape:["Phong cảnh","Kết cấu & đường nét","Làm rõ đường viền và kết cấu. Hạ độ mạnh nếu thấy viền sáng hoặc bầu trời bị lộ nhiễu."],
  phone:["Ảnh điện thoại","Nhiễu & nén","Giảm nhiễu và vết nén nhẹ. Hữu ích khi ảnh đã qua xử lý hoặc lưu qua ứng dụng chat."],
- shadows:["Nâng vùng tối","Mặt & vùng tối","Làm sáng mặt và chỗ tối, giữ nguyên vùng đang sáng. Nếu ảnh có hạt thì khử hạt trước, vừa đủ để hạt không lộ ra. Giảm độ mạnh nếu ảnh nhạt đi."],
- tone:["Sáng & màu","Ảnh sáng, tươi hơn","Chỉnh sáng, tương phản và màu theo từng ảnh, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên."],
- letters:["Làm rõ chữ mờ","Màn hình, bảng, giấy","Dùng cho ảnh chụp chữ bị mờ hoặc phóng số. Tách các nét dính nhau, bỏ quầng sáng. Không dùng cho ảnh người, cảnh. Nét đã dính hẳn thì không lấy lại được: đừng dựa vào kết quả để đọc số hay tên."],
  denoise:["Khử nhiễu","Non-local Means","Làm dịu hạt và đốm màu bằng các vùng ảnh tương tự. Giảm độ mạnh nếu mất kết cấu nhỏ."],
- ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu."],
  deblock:["Giảm lỗi JPEG","Vết ô vuông","Xử lý ranh giới khối nén. Khi không phát hiện lưới JPEG rõ ràng, kết quả có thể không đổi."],
- jpeg_ai:["Giảm nén AI","DnCNN-3","Giảm vết ô vuông và viền do nén JPEG bằng mô hình DnCNN-3. Dùng trên ảnh đã nén, không nhằm đổi dung lượng tệp."],
- deblur:["Khử mờ","Mờ mềm / rung","Làm rõ cạnh theo dạng mờ bạn ước lượng. Chỉnh từng bước nhỏ để tránh viền sáng."],
  detail:["Tăng chi tiết 1×","Lai có kiểm soát","Làm rõ chi tiết có sẵn và tiết chế khi ảnh nhiều nhiễu hoặc nén. Không dựng lại chi tiết đã mất."],
  restore:["Phục hồi kết hợp","Nhiều lỗi","Giảm lỗi JPEG, khử nhiễu rồi khử mờ. Dùng khi ảnh có nhiều lỗi cùng lúc."],
  photo:["Ảnh tự nhiên","Sáng · màu · nét","Chỉnh nhẹ độ sáng, màu và cạnh. Không thay thế khử mờ hoặc phục hồi chi tiết đã mất."],
@@ -32,7 +33,8 @@ const degradations={
  restore:[["noise","Nhiễu hạt"],["jpeg","Nén JPEG"],["blur","Mờ mềm"],["motion","Rung có hướng"],["mixed","Hỗn hợp"]],
  upscale:[["sr_clean","Chỉ thu nhỏ"],["sr_phone","Thu nhỏ + mờ, nhiễu, JPEG"]]
 };
-const presets=new Set(["auto","learned","shadows","tone","letters","portrait","landscape","phone"]);
+const presets=new Set(["auto","learned","ml_denoise","deblur","jpeg_ai","shadows","letters","tone","portrait"]); // always in sight, the rest is folded up
+const gentle=new Set(["learned","shadows","tone","letters","portrait","landscape","phone"]); // Auto may only polish with these
 const excludeBenchmark=new Set(["auto","shadows","tone","letters","portrait","landscape","phone","photo","detail","face"]);
 const defaults=["learned","deblur","restore"];
 const useCaseDefault=["auto"];
@@ -81,9 +83,20 @@ $("share").hidden=!canShare;
 const baseName=()=>state.source?.origin?"Bước trước":"Ảnh gốc";
 const dims=(w,h)=>w+" × "+h;
 const bytes=n=>n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB";
-const ms=n=>n>=1000?(n/1000).toFixed(2)+" s":n.toFixed(1)+" ms";
+const took=n=>n>=60000?comma(n/60000)+" phút":n<100?"dưới 0,1 giây":comma(n/1000)+" giây";
 const pressed=(node,value)=>node.setAttribute("aria-pressed",String(value));
 const busy=()=>!!state.job||state.reading||state.analyzing;
+// The result on screen was made with other settings than the ones now chosen.
+const stale=()=>!!state.active&&state.outputs.get(state.active).key!==batchKey();
+// A folded part of the settings. On a phone its contents are always there (style.css).
+function unfold(part,on){part.classList.toggle("open",on);part.firstElementChild.setAttribute("aria-expanded",String(on))}
+all(".fold>.head").forEach(b=>b.onclick=()=>unfold(b.parentElement,b.getAttribute("aria-expanded")!=="true"));
+// The desktop's button for the whole original; on a touch screen a finger is held instead (phone.js).
+function peekButton(stage,button,sides){
+ button.onclick=()=>{const on=!stage.dataset.peek;stage.dataset.peek=on?(sides()[1]==="original"?"right":"left"):"";pressed(button,on)};
+ return ()=>{stage.dataset.peek="";pressed(button,false);button.disabled=!sides().includes("original")};
+}
+const unpeek=peekButton($("stage"),$("peek"),()=>[$("before").value,$("after").value]);
 function tell(box,msg,kind="error"){
  // "info": something happened as asked. "warn": worth knowing before going on. "error": it did not work.
  box.dataset.kind=kind;box.setAttribute("role",kind==="error"?"alert":"status");box.querySelector("use").setAttribute("href","#i-"+kind);
@@ -114,12 +127,12 @@ async function sampleFile(){
 function releaseResults(){
  for(const value of state.outputs.values())URL.revokeObjectURL(value.url);
  state.outputs.clear();state.active=null;
- $("badges").hidden=$("splitbox").hidden=$("results").hidden=$("comparebar").hidden=$("tip").hidden=$("front").hidden=$("line").hidden=$("split").hidden=true;
+ $("badges").hidden=$("splitbox").hidden=$("results").hidden=$("comparebar").hidden=$("tip").hidden=$("front").hidden=$("line").hidden=$("split").hidden=true;unpeek();
  $("idle").hidden=false;$("leftImg").removeAttribute("src");$("download").removeAttribute("href");
  $("split").value=500;splitMoved();
  if(state.source){
   displayImage($("rightImg"),"original");
-  $("hint").textContent=isDemo()?(state.source.file===sample?"Mẫu NASA có thêm nhiễu mô phỏng. Thử Khử nhiễu AI trong Công cụ nâng cao rồi kéo vạch để so sánh.":"Đây là bản mẫu sạch để kiểm định. Chuyển qua bản nhiễu để thử khử nhiễu trực tiếp."):"PNG, JPG, HEIC, WebP hoặc BMP tĩnh. Chọn Giữ 1× để phục hồi, hoặc một mức phóng để tăng số điểm ảnh.";
+  $("hint").textContent=isDemo()?(state.source.file===sample?"Mẫu NASA có thêm nhiễu mô phỏng. Thử Khử nhiễu AI rồi kéo vạch để so sánh.":"Đây là bản mẫu sạch để kiểm định. Chuyển qua bản nhiễu để thử khử nhiễu trực tiếp."):"PNG, JPG, HEIC, WebP hoặc BMP tĩnh. Chọn Giữ 1× để phục hồi, hoặc một mức phóng để tăng số điểm ảnh.";
  }
  fit();
 }
@@ -207,10 +220,12 @@ function update(){
  pressed($("denoiseAuto"),state.denoiseAuto);$("denoiseWrap").classList.toggle("auto",state.denoiseAuto);
  $("denoiseNote").textContent=(state.multi?"Chỉ dùng cho "+methods[denoised()][0]+". ":"")+(state.denoiseAuto?(upscaling()&&s&&factor(s)>2?"Phóng trên ×2 thì luôn chọn 100%, vì cho kết quả sát ảnh thật hơn.":"Đo hạt, độ mờ và vân của từng ảnh rồi chọn mức.")+" Kéo thanh để tự chỉnh.":upscaling()?"Ảnh nhiều nhiễu: để 100%. Ảnh sạch mà lông, vải, cỏ bị mịn quá: kéo về 0–25%.":"Ảnh mờ, hoặc vừa nhiễu vừa nén: để 100%. Ảnh khá sạch hay chỉ bị nén JPEG: kéo về 0–25% để ít mất vân mờ.");
  $("denoiseWrap").hidden=!state.chosen.includes(denoised());
- pressed($("single"),!state.multi);pressed($("multi"),state.multi);
+ pressed($("multi"),state.multi);
  for(const area of ["methods","advancedMethods","srMethods"])$(area).classList.toggle("multi",state.multi);
  all("#photoTab .method").forEach(b=>pressed(b,state.chosen.includes(b.dataset.method)));
- $("advancedStatus").textContent=state.chosen.some(k=>!presets.has(k))?"· đã chọn":"";
+ const others=state.chosen.filter(k=>!presets.has(k)),film=+$("filmAmount").value;
+ $("advancedStatus").textContent=others.length===1?methods[others[0]][0]:others.length?others.length+" cách đang chọn":$("advancedMethods").children.length+" cách";
+ $("fileStatus").textContent=$("format").value.toUpperCase()+(film?" · hạt phim":"");
  $("recommend").hidden=state.multi||!upscaling()&&!state.chosen.includes("auto");
  $("analysis").textContent=state.analyzing?"Đang đọc đặc trưng ảnh…":(upscaling()?state.srAnalysis:state.analysis)||"Phân tích cục bộ, chưa thay đổi ảnh.";
  $("description").textContent=state.multi?"Chọn từ 2 cách. Mỗi cách xử lý riêng trên cùng ảnh gốc.":methods[state.chosen[0]][2];
@@ -221,14 +236,14 @@ function update(){
  $("gaussianParams").hidden=state.moving;$("motionParams").hidden=!state.moving;
  $("blurHelp").textContent=state.moving?"Đặt góc theo vệt nhòe: 0° ngang, 90° dọc. Thử vệt ngắn trước để hạn chế bóng đôi.":"Dùng khi cạnh mờ đều. Bắt đầu với 1,2 px. Nếu xuất hiện quầng sáng, giảm σ hoặc độ mạnh.";
  for(const k of ["strength","denoise","firstStrength"])$(k+"Value").value=$(k).value+"%";
- $("filmValue").value=+$("filmAmount").value?$("filmAmount").value+"%":"Tắt";
+ $("filmValue").value=film?film+"%":"Tắt";
  if(state.denoiseAuto)$("denoiseValue").value="";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
  $("runIcon").setAttribute("href","#i-"+(state.multi?"layers":methodIcons[state.chosen[0]]||"wand"));
  $("runLabel").textContent=batch.items.length&&!state.multi?(phone.matches?"Thử ảnh này":"Thử trên ảnh đang xem"):state.multi?"So sánh "+n+(phone.matches?" cách":" phương pháp"):({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
  $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":state.source.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
- all("#photoTab aside button,#photoTab aside input,#photoTab aside select,#areaBar button,#areaBar input,#cropBar button,#open,#choose,#toggleSample,#goBack,#tip button").forEach(el=>el.disabled=busy());
+ all("#photoTab aside button:not(.head),#photoTab aside input,#photoTab aside select,#areaBar button,#areaBar input,#cropBar button,#open,#choose,#toggleSample,#goBack,#tip button").forEach(el=>el.disabled=busy());
  $("toggleSample").hidden=!sample;
  const held=videoRunning();
  $("analyze").disabled=$("findMotion").disabled=busy()||held||!s;
@@ -240,7 +255,7 @@ function update(){
  $("degradation").disabled=$("bench").disabled;
  $("benchInfo").textContent=problem?"":tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. "+(cropActive()?"Vùng cắt":"Ảnh")+" hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(cropActive()?"vùng cắt":isDemo()?"mẫu sạch":"ảnh này")+" "+(s?times(factor(s)).slice(1)+" lần":"")+", phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc."+($("first").value?" Phép đo không gồm bước trước khi phóng.":""):(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.")+(areaActive()?" Phép đo tính trên cả ảnh.":cropActive()?" Chỉ đo trong vùng cắt.":"");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
- $("frameAlert").hidden=!zero&&!problem&&!held;
+ $("frameAlert").hidden=!zero&&!problem&&!held;$("staleNote").hidden=!stale();
  batchUpdate();areaUpdate();cropView();mapUpdate();viewUpdate(views.photo);
  $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":problem?problem:upscaling()?"Ở 0%, AI không được dùng. Phóng bằng AI cho kết quả như bicubic, Chữ & tài liệu chỉ nội suy rồi đối chiếu ảnh gốc.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
 }
@@ -308,11 +323,11 @@ for(const [id,[name,family]] of Object.entries(methods)){
  };
  $(srMethods.includes(id)?"srMethods":presets.has(id)?"methods":"advancedMethods").append(b);
 }
-$("single").onclick=()=>{if(state.multi){state.multi=false;state.chosen=[state.chosen[0]||"auto"];update()}};
-$("multi").onclick=()=>{if(!state.multi){
+$("multi").onclick=()=>{
+ if(state.multi){state.multi=false;state.chosen=[state.chosen[0]||"auto"];update();return}
  state.multi=true;if(upscaling()){state.chosen=[...srMethods];update();return}
- state.chosen=[...new Set([...state.chosen.filter(k=>k!=="auto"),...defaults])];$("degradation").value="mixed";$("advanced").open=true;update();
-}};
+ state.chosen=[...new Set([...state.chosen.filter(k=>k!=="auto"),...defaults])];$("degradation").value="mixed";unfold($("advanced"),true);update();
+};
 function fillDegradations(){
  $("degradation").replaceChildren(...degradations[upscaling()?"upscale":"restore"].map(([value,text])=>new Option(text,value)));
 }
@@ -325,10 +340,8 @@ function setScale(scale){
 }
 all("[data-scale]").forEach(b=>b.onclick=()=>setScale(+b.dataset.scale||b.dataset.scale));
 fillDegradations();
-function parameterChange(){
- if(state.outputs.size)releaseResults();
- notify();update();
-}
+function parameterChange(){notify();update()} // the result stays, marked as made before the change
+function startOver(){releaseResults();parameterChange()} // it would have another size or show another part of the photo
 function motionMode(moving){
  if(state.moving===moving)return;
  state.moving=moving;if(!upscaling())$("degradation").value=moving?"motion":"blur";parameterChange();
@@ -347,13 +360,13 @@ $("first").onchange=()=>{
 };
 $("reset").onclick=()=>{
  state.scale=1;fillDegradations();
- state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.denoiseAuto=true;state.analysis=state.srAnalysis=null;state.motionNote="";$("advanced").open=area.on=false;areaClear();cropClear();
+ state.chosen=[...useCaseDefault];state.multi=false;state.moving=false;state.denoiseAuto=true;state.analysis=state.srAnalysis=null;state.motionNote="";unfold($("advanced"),area.on=false);areaClear();cropClear();
  for(const [key,value] of Object.entries({strength:55,filmAmount:0,denoise:100,first:"auto",firstStrength:75,angle:0,motion:9,blur:1.2,degradation:"noise"}))$(key).value=value;
  notify();releaseResults();zoom(0);update();
 };
 function pair(a,b){
  $("before").value=a;$("after").value=b;
- $("badges").hidden=$("splitbox").hidden=false;
+ $("badges").hidden=$("splitbox").hidden=false;unpeek();
  for(const [node,id,other,side] of [[$("leftBadge"),a,b,"Trái"],[$("rightBadge"),b,a,"Phải"]]){
   node.dataset.kind=id==="original"?"before":other==="original"?"after":"method";
   node.replaceChildren(id==="original"?"Trước":other==="original"?"Sau":phone.matches?methods[id][0]:side,make("i"," · "+(id==="original"?baseName():methods[id][0])));
@@ -366,17 +379,19 @@ function pair(a,b){
  const type=(active.name?/\.jpg$/.test(active.name):active.blob.type==="image/jpeg")?"JPG":"PNG";$("downloadType").textContent=type;
  $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+"."+type.toLowerCase();
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
- $("resultMeta").textContent=(active.before?active.before+" → ":"")+name+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":"")+levelNote(active)+(active.detail?" → "+active.detail:"")+(active.faces===0?" · không thấy khuôn mặt phù hợp":active.faces>0?" · "+active.faces+" khuôn mặt":"")+(active.film?" → Hạt phim "+active.film+"%":"")+" · "+dims(active.w,active.h)+" px · "+bytes(active.size);
+ $("resultMeta").replaceChildren(make("b",(active.before?active.before+" → ":"")+(active.detail?"Tự động đã chọn "+active.detail:name)+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":""))," ",make("span",[
+  active.strength!=null&&"Mức "+Math.round(100*active.strength)+"%",active.level&&"khử nhiễu "+Math.round(100*active.level)+"%",active.noFirst&&"không cần bước trước khi phóng",
+  active.faces===0?"không thấy khuôn mặt phù hợp":active.faces>0&&active.faces+" khuôn mặt",active.film&&"hạt phim "+active.film+"%",
+  dims(active.w,active.h)+" px",bytes(active.size),took(active.ms)].filter(Boolean).join(" · ")));
  if(active.faces===0)notify(NO_FACE,"info");else if($("noticeText").textContent===NO_FACE)notify();
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
  // Auto only polishes a photo without a clear fault. Say so, or it looks as if nothing ran.
- const little=state.active==="auto"&&presets.has(active.picked)&&active.changed!=null&&active.changed<(active.picked==="tone"?LITTLE_TONE:LITTLE),double=state.source&&input().w*input().h*4<=MAX_OUTPUT;
+ const little=state.active==="auto"&&gentle.has(active.picked)&&active.changed!=null&&active.changed<(active.picked==="tone"?LITTLE_TONE:LITTLE),double=state.source&&input().w*input().h*4<=MAX_OUTPUT;
  $("tip").hidden=!little;$("tipSize").hidden=!double;
  if(little){
   const share=make("span",": "+(active.changed<.005?"gần như không điểm ảnh nào":"khoảng "+Math.round(100*active.changed)+"% ảnh")+" đổi đủ để mắt nhận ra");share.className="far";
   $("tip").firstChild.replaceChildren("Ảnh không có lỗi rõ nên Tự động chỉ chỉnh rất nhẹ",share,".");
  }
- $("hint").textContent=(upscaling()?(!active.before&&$("first").value==="auto"?"Tự động không thấy cần bước nào trước khi phóng. ":"")+"Ảnh gốc được trình duyệt kéo giãn để đặt cùng khung. ":"")+"Chọn 100% để soi chi tiết trên cùng khung hình. Kéo vạch để đối chiếu. "+(canShare?"Trên iPhone, bấm Chia sẻ rồi chọn Lưu hình ảnh để ảnh vào ứng dụng Ảnh.":active.name?"Ảnh này đã nằm trong thư mục kết quả"+(remote?" trên máy tính.":"."):"Tải "+type+" sẽ lưu ảnh "+name+".");
  fit();
  mapUpdate();
 }
@@ -388,11 +403,11 @@ function result(key){
  }
  $("chips").replaceChildren();
  for(const [id,item] of state.outputs){
-  const b=make("button",methods[id][0]);b.dataset.result=id;b.append(make("small",ms(item.ms)));
+  const b=make("button",methods[id][0]);b.dataset.result=id;b.append(make("small",took(item.ms)));
   b.onclick=()=>pair($("before").value===id?"original":$("before").value,id);
   $("chips").append(b);
  }
- $("results").hidden=$("comparebar").hidden=$("front").hidden=$("line").hidden=$("split").hidden=false;
+ $("results").hidden=state.outputs.size<2;$("comparebar").hidden=$("front").hidden=$("line").hidden=$("split").hidden=false;
  $("idle").hidden=true;pair("original",key);
 }
 $("before").onchange=()=>{const a=$("before").value,b=$("after").value;pair(a,a===b?(a==="original"?state.outputs.keys().next().value:"original"):b)};
@@ -540,13 +555,13 @@ const LITTLE_TONE=.2; // night scenes gain only a little in the lit places
 const NO_FACE="Không thấy khuôn mặt phù hợp, ảnh được giữ nguyên.";
 $("tipPhoto").onclick=()=>{if(upscaling())setScale(1);state.multi=false;state.chosen=["photo"];update();run(false)};
 $("tipSize").onclick=()=>{setScale(2);run(false)};
-const levelNote=r=>r.level?" (khử nhiễu "+Math.round(100*r.level)+"%)":"";
+const interpolates=id=>id==="sr_lanczos"||id==="sr_bicubic";
 function applied(res,id){
  // What Auto picked, what ran before the enlarging, and how long the server took.
  const picked=res.headers.get("X-Applied-Method"),[px,deg]=(res.headers.get("X-Applied-Motion")||"").split(",");
  const first=res.headers.get("X-Applied-First"),shake=px?" (rung "+px+" px, "+deg+"°)":"";
  const changed=res.headers.get("X-Changed"),faces=res.headers.get("X-Faces-Restored");
- return {picked,film:+$("filmAmount").value,changed:changed==null?null:Number(changed),faces:faces==null?null:Number(faces),before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
+ return {picked,strength:interpolates(id)?null:Number(res.headers.get("X-Applied-Strength")),noFirst:upscaling()&&!first&&$("first").value==="auto",film:+$("filmAmount").value,changed:changed==null?null:Number(changed),faces:faces==null?null:Number(faces),before:first?methods[first][0]+shake:"",level:res.headers.get("X-Auto-Denoise"),detail:id==="auto"&&methods[picked]&&picked!=="auto"?methods[picked][0]+shake:"",ms:Number(res.headers.get("X-Elapsed-Ms"))};
 }
 let ticker;
 function track(label,estimate=true){
@@ -596,7 +611,7 @@ async function run(benchmark){
    const res=await request("benchmark",{methods:measuring().join(","),degradation:$("degradation").value},signal);
    const data=await res.json();signal.throwIfAborted();await display(()=>showBenchmark(data));
   }else{
-   releaseResults();keepRun("photo",{job:controller.id});
+   keepRun("photo",{job:controller.id});const key=batchKey();
    const ordered=Object.keys(methods).filter(m=>state.chosen.includes(m));
    for(const [idx,id] of ordered.entries()){
     keepStep(id);track("Đang chạy "+methods[id][0]+(ordered.length>1?" · "+(idx+1)+"/"+ordered.length:""));
@@ -604,7 +619,8 @@ async function run(benchmark){
     try{
      const img=new Image();img.src=url;await img.decode();signal.throwIfAborted();
      if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("Kích thước kết quả không đúng. Đã hủy tải kết quả này.");
-     state.outputs.set(id,{url,blob,size:blob.size,w,h,...applied(res,id),area:areaActive(),cut:cropActive()});
+     if(!idx){const at=$("split").value;releaseResults();$("split").value=at} // only now that there is a new one
+     state.outputs.set(id,{key,url,blob,size:blob.size,w,h,...applied(res,id),area:areaActive(),cut:cropActive()});
     }catch(e){URL.revokeObjectURL(url);throw e}
     await display(()=>result(id));
    }

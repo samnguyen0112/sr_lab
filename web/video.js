@@ -20,6 +20,9 @@ const vStart=()=>+$("vStart").value,vLength=()=>+$("vLength").value;
 const vSpan=()=>Math.min(vLength(),v.clip.duration-vStart()); // the last tenth may reach past the end
 const usesAI=()=>v.scale>1&&v.chosen.some(id=>id!=="vsr_bicubic");
 const steady=()=>v.scale===1||$("vLight").checked;
+// The settings that make a difference: a result made with others is marked as such.
+const vKey=()=>JSON.stringify([v.scale,v.scale===1?[]:Object.keys(vMethods).filter(m=>v.chosen.includes(m)),usesAI()&&$("vStrength").value,steady(),vStart(),vLength()]);
+const vStale=()=>showing()&&v.outputs.key!==vKey();
 const vNotify=(msg,kind)=>tell($("vNotice"),msg,kind);
 $("vDismiss").onclick=()=>vNotify();
 
@@ -52,6 +55,7 @@ const mediaTime=n=>offset()+(n+.5)/fps();   // middle of a frame, so rounding ne
 const shown=()=>showing()?[vBack,vFront]:[vBack];
 const vSplit=()=>placeSplit($("vScroll"),$("vBoard"),$("vSplitbox"),$("vSplit"));
 $("vSplit").oninput=vSplit;
+const vUnpeek=peekButton($("vStage"),$("vPeek"),()=>[$("vBefore").value,$("vAfter").value]);
 $("vScroll").addEventListener("scroll",vSplit,{passive:true});
 $("vLine").onpointerdown=e=>{if(e.button===0&&!(touch&&byTouch(e)))$("vLine").setPointerCapture(e.pointerId)};
 $("vLine").onpointermove=e=>{
@@ -150,9 +154,9 @@ function source(el,url){
  });
 }
 async function showSource(){
- vPause();v.view="source";
+ vPause();v.view="source";vUnpeek();
  $("vFront").hidden=$("vSplitbox").hidden=$("vBadges").hidden=true;
- $("vIdle").hidden=false;$("vComparebar").hidden=true;
+ $("vIdle").hidden=false;$("vComparebar").hidden=true;$("vResults").hidden=!v.outputs; // the way back to it
  all("#vChips button").forEach(b=>pressed(b,false));
  vFit();
  // Windows browsers often cannot decode iPhone HEVC; the server sends stills instead.
@@ -161,8 +165,7 @@ async function showSource(){
  vHint();vUpdate();await seek(v.frame);
 }
 function vHint(){
- $("vHint").textContent=showing()?"Video gốc được trình duyệt kéo giãn để đặt cùng khung. Tạm dừng, chọn 100% rồi kéo vạch để soi chi tiết; phát chậm 0,25× để thấy nhấp nháy.":
-  !v.playable?"Trình duyệt không phát được định dạng này nên chỉ hiện ảnh tĩnh. Video vẫn xử lý bình thường và kết quả là MP4 xem được.":
+ $("vHint").textContent=!v.playable?"Trình duyệt không phát được định dạng này nên chỉ hiện ảnh tĩnh. Video vẫn xử lý bình thường và kết quả là MP4 xem được.":
   v.sample==="light"?"Clip mẫu giả lập quay dưới đèn điện 50 Hz: sọc sáng tối chạy dọc hình và độ sáng nhảy nhẹ. Bấm nút khử nhấp nháy để thử.":
   v.sample?"Clip mẫu được tạo từ ảnh NASA, thêm rung tay, nhiễu và nén H.264. Bấm nút phóng để thử.":
   "Khung xem chỉ phát đoạn sẽ xử lý. Kéo Bắt đầu và Độ dài để chọn đoạn khác.";
@@ -175,15 +178,16 @@ async function vPair(a,b){
   node.dataset.kind=id==="original"?"before":other==="original"?"after":"method";
   node.replaceChildren(id==="original"?"Trước":other==="original"?"Sau":phone.matches?name(id):side,make("i"," · "+name(id)));
  }
- $("vFront").hidden=$("vSplitbox").hidden=$("vBadges").hidden=$("vComparebar").hidden=$("vResults").hidden=false;$("vIdle").hidden=true;
+ $("vFront").hidden=$("vSplitbox").hidden=$("vBadges").hidden=$("vComparebar").hidden=false;$("vResults").hidden=o.files.size<3;$("vIdle").hidden=true;vUnpeek();
  vFit();
  const file=o.files.get(v.active);
  $("vDownload").href=file.url;$("vDownload").download=v.clip.name.replace(/\.[^.]+$/,"")+"-"+v.active.replace("vsr_","")+"-"+o.scale+"x.mp4";
  $("vDownload").setAttribute("aria-label","Tải MP4 · "+name(v.active));
- $("vResultMeta").textContent=name(v.active)+" · "+dims(o.width,o.height)+" px · "+bytes(file.size);
+ $("vResultMeta").replaceChildren(make("b",name(v.active))," ",make("span",dims(o.width,o.height)+" px · "+bytes(file.size)));
  all("#vChips button").forEach(c=>pressed(c,c.dataset.result===v.active));
+ vHint();vUpdate();
  await Promise.all([source(vFront,o.files.get(a).url),source(vBack,o.files.get(b).url)]);
- vHint();vUpdate();await seek(v.frame);
+ await seek(v.frame);
 }
 const otherSide=id=>id==="original"?[...v.outputs.files.keys()].find(k=>k!=="original"):"original";
 $("vBefore").onchange=()=>{const a=$("vBefore").value,b=$("vAfter").value;vPair(a,a===b?otherSide(a):b)};
@@ -208,12 +212,12 @@ function vUpdate(){
  const c=v.clip,n=v.chosen.length,busy=vBusy(),same=v.scale===1;
  $("vDims").value=c?dims(c.width*v.scale,c.height*v.scale)+" px":"";
  all("[data-vscale]").forEach(b=>pressed(b,+b.dataset.vscale===v.scale));
- pressed($("vSingle"),!v.multi);pressed($("vMulti"),v.multi);
+ pressed($("vMulti"),v.multi);
  $("vMethods").classList.toggle("multi",v.multi);
  all("#vMethods .method").forEach(b=>pressed(b,v.chosen.includes(b.dataset.method)));
  $("vDescription").textContent=v.multi?"Hai cách AI dùng chung một lần chạy mạng, nên so sánh chỉ lâu hơn một chút.":vMethods[v.chosen[0]][2];
  $("vMethodWrap").hidden=same;$("vStrengthWrap").hidden=!usesAI();$("vStrengthValue").value=$("vStrength").value+"%";
- all("#videoTab aside button,#videoTab aside input,#vOpen,#vChoose,#vSample,#vSampleLight").forEach(el=>el.disabled=busy);
+ all("#videoTab aside button:not(.head),#videoTab aside input,#vOpen,#vChoose,#vSample,#vSampleLight").forEach(el=>el.disabled=busy);
  if(same){$("vLight").checked=true;$("vLight").disabled=true}
  $("vLightNote").textContent=same?"Giữ nguyên kích thước, chỉ san đều độ sáng. Muốn phóng to thì chọn ×2 hoặc ×4.":"Bật khi độ sáng nhảy liên tục hoặc có sọc sáng tối chạy qua hình, như quay dưới đèn LED.";
  if(c){
@@ -224,7 +228,7 @@ function vUpdate(){
   $("vEstimate").textContent=v.info&&!vTooBig()?"Ước tính "+span(estimate())+"."+(estimate()>=300?" Giữ tab này mở; tab Ảnh phải đợi tới khi xong.":""):"";
  }
  const image=!!state.job,zero=usesAI()&&+$("vStrength").value===0;
- $("vAlert").hidden=!(vTooBig()||image||zero);
+ $("vAlert").hidden=!(vTooBig()||image||zero);$("vStaleNote").hidden=!vStale();
  $("vAlert").textContent=vTooBig()?(same?"Video quá lớn. Kết quả tối đa là 4K (3840 × 2160 px).":"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px."):image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
  const how=make("span",same||v.multi?"":" bằng "+vMethods[v.chosen[0]][0]);how.className="far";
  $("vRunIcon").setAttribute("href","#i-"+(same?"sun":v.multi?"layers":vIcons[v.chosen[0]]||"frames"));
@@ -245,8 +249,7 @@ for(const [id,[name,family,text]] of Object.entries(vMethods)){
  b.onclick=()=>{v.chosen=v.multi?(v.chosen.includes(id)?v.chosen.filter(m=>m!==id):[...v.chosen,id]):[id];vUpdate()};
  $("vMethods").append(b);
 }
-$("vSingle").onclick=()=>{if(v.multi){v.multi=false;v.chosen=[v.chosen[0]||"vsr_fusion"];vUpdate()}};
-$("vMulti").onclick=()=>{if(!v.multi){v.multi=true;v.chosen=Object.keys(vMethods);vUpdate()}};
+$("vMulti").onclick=()=>{v.multi=!v.multi;v.chosen=v.multi?Object.keys(vMethods):[v.chosen[0]||"vsr_fusion"];vUpdate()};
 // At 1× the box is ticked and locked; leaving 1× brings back the user's own choice.
 let lightChoice=false;
 $("vLight").onchange=()=>{lightChoice=$("vLight").checked;vUpdate()};
@@ -367,7 +370,7 @@ async function vWork(path,values,label,finish,going){
 const vShow=(scale,ordered)=>async(r,id)=>{
  // Played straight from the server: a long result would not fit in the page's memory.
  const files=new Map(["original",...ordered].map(name=>[name,{url:"/api/video/job/"+id+"/"+name+".mp4",size:r.items.find(i=>i.method===name)?.size}]));
- dropResults();v.outputs={...r,scale,files};v.frame=0;
+ dropResults();v.outputs={...r,scale,files,key:vKey()};v.frame=0;
  for(const id of ["vBefore","vAfter"])$(id).replaceChildren(...[...files.keys()].map(k=>new Option(vName(k),k)));
  for(const m of ordered){
   const b=make("button",vName(m));b.dataset.result=m;b.append(make("small",bytes(files.get(m).size)));

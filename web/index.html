@@ -38,6 +38,7 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></symbol>
 <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M9 16v-5m5 5V6m5 10V9"/></symbol>
+<symbol id="i-fold" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
 <symbol id="i-split" viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
@@ -81,14 +82,13 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div id="photoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabPhoto">
 <section class="left" aria-label="Không gian xem ảnh">
 <div id="notice" class="between" hidden role="alert"><svg><use href="#i-error"/></svg><span id="noticeText"></span><button id="dismiss" aria-label="Đóng thông báo"><svg><use href="#i-close"/></svg></button></div>
-<div class="card" id="batch" hidden><div class="between"><h2>Danh sách ảnh</h2><span id="batchMeta" class="tabular" role="status"></span><button id="batchAdd">Thêm ảnh</button><button id="batchClose">Đóng</button></div>
+<div id="batch" hidden><div class="between"><h2>Danh sách ảnh</h2><span id="batchMeta" class="tabular" role="status"></span><button id="batchAdd">Thêm ảnh</button><button id="batchClose">Đóng</button></div>
 <ul id="batchList"></ul>
-<div class="between" id="batchBar"><div class="row"><button id="batchShow" hidden>Mở thư mục</button><button id="batchKeep" class="btn" hidden></button><button id="batchRun" class="btn"></button></div></div>
-<p id="batchNote"></p></div>
-<div class="viewer card">
+<div class="between" id="batchBar"><p id="batchNote"></p><div class="row"><button id="batchShow" hidden>Mở thư mục</button><button id="batchKeep" class="btn" hidden></button><button id="batchRun" class="btn"></button></div></div></div>
+<div class="viewer">
 <div class="between filebar">
 <div class="file"><svg><use href="#i-photo"/></svg><div class="info"><span id="fileName">Ảnh mẫu</span><span id="fileMeta"></span></div>
-</div>
+</div><button id="goBack" hidden>Về ảnh gốc ban đầu</button>
 <div class="zoom" role="group" aria-label="Chỉ thay đổi cách xem, không đổi kích thước tệp" title="Chỉ đổi mức xem, không đổi số điểm ảnh của tệp tải về"><span id="zoomNote">Xem</span><button data-zoom="0" aria-pressed="true">Vừa khung</button><button data-zoom="1" aria-pressed="false">100%</button><button data-zoom="2" aria-pressed="false">200%</button><button data-zoom="4" aria-pressed="false">400%</button></div>
 </div>
 <div id="stage">
@@ -100,7 +100,6 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div id="line" hidden><span><svg><use href="#i-split"/></svg></span></div></div>
 <div id="badges" hidden><span id="leftBadge"></span><span id="rightBadge"></span></div>
 <p id="mapNote" role="status" hidden></p>
-<button id="mapOn" aria-pressed="false" title="Tô sáng những chỗ khác ảnh gốc" hidden><svg><use href="#i-changes"/></svg>Chỗ đã đổi</button>
 <div id="veil" hidden>Thả ảnh để mở</div>
 <div id="progress" role="status" hidden><i></i><span id="progressText"></span><button id="cancel">Dừng</button></div>
 </div>
@@ -111,33 +110,27 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <p id="areaHelp"></p></div>
 <div id="cropBar" role="group" aria-label="Khung cắt" hidden><span id="cropSize"></span><button id="cropReset">Đặt lại khung</button><button id="cropCancel">Hủy cắt</button>
 <p>Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ<span class="mouse">, kéo ngoài khung để vẽ khung mới</span>.</p></div>
-<div class="between" id="idle"><span><svg><use href="#i-drop"/></svg><span>Kéo thả một hoặc nhiều ảnh vào đây<span class="extra">, hoặc dán bằng Ctrl + V</span>.</span></span><button id="choose">Mở ảnh khác</button></div>
+<div class="idle" id="idle"><svg><use href="#i-drop"/></svg><div><b>Kéo thả một hoặc nhiều ảnh vào đây, hoặc dán bằng Ctrl + V.</b><p id="hint"></p></div><button id="choose">Chọn ảnh</button></div>
 <div id="tip" role="status" hidden><p></p><div class="row"><button id="tipPhoto" class="btn"><span><span class="long">Thử </span>Ảnh tự nhiên</span></button><button id="tipSize" class="btn" aria-label="Phóng ×2"><span><span class="long">Phóng </span>×2</span></button></div></div>
-<div id="comparebar" hidden>
+<div class="results" id="results" hidden><span class="label">Kết quả</span><div class="chips" id="chips"></div></div>
+<div class="comparebar" id="comparebar" hidden>
+<div class="did"><div id="resultMeta" class="tabular"></div></div>
 <div id="pair" class="row"><select id="before" aria-label="Ảnh bên trái"></select><button id="swap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#i-swap"/></svg></button><select id="after" aria-label="Ảnh bên phải"></select></div>
+<button id="peek" class="btn" aria-pressed="false" title="Hiện riêng ảnh gốc, bấm lần nữa để quay lại"><svg><use href="#i-eye"/></svg>Xem gốc</button>
+<button id="mapOn" class="btn" aria-pressed="false" title="Tô sáng những chỗ khác ảnh gốc" hidden><svg><use href="#i-changes"/></svg>Chỗ đã đổi</button>
+<button id="goOn" class="btn"><svg><use href="#i-layers"/></svg>Chỉnh tiếp</button>
 <div class="row" id="keep"><a class="btn" id="download" download><svg><use href="#i-save"/></svg><span>Tải </span><bdi id="downloadType">PNG</bdi></a><button class="btn" id="share" hidden><svg><use href="#i-send"/></svg><span id="shareLabel">Chia sẻ</span></button></div>
 </div>
 </div>
-<div class="card" id="results" hidden><div class="between"><h2>Kết quả</h2><span id="resultMeta" class="tabular"></span></div><div id="chips"></div><button id="goOn">Chỉnh tiếp từ ảnh này</button></div>
-<div id="sampleTools"><div id="nativeHint"><svg><use href="#i-info"/></svg>Thu phóng chỉ thay đổi cách xem.</div><div class="row"><button id="goBack" hidden>Về ảnh gốc ban đầu</button><button id="toggleSample" disabled>Thử ảnh mẫu</button></div></div>
-<p id="hint"></p>
 </section>
-<aside class="card">
-<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="reset"><svg><use href="#i-reset"/></svg>Đặt lại</button></div>
-<div class="native" data-panel="size"><div class="between"><span>Kích thước ảnh ra</span><output id="dims"></output></div>
-<div class="seg" id="scales" role="group" aria-label="Hệ số phóng"><button data-scale="1" aria-pressed="true">Giữ 1×</button><button data-scale="1.5" aria-pressed="false"><span><span class="long">Phóng </span>×1,5</span></button><button data-scale="2" aria-pressed="false"><span><span class="long">Phóng </span>×2</span></button><button data-scale="3" aria-pressed="false"><span><span class="long">Phóng </span>×3</span></button><button data-scale="4" aria-pressed="false"><span><span class="long">Phóng </span>×4</span></button><button data-scale="4k" aria-pressed="false" title="Phóng vừa đủ để cạnh dài thành 3840 px, tối đa ×4">Vừa 4K</button></div><p id="sizeHint" hidden><span></span><button></button></p></div>
-<div class="group" id="areaWrap" data-panel="area" hidden><p class="label">Áp dụng cho</p>
-<div class="seg" id="areaSeg" role="group" aria-label="Phần ảnh được xử lý"><button id="areaOff" aria-pressed="true">Cả ảnh</button><button id="areaOn" aria-pressed="false" title="Giữ cả ảnh, chỉ chỉnh phần được tô">Vùng chọn</button><button id="cropOn" aria-pressed="false" title="Chỉ lấy phần trong khung">Cắt vùng</button></div>
-<p id="areaNote" role="status" hidden></p><button id="areaEdit" hidden>Sửa vùng chọn</button></div>
-<div class="group" data-panel="method more"><p class="label" data-panel="more">Cách xử lý</p>
-<div class="seg" data-panel="more" role="group" aria-label="Chế độ xử lý"><button id="single" aria-pressed="true">Đơn lẻ</button><button id="multi" aria-pressed="false">So sánh</button></div>
-<div id="rail" class="rail" data-panel="method"><div id="methods" role="group" aria-label="Theo loại ảnh"></div>
+<div class="side">
+<aside aria-label="Thiết lập">
+<div class="part" data-panel="size"><div class="between"><span class="label">Cỡ ảnh</span><output id="dims"></output></div>
+<div class="seg" id="scales" role="group" aria-label="Hệ số phóng"><button data-scale="1" aria-pressed="true">Giữ 1×</button><button data-scale="1.5" aria-pressed="false">×1,5</button><button data-scale="2" aria-pressed="false">×2</button><button data-scale="3" aria-pressed="false">×3</button><button data-scale="4" aria-pressed="false">×4</button><button data-scale="4k" aria-pressed="false" title="Phóng vừa đủ để cạnh dài thành 3840 px, tối đa ×4">Vừa 4K</button></div><p id="sizeHint" hidden><span></span><button></button></p></div>
+<div class="part" data-panel="method more"><div class="between" data-panel="more"><p class="label">Cách xử lý</p><button class="compare" id="multi" aria-pressed="false" title="Chạy nhiều cách trên cùng một ảnh rồi so với nhau">So sánh nhiều cách</button></div>
+<div id="rail" class="rail" data-panel="method"><div id="methods" role="group" aria-label="Cách xử lý"></div>
 <div id="srMethods" role="group" aria-label="Cách phóng ảnh" hidden></div></div>
-<details id="advanced" data-panel=""><summary>Công cụ nâng cao <span id="advancedStatus"></span></summary>
-<div id="advancedMethods" role="group" aria-label="Chọn công cụ nâng cao"></div></details>
-<p id="description" data-panel="method"></p>
-<div id="recommend" data-panel="more" hidden><div class="between"><span>Gợi ý từ ảnh</span><button id="analyze" title="Phân tích tại chỗ, chưa chỉnh sửa ảnh">Phân tích</button></div><p id="analysis" role="status"></p></div>
-</div>
+<p id="description" data-panel="method"></p></div>
 <div id="strengthWrap" data-panel="strength"><div class="between"><label for="strength" class="label">Độ mạnh</label><output id="strengthValue" for="strength">55%</output></div><input id="strength" type="range" min="0" max="100" step="1" value="55"></div>
 <div id="denoiseWrap" data-panel="strength" hidden><div class="between"><label for="denoise" class="label">Mức khử nhiễu của AI</label><div class="row"><output id="denoiseValue" for="denoise"></output><button id="denoiseAuto" aria-pressed="true" title="Chọn mức riêng cho từng ảnh">Tự động</button></div></div><input id="denoise" type="range" min="0" max="100" step="5" value="100" aria-describedby="denoiseNote"><p id="denoiseNote"></p></div>
 <div id="firstWrap" data-panel="size" hidden><div class="between"><label for="first" class="label">Trước khi phóng</label><select id="first" aria-describedby="firstNote"><option value="auto">Tự động</option><option value="">Phóng luôn</option><option value="deblur">Khử rung / mờ</option><option value="letters">Làm rõ chữ mờ</option><option value="ml_denoise">Khử nhiễu AI</option><option value="jpeg_ai">Giảm nén AI</option></select></div><p id="firstNote"></p>
@@ -152,19 +145,37 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div class="between"><label for="angle">Góc rung</label><output id="angleValue" for="angle"></output></div>
 <input type="range" min="-180" max="180" step="1" id="angle" value="0"></div>
 <p id="blurHelp"></p></div>
+<div class="folds">
+<div class="fold" id="advanced" data-panel=""><button class="head" aria-expanded="false" aria-controls="advancedBody"><span>Cách khác</span><span class="state" id="advancedStatus"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="advancedBody">
+<div id="advancedMethods" role="group" aria-label="Cách khác"></div></div></div>
+<div class="fold" id="areaWrap" data-panel="area" hidden><button class="head" aria-expanded="false" aria-controls="areaBody"><span>Phạm vi</span><span class="state" id="areaStatus"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="areaBody">
+<div class="seg" id="areaSeg" role="group" aria-label="Phần ảnh được xử lý"><button id="areaOff" aria-pressed="true">Cả ảnh</button><button id="areaOn" aria-pressed="false" title="Giữ cả ảnh, chỉ chỉnh phần được tô">Vùng chọn</button><button id="cropOn" aria-pressed="false" title="Chỉ lấy phần trong khung">Cắt vùng</button></div>
+<p id="areaNote" role="status" hidden></p><button id="areaEdit" hidden>Sửa vùng chọn</button>
+</div></div>
+<div class="fold" id="fileFold"><button class="head" aria-expanded="false" aria-controls="fileBody"><span>Tệp lưu</span><span class="state" id="fileStatus"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="fileBody">
 <div id="formatWrap" class="between" data-panel="more"><label for="format" class="label">Lưu dạng</label><select id="format"><option value="png">PNG, nguyên chất lượng</option><option value="jpg">JPG, nhẹ hơn</option></select></div>
 <div id="filmWrap" data-panel="more"><div class="between"><label for="filmAmount" class="label">Hạt phim</label><output id="filmValue" for="filmAmount"></output></div><input id="filmAmount" type="range" min="0" max="100" step="5" value="0" aria-describedby="filmNote"><p id="filmNote">Thêm hạt như ảnh chụp phim, sau mọi bước khác. Chỉ là kiểu ảnh, không làm ảnh rõ hơn.</p></div>
-<div id="frameAlert" role="status" hidden></div>
-<button id="run" class="btn" disabled><svg><use id="runIcon" href="#i-wand"/></svg><span id="runLabel">Phục hồi tự động</span></button>
+</div></div>
+<div class="fold" id="measureFold"><button class="head" aria-expanded="false" aria-controls="measureBody"><span>Đo chất lượng</span><span class="state"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="measureBody">
+<div id="recommend" data-panel="more" hidden><div class="between"><span>Gợi ý từ ảnh</span><button id="analyze" title="Phân tích tại chỗ, chưa chỉnh sửa ảnh">Phân tích</button></div><p id="analysis" role="status"></p></div>
+
 <div id="measure" data-panel="more"><div class="between"><label for="degradation">Lỗi mô phỏng</label>
 <select id="degradation"></select></div>
 <button id="bench" class="btn" disabled aria-describedby="benchInfo"><svg><use href="#i-chart"/></svg>Đo PSNR &amp; SSIM</button><p id="benchInfo"></p></div>
+</div></div>
+</div>
+<div class="between" id="ends" data-panel="more"><button id="reset"><svg><use href="#i-reset"/></svg>Đặt lại thiết lập</button><button id="toggleSample" disabled>Thử ảnh mẫu</button></div>
 </aside>
+<div class="foot"><p id="staleNote" role="status" hidden>Thiết lập đã đổi. Kết quả đang xem là của lần chạy trước.</p>
+<div id="frameAlert" role="status" hidden></div>
+<button id="run" class="btn" disabled><svg><use id="runIcon" href="#i-wand"/></svg><span id="runLabel">Phục hồi tự động</span></button>
+</div>
+</div>
 </div>
 <div id="videoTab" class="wrap layout" role="tabpanel" aria-labelledby="tabVideo" hidden>
 <section class="left" aria-label="Không gian xem video">
 <div id="vNotice" class="between" hidden role="alert"><svg><use href="#i-error"/></svg><span id="vNoticeText"></span><button id="vDismiss" aria-label="Đóng thông báo"><svg><use href="#i-close"/></svg></button></div>
-<div class="viewer card">
+<div class="viewer">
 <div class="between filebar">
 <div class="file"><svg><use href="#i-film"/></svg><div class="info"><span id="vFileName">Clip mẫu</span><span id="vFileMeta"></span></div></div>
 <div class="zoom" role="group" aria-label="Chỉ thay đổi cách xem, không đổi kích thước tệp"><span id="vZoomNote">Xem</span><button data-vzoom="0" aria-pressed="true">Vừa khung</button><button data-vzoom="1" aria-pressed="false">100%</button><button data-vzoom="2" aria-pressed="false">200%</button></div>
@@ -187,22 +198,21 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <select id="vSpeed" aria-label="Tốc độ phát" title="Tốc độ phát" disabled><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option></select>
 <button id="vMute" hidden><svg><use id="vMuteIcon" href="#i-sound"/></svg></button>
 </div>
-<div class="between" id="vIdle"><span><svg><use href="#i-drop"/></svg><span>Kéo thả video vào đây<span class="extra">, tối đa 512 MiB</span>.</span></span><button id="vChoose">Mở video khác</button></div>
-<div id="vComparebar" hidden>
+<div class="idle" id="vIdle"><svg><use href="#i-drop"/></svg><div><b>Kéo thả video vào đây, tối đa 512 MiB.</b><p id="vHint"></p></div><button id="vChoose">Chọn video</button></div>
+<div class="results" id="vResults" hidden><span class="label">Kết quả</span><div class="chips" id="vChips"></div></div>
+<div class="comparebar" id="vComparebar" hidden>
+<div class="did"><div id="vResultMeta" class="tabular"></div><p id="vRunMeta"></p></div>
 <div id="vPair" class="row"><select id="vBefore" aria-label="Video bên trái"></select><button id="vSwap" title="Đổi hai bên" aria-label="Đổi hai bên"><svg><use href="#i-swap"/></svg></button><select id="vAfter" aria-label="Video bên phải"></select></div>
-<a class="btn" id="vDownload" download><svg><use href="#i-save"/></svg><span>Tải </span>MP4</a>
+<button id="vPeek" class="btn" aria-pressed="false" title="Hiện riêng video gốc, bấm lần nữa để quay lại"><svg><use href="#i-eye"/></svg>Xem gốc</button>
+<a class="btn" id="vDownload" download><svg><use href="#i-save"/></svg><span>Tải </span><bdi>MP4</bdi></a>
 </div>
 </div>
-<div class="card" id="vResults" hidden><div class="between"><h2>Kết quả</h2><span id="vResultMeta" class="tabular"></span></div><div id="vChips"></div><p id="vRunMeta"></p></div>
-<div id="vSampleTools"><div id="vNativeHint"><svg><use href="#i-info"/></svg>Video được xử lý trên máy, không gửi lên mạng.</div><div class="row"><button id="vSample" hidden>Thử clip mẫu</button><button id="vSampleLight">Thử clip nhấp nháy</button></div></div>
-<p id="vHint"></p>
 </section>
-<aside class="card">
-<div class="between" data-panel="more"><h2>Thiết lập</h2><button id="vReset"><svg><use href="#i-reset"/></svg>Đặt lại</button></div>
-<div class="native" data-panel="size"><div class="between"><span>Kích thước video ra</span><output id="vDims"></output></div>
+<div class="side">
+<aside aria-label="Thiết lập">
+<div class="part" data-panel="size"><div class="between"><span class="label">Cỡ video</span><output id="vDims"></output></div>
 <div class="seg" role="group" aria-label="Hệ số phóng video"><button data-vscale="1" aria-pressed="false">Giữ 1×</button><button data-vscale="2" aria-pressed="true">Phóng ×2</button><button data-vscale="4" aria-pressed="false">Phóng ×4</button></div></div>
-<div class="group" id="vMethodWrap" data-panel="method"><p class="label">Cách phóng</p>
-<div class="seg" role="group" aria-label="Chế độ xử lý video"><button id="vSingle" aria-pressed="true">Đơn lẻ</button><button id="vMulti" aria-pressed="false">So sánh</button></div>
+<div class="part" id="vMethodWrap" data-panel="method"><div class="between"><p class="label">Cách phóng</p><button class="compare" id="vMulti" aria-pressed="false" title="Chạy nhiều cách trên cùng một đoạn rồi so với nhau">So sánh nhiều cách</button></div>
 <div class="rail"><div id="vMethods" role="group" aria-label="Cách phóng video"></div></div>
 <p id="vDescription"></p></div>
 <div id="vStrengthWrap" data-panel="method"><div class="between"><label for="vStrength" class="label">Độ mạnh AI</label><output id="vStrengthValue" for="vStrength">50%</output></div><input id="vStrength" type="range" min="0" max="100" step="1" value="50"></div>
@@ -211,10 +221,16 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div class="vRow"><label for="vStart">Bắt đầu</label><input id="vStart" type="range" min="0" max="0" step="0.1" value="0"><input id="vStartValue" type="text" autocomplete="off" aria-label="Bắt đầu, gõ phút:giây" title="Gõ được, ví dụ 1:30"></div>
 <div class="vRow"><label for="vLength">Độ dài</label><input id="vLength" type="range" min="1" max="600" step="0.1" value="5"><input id="vLengthValue" type="text" autocomplete="off" aria-label="Độ dài, gõ phút:giây" title="Gõ được, ví dụ 1:30"></div>
 <p><span id="vPart"></span> <b id="vEstimate" role="status"></b></p></div>
+<div class="folds"><div class="fold" id="vMeasureFold"><button class="head" aria-expanded="false" aria-controls="vMeasureBody"><span>Đo chất lượng</span><span class="state"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="vMeasureBody">
+<div id="vMeasure" data-panel="more"><button id="vBench" class="btn" disabled aria-describedby="vBenchInfo"><svg><use href="#i-chart"/></svg>Đo PSNR, SSIM &amp; nhấp nháy</button><p id="vBenchInfo"></p></div>
+</div></div></div>
+<div class="between" id="vEnds" data-panel="more"><button id="vReset"><svg><use href="#i-reset"/></svg>Đặt lại thiết lập</button><div class="row"><button id="vSample" hidden>Thử clip mẫu</button><button id="vSampleLight">Thử clip nhấp nháy</button></div></div>
+</aside>
+<div class="foot"><p id="vStaleNote" role="status" hidden>Thiết lập đã đổi. Kết quả đang xem là của lần chạy trước.</p>
 <div id="vAlert" role="status" hidden></div>
 <button id="vRun" class="btn" disabled><svg><use id="vRunIcon" href="#i-frames"/></svg><span id="vRunLabel">Phóng ×2</span></button>
-<div id="vMeasure" data-panel="more"><button id="vBench" class="btn" disabled aria-describedby="vBenchInfo"><svg><use href="#i-chart"/></svg>Đo PSNR, SSIM &amp; nhấp nháy</button><p id="vBenchInfo"></p></div>
-</aside>
+</div>
+</div>
 </div>
 </main>
 <dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
@@ -224,13 +240,13 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <li><b>Nhiều ảnh cùng lúc:</b> chọn hoặc kéo thả nhiều tệp để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>. Mọi ảnh dùng chung một thiết lập; <b>Tự động</b> vẫn chọn cách riêng cho từng ảnh. Kết quả tự lưu vào một thư mục mới cho mỗi lượt chạy, ảnh gốc giữ nguyên. Bấm tên ảnh đã xong để so trước/sau, kể cả khi danh sách còn đang chạy. Trên điện thoại, xong cả lượt thì bấm <b>Lưu … ảnh</b> để đưa hết về máy.</li>
 <li><b>Ảnh nhỏ hoặc bị nhiều lỗi nhẹ:</b> thử <b>Phục hồi AI · Real-ESRGAN 1×</b> ở 35–55%, xem 100% để đối chiếu chữ nhỏ, tóc và họa tiết. <b>Tự động</b> dùng phép đo cạnh, nhiễu và dấu hiệu nén để chọn cách xử lý. Đây chỉ là gợi ý, không xác định chắc nguyên nhân ảnh xấu.</li>
 <li><b>Chân dung, Phong cảnh, Ảnh điện thoại</b> chỉnh chi tiết và màu theo loại ảnh. Các chế độ này không thay mặt, không tự sinh chữ và không bảo đảm lấy lại chi tiết nguồn. Với da hoặc chữ, giảm độ mạnh nếu thấy mất kết cấu hoặc quầng cạnh.</li>
-<li><b>Công cụ nâng cao</b> tách khử nhiễu, giảm lỗi JPEG (gồm DnCNN-3), khử mờ, xử lý kết hợp và <b>Khuôn mặt AI</b> (cần cài thêm mô hình; chi tiết khuôn mặt là do AI đoán, không dùng để nhận mặt). Chế độ So sánh xử lý các phương pháp độc lập trên cùng một ảnh gốc.</li>
-<li><b>Vùng chọn</b> (ở Giữ 1×) chỉ chỉnh một phần ảnh. <b>Chạm chọn</b> lấy những phần cùng màu quanh chỗ chạm, <b>Cọ tô</b> và <b>Tẩy</b> để thêm hoặc bỏ bằng tay. Phần không tô được giữ nguyên. Muốn chỉnh tiếp phần khác, bấm <b>Chỉnh tiếp từ ảnh này</b> rồi <b>Đảo vùng</b> hoặc chọn vùng mới.</li>
+<li><b>Cách khác</b> gồm khử nhiễu, giảm lỗi JPEG và phục hồi kết hợp không dùng AI, các cách chỉnh theo loại ảnh, và <b>Khuôn mặt AI</b> (cần cài thêm mô hình; chi tiết khuôn mặt là do AI đoán, không dùng để nhận mặt). Bấm <b>So sánh nhiều cách</b> để chạy các cách độc lập trên cùng một ảnh gốc.</li>
+<li><b>Vùng chọn</b> (ở Giữ 1×) chỉ chỉnh một phần ảnh. <b>Chạm chọn</b> lấy những phần cùng màu quanh chỗ chạm, <b>Cọ tô</b> và <b>Tẩy</b> để thêm hoặc bỏ bằng tay. Phần không tô được giữ nguyên. Muốn chỉnh tiếp phần khác, bấm <b>Chỉnh tiếp</b> rồi <b>Đảo vùng</b> hoặc chọn vùng mới.</li>
 <li><b>Cắt vùng</b> chỉ lấy phần trong khung rồi phục hồi hoặc phóng, dùng được cả ở <b>Giữ 1×</b> lẫn các mức phóng. Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ, kéo ngoài khung để vẽ khung mới. Hợp khi muốn phóng một người hay chi tiết ở xa, hoặc khi ảnh quá lớn để phóng cả tấm. Phân tích và Tự động chỉ xét phần trong khung.</li>
 <li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Bấm <b>Ước lượng từ ảnh</b> để tool tự tìm góc và độ dài; cách này chỉ đúng khi tay rung gần như thẳng. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
-<li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Chọn hai bên bằng menu dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
+<li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Khi có từ hai kết quả, chọn hai bên bằng hai ô dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
 <li><b>Chỗ đã đổi</b> làm tối ảnh và tô sáng những chỗ khác ảnh gốc, càng sáng là đổi càng nhiều. Dùng khi nhìn mắt thường không thấy khác. Bản đồ chỉ để xem, không có trong tệp lưu. Đổi nhiều không có nghĩa là đẹp hơn: ảnh nhiều hạt thường sáng gần như cả tấm.</li>
-<li><b>Tải PNG</b> hoặc <b>Tải JPG</b> để lưu phương pháp đang chọn trong mục Kết quả; đổi loại tệp ở <b>Lưu dạng</b> trước khi chạy. Trên điện thoại có thêm nút <b>Chia sẻ</b>. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh hoặc cường độ sẽ xóa các kết quả tạm. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100%, 200% hay 400% không làm thay đổi tệp tải về.</li>
+<li><b>Tải PNG</b> hoặc <b>Tải JPG</b> để lưu phương pháp đang chọn trong mục Kết quả; đổi loại tệp ở <b>Lưu dạng</b> trước khi chạy. Trên điện thoại có thêm nút <b>Chia sẻ</b>. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh, cỡ ảnh hoặc phần ảnh được xử lý sẽ xóa các kết quả tạm; đổi thiết lập khác thì kết quả cũ còn tới khi lần chạy mới xong. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100%, 200% hay 400% không làm thay đổi tệp tải về.</li>
 <li><b>Phóng ×1,5 / ×2 / ×3 / ×4 và Vừa 4K</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> để <b>Tự động</b> thì tool chọn theo từng ảnh; kéo thanh để tự chỉnh: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này dùng cho Phóng bằng AI và Phục hồi AI ở 1×. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
 <li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. <b>Tự động</b> chỉ khử rung, khử nhiễu hoặc làm rõ chữ mờ khi dấu hiệu rõ, và ghi bước đã chạy ở mục Kết quả. Nếu ảnh rung mà tool bỏ sót, chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
 </ol>
@@ -242,7 +258,7 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <li><b>Chọn video</b> hoặc kéo thả tệp MP4, MOV, MKV, WebM, AVI. Video quay dọc, HDR của iPhone và tốc độ khung thay đổi được tự chuẩn hóa. Tệp nằm trong thư mục tạm trên máy và được xóa khi tắt ứng dụng.</li>
 <li><b>Chọn đoạn cần xử lý</b> bằng Bắt đầu và Độ dài: kéo thanh, gõ số như <b>1:30</b>, hoặc bấm <b>Cả video</b>. Tối đa 10 phút mỗi lần. Khung xem chỉ phát đúng đoạn đó. Nên thử vài giây trước, rồi xem dòng ước tính trước khi chạy đoạn dài: 1 phút video 1280 × 720 phóng ×2 có thể mất gần nửa giờ.</li>
 <li><b>AI ghép khung</b> là Video Super Resolution: phóng từng khung bằng Real-ESRGAN, ước lượng chuyển động (optical flow) để căn 2 khung trước và 2 khung sau, rồi ghép các điểm khớp nhau. Điểm không khớp như vật che khuất hoặc chỗ chuyển cảnh bị bỏ qua.</li>
-<li><b>AI từng khung</b> bỏ bước ghép, còn <b>Bicubic</b> chỉ nội suy. Chọn <b>So sánh</b> để có cả ba.</li>
+<li><b>AI từng khung</b> bỏ bước ghép, còn <b>Bicubic</b> chỉ nội suy. Bấm <b>So sánh nhiều cách</b> để có cả ba.</li>
 <li><b>Khử nhấp nháy ánh sáng</b> dành cho video có độ sáng nhảy liên tục hoặc sọc sáng tối chạy qua hình, thường gặp khi quay dưới đèn LED, đèn huỳnh quang hay quay tua nhanh thời gian. Công cụ bám theo chuyển động để đo ánh sáng đổi bao nhiêu, rồi san về mức trung bình của các khung lân cận. Chọn <b>Giữ 1×</b> nếu chỉ cần khử nhấp nháy, hoặc bật cùng lúc với phóng ×2, ×4.</li>
 <li><b>Độ mạnh AI</b> trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng; 100% nét nhất nhưng dễ bịa chi tiết và nhấp nháy hơn. Không dùng để đọc chữ nhỏ, biển số hay nhận mặt.</li>
 <li><b>So sánh kết quả:</b> kéo vạch chia khi đang phát hoặc tạm dừng, tua từng khung, hoặc phát chậm 0,25× để thấy nhấp nháy. Phím cách để phát hoặc dừng.</li>

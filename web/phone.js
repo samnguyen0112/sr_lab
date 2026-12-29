@@ -6,7 +6,7 @@ const views={
  photo:{
   tab:$("photoTab"),stage:$("stage"),scroll:$("scroll"),board:$("board"),box:$("splitbox"),split:$("split"),what:"ảnh",
   moved:()=>splitMoved(),zoomTo:(z,at)=>zoom(z,at),size:()=>boardSize(),zoomed:()=>state.zoom,
-  ready:()=>!!state.source,compared:()=>!!state.outputs.size,sides:()=>[$("before").value,$("after").value],
+  ready:()=>!!state.source,compared:()=>!!state.outputs.size,stale:()=>stale(),sides:()=>[$("before").value,$("after").value],
   // A finger that draws, or moves the frame, is not a pan. Tapping to pick an area is not a zoom either.
   owns:target=>areaEditing()&&area.tool!=="pick"||cropEditing()&&!!target.closest("#cropFrame"),
   picks:()=>areaEditing()&&area.tool==="pick",drop(){areaDrop();cropDrop()},
@@ -18,19 +18,19 @@ const views={
    area:cropActive()?"Cắt vùng":areaActive()?"Vùng chọn":"Cả ảnh",
    more:$("format").value.toUpperCase()+(+$("filmAmount").value?" · hạt":"")}),
   off:()=>({strength:$("strengthWrap").hidden&&$("denoiseWrap").hidden&&$("blurTools").hidden,area:$("areaWrap").hidden}),
-  moves:{rail:["advancedMethods"],info:["resultMeta"],strip:["batchAdd"],area:["areaBar","cropBar"],status:["batchMeta","batchNote","frameAlert"],extra:["pair","goOn","goBack","toggleSample"],actions:["run","choose","keep","batchRun","batchKeep"]}
+  moves:{rail:["advancedMethods"],info:["resultMeta"],stage:["mapOn"],strip:["batchAdd"],area:["areaBar","cropBar"],status:["batchMeta","batchNote","staleNote","frameAlert"],extra:["pair","goOn","goBack","toggleSample"],actions:["run","choose","keep","batchRun","batchKeep"]}
  },
  video:{
   tab:$("videoTab"),stage:$("vStage"),scroll:$("vScroll"),board:$("vBoard"),box:$("vSplitbox"),split:$("vSplit"),what:"video",
   moved:()=>vSplit(),zoomTo:(z,at)=>vZoom(z,at),size:()=>vBoardSize(),zoomed:()=>v.zoom,
-  ready:()=>!!v.clip,compared:()=>showing(),sides:()=>[$("vBefore").value,$("vAfter").value],
+  ready:()=>!!v.clip,compared:()=>showing(),stale:()=>vStale(),sides:()=>[$("vBefore").value,$("vAfter").value],
   owns:()=>false,picks:()=>false,drop(){},
   panels:[["method","Cách phóng"],["part","Đoạn"],["size","Cỡ video"],["light","Nhấp nháy"],["more","Khác"]],
   values:()=>({
    method:v.scale===1?"—":v.multi?"So sánh "+v.chosen.length:(vMethods[v.chosen[0]]?.[0]||"").replace("AI ghép khung","Ghép khung").replace("AI từng khung","Từng khung"),
    part:$("vLengthValue").value||"—",size:v.scale===1?"Giữ 1×":"×"+v.scale,light:steady()?"Khử":"Tắt",more:"MP4"}),
   off:()=>({method:v.scale===1}),
-  moves:{info:["vResultMeta"],status:["vAlert"],extra:["vPair","vSpeed","vSample","vSampleLight"],actions:["vChoose","vRun","vDownload"]}
+  moves:{info:["vResultMeta"],status:["vStaleNote","vAlert"],extra:["vPair","vSpeed","vSample","vSampleLight"],actions:["vChoose","vRun","vDownload"]}
  }
 };
 
@@ -60,7 +60,7 @@ for(const view of Object.values(views)){
  }
  extra.dataset.panel="more";aside.append(extra);tab.append(status,dock,actions);
  aside.dataset.open="method";
- view.places={rail:$("rail"),info:bar.querySelector(".info"),strip:$("batch"),area:$("areaWrap"),status,extra,actions};
+ view.places={rail:$("rail"),info:bar.querySelector(".info"),stage,strip:$("batch"),area:$("areaWrap"),status,extra,actions};
  for(const ids of Object.values(view.moves))for(const id of ids){const mark=document.createComment(id);$(id).before(mark);$(id).home=mark}
 }
 for(const id of ["description","vDescription"])$(id).onclick=()=>$(id).classList.toggle("whole"); // two lines unless tapped
@@ -76,7 +76,7 @@ function viewUpdate(view){
   b.setAttribute("aria-expanded",String(open===key));
  }
  if(off[open])aside.dataset.open="";
- tab.classList.toggle("compared",view.compared());
+ tab.classList.toggle("compared",view.compared());tab.classList.toggle("stale",view.stale());
  tab.classList.toggle("many",(photo?state.outputs.size:showing()?v.outputs.files.size-1:0)>1);
  tab.classList.toggle("demo",photo?isDemo():!!v.sample);
  for(const r of aside.querySelectorAll("input[type=range]"))r.style.setProperty("--fill",100*(r.value-r.min)/Math.max(.001,r.max-r.min)+"%");
@@ -93,7 +93,6 @@ function place(){
  // An iPhone saves a photo to the library only through the share sheet, which can also save a file.
  const byShare=phone.matches&&canShare&&!android;
  document.documentElement.classList.toggle("byshare",byShare);$("shareLabel").textContent=byShare?"Lưu ảnh":"Chia sẻ";
- $("choose").textContent=phone.matches?"Chọn ảnh":"Mở ảnh khác";$("vChoose").textContent=phone.matches?"Chọn video":"Mở video khác";
  for(const o of $("vSpeed").options)o.textContent=(phone.matches?"Phát ":"")+o.value.replace(".",",")+"×";
  if(phone.matches){for(const item of batch.items)thumb(item)}else fullView(false);
  update();vUpdate();
