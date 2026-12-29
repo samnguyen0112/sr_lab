@@ -8,6 +8,9 @@ real-comparisons/
 evaluation.json
 evaluation/
 
+# Ke hoach va prompt giao viec
+plan/
+
 # Trong so goc, chi can khi xuat lai mo hinh
 *.pth
 models_local/
