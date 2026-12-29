@@ -15,6 +15,7 @@ from srlab.image import letters
 from srlab.image import recommendations
 from srlab.image import restore
 from srlab.image import shadows
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -135,6 +136,21 @@ class MidRunStopTests(unittest.TestCase):
             with self.assertRaises(runtime.Cancelled), stop_after_first('stop-before-sr') as entry:
                 recommendations.before_upscaling(clean)
             self.assertGreaterEqual(entry.checks, 2)
+
+    def test_analyze_can_be_stopped(self):
+        def fake_analyze(rgb, full=0):
+            runtime.cancel('a')
+            runtime.step()
+            return {'method': 'tone'}
+
+        client = app.test_client()
+        with patch.object(recommendations, 'analyze', side_effect=fake_analyze):
+            with (ROOT/'examples'/'nasa-astronaut.png').open('rb') as photo:
+                stopped = client.post('/api/analyze', data={'image': (photo, 'nasa.png'), 'job': 'a'})
+            with (ROOT/'examples'/'nasa-astronaut.png').open('rb') as photo:
+                plain = client.post('/api/analyze', data={'image': (photo, 'nasa.png')})
+        self.assertEqual(stopped.status_code, 409)
+        self.assertEqual(plain.status_code, 200)
 
     def test_restore_with_area_runs_denoise_in_aside_without_rewinding_progress(self):
         # Mask stops 78 px before tile border 768 (> runtime.REACH=64), while motion=20

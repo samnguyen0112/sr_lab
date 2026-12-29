@@ -1,11 +1,14 @@
 """Auto on pages of small print, whose strokes used to be taken for heavy grain."""
 from io import BytesIO
+from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import cv2 as cv
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from srlab.image import recommendations
 from srlab.image.deblur import make_psf
 from srlab.image.recommendations import analyze, before_upscaling, is_document, is_print, page_noise
 
@@ -194,6 +197,21 @@ class PageTests(unittest.TestCase):
                 self.assertTrue(is_print(cv.cvtColor(shaken, cv.COLOR_RGB2GRAY)))
                 self.assertEqual(before_upscaling(shaken)[0], 'deblur')
             self.assertEqual(before_upscaling(rgb)[0], '', name)
+
+    def test_analyze_checks_is_document_once(self):
+        with Image.open(Path(__file__).resolve().parents[1]/'examples'/'nasa-astronaut.png') as im:
+            photo = np.array(im.convert('RGB'))
+        for name, rgb in (('page', self.pages['white']), ('photo', photo)):
+            with self.subTest(name):
+                with patch.object(recommendations, 'is_document', wraps=recommendations.is_document) as seen:
+                    got = analyze(rgb)
+                self.assertEqual(seen.call_count, 1)
+                gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
+                self.assertEqual(is_print(gray, document=is_document(gray)), is_print(gray))
+                real_is_print = recommendations.is_print
+                with patch.object(recommendations, 'is_print', side_effect=lambda g, *a, **kw: real_is_print(g, *a)):
+                    want = analyze(rgb)
+                self.assertEqual(got, want)
 
 
 if __name__ == '__main__':

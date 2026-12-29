@@ -25,7 +25,7 @@ _GLOW = .06       # light around letters that is not a stroke, as a share of the
 _RIM = .5         # rims of the opposite kind beside letters, likewise
 _LEAST, _MOST = .09, .14  # limits of the blur, in letter heights
 FAINTEST = .7     # and in pixels: small sharp print measures up to .45, whatever its height
-BLURRED = .035   # blur in letter heights from which text needs this. Sharp pages measure .012-.020, see NGHIEN-CUU.md
+BLURRED = .035   # blur in letter heights from which text needs this. Sharp pages measure .012-.020, see docs/NGHIEN-CUU.md
 _TRIED = (1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7)
 
 

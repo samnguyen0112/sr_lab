@@ -90,6 +90,12 @@ class DescriptionTests(unittest.TestCase):
                                                  'Không dùng để nhận mặt.')
         self.assertRegex(GUIDES['guide'], r'Khuôn mặt AI</b>[^<]*AI đoán[^<]*không dùng để nhận mặt')
 
+    def test_face_strength_note_matches_default(self):
+        from srlab.image import face
+        note = re.search(r'<p id="strengthNote"[^>]*>(.*?)</p>', PAGE, re.S)
+        self.assertIsNotNone(note)
+        self.assertEqual([int(n) for n in re.findall(r'\d+', note[1])], [round(face.DEFAULT_STRENGTH*100)])
+
 
 class GuideTests(unittest.TestCase):
     def test_the_guide_goes_by_what_one_wants_to_do(self):

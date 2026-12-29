@@ -42,7 +42,7 @@ TILE = 320
 HALO = 34  # 34 adjacent 3×3 convolutions: the exact receptive field.
 _INTERPOLATION = {'sr_bicubic': cv.INTER_CUBIC, 'sr_lanczos': cv.INTER_LANCZOS4}
 _GATE = BoundedSemaphore(1)
-# Back-projection, chosen on separate tuning pages and photos (NGHIEN-CUU.md).
+# Back-projection, chosen on separate tuning pages and photos (docs/NGHIEN-CUU.md).
 _ROUNDS = 6        # sr_text
 _PHOTO_ROUNDS = 2  # sr_ai; more changed nothing
 _SOFTNESS = .4     # blur of a typical photo, in input pixels
@@ -304,7 +304,7 @@ def grain_strength(rgb: np.ndarray) -> tuple[float, float]:
 
     How strong it has to be depends on the size of the grain as much as on its
     level, so the strengths are tried where the network found grain. The one at
-    which more cleaning stops removing much is right. See NGHIEN-CUU.md.
+    which more cleaning stops removing much is right. See docs/NGHIEN-CUU.md.
     """
     from srlab.image.ffdnet import ffdnet_rgb
     with aside():

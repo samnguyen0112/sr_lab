@@ -372,7 +372,7 @@ def analyze_endpoint():
     from srlab.image.recommendations import analyze
     parameters()
     rgb,_,_=read_image()
-    with WORK:
+    with work():
         return jsonify(analyze(rgb,full=g.full))
 
 

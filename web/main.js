@@ -225,6 +225,7 @@ function update(){
  all("[data-scale]").forEach(b=>pressed(b,b.dataset.scale===String(state.scale)));
  $("methods").hidden=$("advanced").hidden=$("advancedMethods").hidden=upscaling();$("srMethods").hidden=!upscaling();
  $("strengthWrap").hidden=upscaling()&&!["sr_ai","sr_text"].some(k=>state.chosen.includes(k));
+ $("strengthNote").hidden=upscaling()||!state.chosen.includes("face")||+$("strength").value<=55;
  const room=roomFor(s);$("sizeHint").hidden=upscaling()||room===1;
  $("sizeHint").firstChild.textContent=(cropActive()?"Phần trong khung":"Ảnh này")+" khá nhỏ. Phóng ×"+room+" để xem rõ hơn trên màn hình lớn.";$("sizeHint").lastChild.textContent="Phóng ×"+room;
  pressed($("denoiseAuto"),state.denoiseAuto);$("denoiseWrap").classList.toggle("auto",state.denoiseAuto);
@@ -544,12 +545,23 @@ async function request(path,values,signal,file){
  }
  return resp;
 }
+async function analyzed(label){
+ const controller=new AbortController(),signal=controller.signal;
+ controller.id=crypto.randomUUID();state.job=controller;state.analyzing=true;
+ $("progressText").textContent=label;$("progress").hidden=false;update();
+ try{
+  const r=await request("analyze",{scale:1},signal);
+  const info=await r.json();
+  signal.throwIfAborted();
+  return info;
+ }catch(e){if(signal.aborted)throw signal.reason;throw e}
+ finally{state.job=null;state.analyzing=false;$("progress").hidden=true;update();vUpdate()}
+}
 $("analyze").onclick=async()=>{
  if(busy()||!state.source)return;
- state.analyzing=true;state.analysis=state.srAnalysis=null;update();
+ state.analysis=state.srAnalysis=null;
  try{
-  const r=await request("analyze",{scale:1});
-  const info=await r.json();
+  const info=await analyzed("Đang đo ảnh…");
   const key=info.method||info.recommended_method||info.recommended;
   const label=info.label||methods[key]?.[0];
   const why=typeof info.reason==="string"?info.reason:"";
@@ -557,8 +569,8 @@ $("analyze").onclick=async()=>{
   if(!label&&!why)throw Error("Chưa đo được ảnh này.");
   state.srAnalysis=info.document?"Ảnh giống trang chữ hoặc ảnh chụp màn hình. Nên chọn Chữ & tài liệu, độ mạnh khoảng 50%.":"Không thấy dấu hiệu rõ của trang chữ. Nếu ảnh có chữ quan trọng, hãy thử Chữ & tài liệu rồi so với Phóng bằng AI.";
   state.analysis=[label&&"Gợi ý: "+label+".",why,suggested].filter(Boolean).join(" ");
- }catch(e){state.analysis=state.srAnalysis="Chưa đo được ảnh. Bạn vẫn tự chọn cách xử lý được."}
- finally{state.analyzing=false;update()}
+ }catch(e){state.analysis=state.srAnalysis=e.name==="AbortError"||e.status===409?"Đã dừng đo ảnh.":"Chưa đo được ảnh. Bạn vẫn tự chọn cách xử lý được."}
+ update();
 };
 const LITTLE=.1; // share of the photo; a filter over the whole photo reaches 50% or more
 const LITTLE_TONE=.2; // night scenes gain only a little in the lit places
@@ -595,14 +607,13 @@ function stopServer(){
 }
 $("findMotion").onclick=async()=>{
  if(busy()||!state.source)return;
- state.analyzing=true;state.motionNote="Đang tìm vệt rung…";update();
+ state.motionNote="Đang tìm vệt rung…";
  let found=null;
  try{
-  const {motion:m}=await (await request("analyze",{scale:1})).json();
+  const {motion:m}=await analyzed("Đang tìm vệt rung…");
   found=m;
   state.motionNote=m?"Tìm thấy vệt rung khoảng "+m.length+" px, góc "+m.angle+"°. "+(m.sure?"Độ tin cậy cao.":"Độ tin cậy thấp: hãy so trước/sau, giảm độ mạnh nếu thấy bóng đôi."):"Không thấy vệt rung thẳng. Hãy chỉnh tay, hoặc dùng Phục hồi AI nếu ảnh mờ đều.";
- }catch(e){state.motionNote="Chưa phân tích được ảnh: "+e.message}
- finally{state.analyzing=false}
+ }catch(e){state.motionNote=e.name==="AbortError"||e.status===409?"Đã dừng đo ảnh.":"Chưa phân tích được ảnh: "+e.message}
  if(found){$("motion").value=found.length;$("angle").value=found.angle;parameterChange()}else update();
 };
 async function display(work){

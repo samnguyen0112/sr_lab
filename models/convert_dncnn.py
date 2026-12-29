@@ -43,7 +43,7 @@ def extract(raw):
 
 
 def build(weights):
-    # Limited-range BT.601 conversion and optional blending live in ../jpeg_ai.py.
+    # Limited-range BT.601 conversion and optional blending live in srlab/image/jpeg_ai.py.
     layers, tensors = [], []
     inp = 'packed'
     for index in range(20):

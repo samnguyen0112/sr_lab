@@ -43,7 +43,7 @@ def extract(raw):
 
 
 def build(weights):
-    # The RGB packing/unpacking and noise map live in ../ffdnet.py.
+    # The RGB packing/unpacking and noise map live in srlab/image/ffdnet.py.
     layers, tensors = [], []
     inp = 'packed'
     for index in range(12):

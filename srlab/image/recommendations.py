@@ -29,7 +29,7 @@ LABELS = {
 }
 
 # Estimated edge sigma (px). Sharp test photos score .35-.70, a real blur of
-# sigma 1.5 or more scores above .85. See NGHIEN-CUU.md.
+# sigma 1.5 or more scores above .85. See docs/NGHIEN-CUU.md.
 BLUR_SIGMA = .80
 BLUR_SIGMA_LARGE = 1.10
 # Spectrum match (0-1) with a straight camera shake. Auto deblurs only when sure:
@@ -40,7 +40,7 @@ MOTION_GUESS = .60
 # A near-perfect spectrum match needs a small difference, a weaker one a clear one.
 SHAKE_ASPECT = 1.35
 MOTION_CLEAR, CLEAR_ASPECT = .90, 1.10
-# For photos without a clear fault. Picked by eye from four levels; see NGHIEN-CUU.md.
+# For photos without a clear fault. Picked by eye from four levels; see docs/NGHIEN-CUU.md.
 TONE_STRENGTH = .70
 # Before enlarging: below this grain level the network does better on its own.
 NOISE_HEAVY = 9.
@@ -107,12 +107,13 @@ def _ink(gray: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return cv.absdiff(gray,paper)>40,paper
 
 
-def is_print(gray: np.ndarray, wide: int = 96, tall: int = 64, side: int = 1600) -> bool:
+def is_print(gray: np.ndarray, wide: int = 96, tall: int = 64, side: int = 1600,
+             document: bool | None = None) -> bool:
     """is_document, and empty rows between lines of words. Scattered lights and brick walls have none.
 
     A page that fails is looked at once more as if it were turned by up to 7 degrees, or seen from aside.
     """
-    if not is_document(gray):
+    if not (is_document(gray) if document is None else document):
         return False
     shrink=side/max(gray.shape)
     if shrink<1:
@@ -406,7 +407,7 @@ def before_upscaling(rgb: np.ndarray, ai: float = .55) -> tuple[str, float, dict
 
     Only grain that shows, straight shake and blurred text qualify. The enlarging
     network already handles other soft blur, JPEG marks and faint grain, and treating
-    those twice scored worse than enlarging right away. See NGHIEN-CUU.md.
+    those twice scored worse than enlarging right away. See docs/NGHIEN-CUU.md.
 
     ai is the network's share in the enlarged photo (0 for bicubic, Lanczos). The
     network removes some fine grain too, so heavy grain needs more here when that
@@ -479,7 +480,7 @@ def analyze(rgb: np.ndarray, explain: bool = True, full: int = 0) -> dict:
     patches=list(_crops(gray))
     document=is_document(gray)
     step()
-    printed=is_print(gray)
+    printed=is_print(gray,document=document)
     step()
     noise=page_noise(gray) if printed else float(np.median([_noise(p) for p in patches]))
     step()

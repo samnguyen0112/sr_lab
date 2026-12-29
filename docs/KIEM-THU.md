@@ -46,6 +46,7 @@ Chuẩn bị: chạy lại `START-WINDOWS.bat` trên máy tính, bật Tailscale
 - [ ] **F1.** Ba ảnh ban ngày với Tự động: sáng và tươi vừa phải, da không ngả màu.
 - [ ] **F2.** Hai ảnh tối hoặc ảnh đêm: trời vẫn đen, chỗ tối không lấm tấm thêm.
 - [ ] **F3.** Bấm **Dừng** khi đang xử lý ảnh lớn: dừng trong khoảng một giây.
+- [ ] **F4.** Mục **Khác** (hoặc **Ước lượng từ ảnh** trong Khử mờ → Rung có hướng), bấm **Phân tích** một ảnh lớn rồi bấm **Dừng** trên thanh tiến độ: dừng ngay, hiện "Đã dừng đo ảnh.", không báo lỗi, và chạy lượt khác được liền.
 
 ## G. Nhiều ảnh
 
@@ -80,6 +81,7 @@ Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
 - [ ] **M1.** Ở **Giữ 1×**, chọn **Khuôn mặt AI**, mở ảnh có khuôn mặt nhỏ hoặc hơi mờ, bấm chạy (lần đầu đợi khoảng 20–30 giây biên dịch): mặt rõ hơn, vùng ngoài khuôn mặt giữ nguyên, dòng kết quả ghi số khuôn mặt.
 - [ ] **M2.** Mở ảnh không có mặt người hoặc chỉ có mặt cận cảnh rất lớn, chạy **Khuôn mặt AI**: ảnh giữ nguyên và hiện thông báo màu xám "Không thấy khuôn mặt phù hợp, ảnh được giữ nguyên."
 - [ ] **M3.** Sau khi để yên hơn 1 phút (mô hình đã giải phóng RAM), bấm chạy **Khuôn mặt AI** rồi bấm **Dừng** ngay lúc đang chuẩn bị mô hình: dừng ngay, chạy lượt khác được liền.
+- [ ] **M4.** Ở **Giữ 1×**, chọn **Khuôn mặt AI**, mở mục **Độ mạnh** rồi kéo lên quá 55%: hiện dòng "Khuôn mặt AI mạnh nhất ở 55%. Kéo cao hơn không đổi kết quả." Kéo về 55% trở xuống hoặc đổi sang cách khác thì dòng đó biến mất.
 
 ## H. Android (bỏ qua nếu không dùng)
 

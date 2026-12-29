@@ -99,7 +99,7 @@ def grain_step(rgb: np.ndarray, strength: float) -> float:
 
     The strengths are tried where the photo gets brighter, and the texture left
     in calm spots is measured as it looks afterwards. Real texture mostly stays,
-    so then only a light cleaning is safe. See NGHIEN-CUU.md.
+    so then only a light cleaning is safe. See docs/NGHIEN-CUU.md.
     """
     from srlab.image.ffdnet import ffdnet_rgb
     from srlab.image.recommendations import grain_dose

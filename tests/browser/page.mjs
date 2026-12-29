@@ -87,6 +87,17 @@ describe("Notices",{concurrency:3},()=>{
   await page.js("$('cancel').click()");await page.until("!busy()&&"+SHOWN);
   assert.match(await page.js(NOTICE),/Đã dừng/);assert.deepEqual(await page.js(KIND),["info","status"]);
  });
+ check("stopping an analysis clears the progress bar and leaves a calm note",async({page})=>{
+  await page.choose(B);
+  const stop=id=>page.js(`(()=>{$('${id}').click();const s=!$('progress').hidden;$('cancel').click();return s})()`);
+  assert.equal(await stop("analyze"),true,"#progress shown for #analyze");
+  await page.until("!busy()");
+  assert.deepEqual(await page.js("[state.job,$('progress').hidden,$('notice').hidden,state.analysis]"),[null,true,true,"Đã dừng đo ảnh."]);
+  assert.equal(await stop("findMotion"),true,"#progress shown for #findMotion");
+  await page.until("!busy()");
+  assert.deepEqual(await page.js("[state.job,$('progress').hidden,$('notice').hidden,state.motionNote]"),[null,true,true,"Đã dừng đo ảnh."]);
+  await page.js("state.chosen=['photo'];update();void run(false)");await page.until(DONE);
+ });
  check("so is a photo without a face",async({page})=>{
   await page.choose(B);await page.js("state.chosen=['photo'];update();void run(false)");await page.until(DONE);
   await page.js("state.outputs.get('photo').faces=0;result('photo')");
@@ -283,6 +294,14 @@ describe("The words on the page",{concurrency:3},()=>{
  };
  check("the guide of each tab opens part by part, on a phone",guide);
  check("and on the computer",guide,{phone:false});
+ check("the AI face note appears only above 55% at 1×",async({page})=>{
+  await page.choose(B);
+  const shown=async change=>{await page.js(change+";update()");return page.js("!$('strengthNote').hidden")};
+  assert.equal(await shown("state.chosen=['face'];$('strength').value=56"),true,"face at 56");
+  assert.equal(await shown("state.chosen=['face'];$('strength').value=55"),false,"face at 55");
+  assert.equal(await shown("state.chosen=['learned'];$('strength').value=80"),false,"learned at 80");
+  assert.equal(await shown("setScale(2);state.chosen=['sr_ai'];$('strength').value=80"),false,"sr_ai at 80");
+ },{phone:false});
 });
 
 describe("On a phone",{concurrency:3},()=>{
