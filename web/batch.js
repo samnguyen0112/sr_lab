@@ -59,7 +59,7 @@ function showSaved(item){
 function batchUpdate(){
  const n=batch.items.length;
  $("batch").hidden=!n;$("photoTab").classList.toggle("listing",!!n);
- if(!n)return;
+ if(!n){$("batchKeep").hidden=true;return} // on a phone it stands in for the run button
  const key=batchKey(),count={run:0,done:0,error:0,wait:0};
  for(const item of batch.items){
   const s=batchState(item,key);count[s]++;
@@ -159,7 +159,7 @@ async function runBatch(){
    }finally{item.running=false}
    // The first photo also prepares the model, so it is left out of the estimate.
    if(n)batch.left=(performance.now()-since)/n*(todo.length-n-1)/1000;else since=performance.now();
-   showSaved(item);keepNote();
+   await display(()=>showSaved(item));keepNote();
    if(toPhone&&!android&&item.saved)fetchShare();
   }
  }catch(e){notify(signal.aborted?"Đã dừng. Các ảnh xong trước đó vẫn được lưu.":e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}

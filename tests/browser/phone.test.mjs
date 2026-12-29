@@ -2,8 +2,9 @@
    Run with: node --test tests/browser/phone.test.mjs  (Node 22 or later, and Edge or Chrome)
    In slow_app.py "learned" takes 4 seconds, "ml_denoise" 40, and "photo" no time at all. */
 import assert from "node:assert/strict";
-import {describe,it} from "node:test";
-import {start,wait} from "./setup.mjs";
+import {describe} from "node:test";
+import {check,wait} from "./setup.mjs";
+import "./page.mjs";
 
 const A="astronaut-noise.png",B="nasa-astronaut.png",C="v4-anh-nho-tham-chieu.png";
 const RESTORE="POST /api/restore",KEPT="caches.has('sr-lab-run')",NOTICE="$('noticeText').textContent",SAVE="$('batchKeep').textContent";
@@ -12,13 +13,6 @@ const run=method=>`state.chosen=['${method}'];update();void run(false)`;
 const runList=method=>`state.chosen=['${method}'];update();void runBatch()`;
 const listDone=n=>`batch.items.length===${n}&&!busy()&&!batch.fetching&&batch.items.every(i=>i.saved)`;
 
-function check(name,test,options){
- it(name,{timeout:90000},async t=>{
-  const all=await start(t,options);
-  await test(all);
-  assert.deepEqual(all.page.errors,[]);
- });
-}
 async function startVideo(page,seconds=5){
  await page.js("showTab('video')");await page.until(CLIP);
  await page.js(`v.chosen=['vsr_bicubic'];$('vLength').value=${seconds};vUpdate();$('vRun').click()`);

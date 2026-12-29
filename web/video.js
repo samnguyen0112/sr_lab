@@ -358,8 +358,8 @@ async function vWork(path,values,label,finish,going){
   if(!going)await answer(await fetch("/api/video/"+path,{method:"POST",body}));
   mine(); // not before: a refused run must not take the place of the one going on
   const result=await follow(id,label);
-  v.job=null;await finish(result,id);if(path==="run")keepDone();
- }catch(e){vNotify(vError(e));if(keep.note?.job===id&&!(e instanceof TypeError))keepForget()}
+  v.job=null;await display(()=>finish(result,id));if(path==="run")keepDone();
+ }catch(e){vNotify(vError(e));if(keep.note?.job===id&&!(e instanceof TypeError||e.page))keepForget()}
  finally{light(false);v.job=null;v.percent=null;$("vProgress").hidden=true;loadInfo();vUpdate();update()}
 }
 const vShow=(scale,ordered)=>async(r,id)=>{

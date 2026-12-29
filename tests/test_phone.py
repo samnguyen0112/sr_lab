@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 from PIL import ExifTags, Image
 
+from srlab.core.paths import WEB
 from srlab.server.app import app, visible_change
 
 PAGE = 'https://laptop.tail1234.ts.net'
@@ -151,6 +152,17 @@ class PageTests(unittest.TestCase):
         with client.get('/') as reply:
             page = reply.get_data(as_text=True)
         self.assertLess(page.index('src="/phone.js"'), page.index('src="/video.js"'))
+
+    def test_no_two_scripts_use_the_same_global_name(self):
+        # The browser refuses the whole second file, and the page never finishes loading.
+        seen = {}
+        for path in sorted(WEB.glob('*.js')):
+            if path.name == 'sw.js':  # runs on its own
+                continue
+            for name in re.findall(r'^(?:async )?(?:function\*?|const|let|var|class) +([\w$]+)', path.read_text(encoding='utf-8'), re.M):
+                self.assertIsNone(seen.get(name), f'{name} is also in {path.name}')
+                seen[name] = path.name
+        self.assertGreater(len(seen), 100)
 
     def test_style_and_main_script_are_files_of_their_own(self):
         client = app.test_client()

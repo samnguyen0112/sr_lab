@@ -407,7 +407,7 @@ function showBenchmark(data){
   gaussian_blur:"mờ mềm σ="+step.sigma_px+" px",
   rgb_noise:"nhiễu RGB σ="+step.sigma+", seed "+step.seed,
   jpeg:"nén JPEG Q"+step.quality,
-  downsample:"thu nhỏ "+times(step.scale).slice(1)+" lần"
+  downsample:step.scale&&"thu nhỏ "+times(step.scale).slice(1)+" lần"
  })[step.type]).filter(Boolean).join(" + ");
  const sourceName=(cropActive()?"vùng cắt của ":"")+(isDemo()?"mẫu NASA sạch":"ảnh đã chọn");
  $("protocol").textContent="Ảnh chuẩn: "+sourceName+" ("+dims(data.reference.width,data.reference.height)+" px). Mô phỏng "+(stepText||$("degradation").selectedOptions[0].textContent)+(data.scale?"; phóng lại từ "+dims(data.degraded.width,data.degraded.height)+" px.":"; giữ nguyên kích thước.");
@@ -569,6 +569,11 @@ $("findMotion").onclick=async()=>{
  finally{state.analyzing=false}
  if(found){$("motion").value=found.length;$("angle").value=found.angle;parameterChange()}else update();
 };
+async function display(work){
+ // The browser reports a lost connection as a TypeError, just like a fault in this page. Keep the two apart.
+ try{return await work()}
+ catch(e){console.error(e);throw Object.assign(Error("Trang không hiện được kết quả. Hãy tải lại trang rồi thử lại."),{page:true})}
+}
 async function run(benchmark){
  if(busy()||!state.source||$(benchmark?"bench":"run").disabled)return;
  notify();
@@ -578,7 +583,7 @@ async function run(benchmark){
   if(benchmark){
    track("Đang đo PSNR và SSIM");
    const res=await request("benchmark",{methods:measuring().join(","),degradation:$("degradation").value},signal);
-   const data=await res.json();signal.throwIfAborted();showBenchmark(data);
+   const data=await res.json();signal.throwIfAborted();await display(()=>showBenchmark(data));
   }else{
    releaseResults();keepRun("photo",{job:controller.id});
    const ordered=Object.keys(methods).filter(m=>state.chosen.includes(m));
@@ -590,7 +595,7 @@ async function run(benchmark){
      if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("Kích thước kết quả không đúng. Đã hủy tải kết quả này.");
      state.outputs.set(id,{url,blob,size:blob.size,w,h,...applied(res,id),area:areaActive(),cut:cropActive()});
     }catch(e){URL.revokeObjectURL(url);throw e}
-    result(id);
+    await display(()=>result(id));
    }
    if(phone.matches)openPanel(views.photo,"");
    else if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});

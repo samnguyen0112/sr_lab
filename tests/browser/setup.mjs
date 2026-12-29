@@ -1,10 +1,12 @@
-// What phone.test.mjs needs: the app, a stand-in for `tailscale serve`, and a browser without a window.
+// What phone.test.mjs and page.mjs need: the app, a stand-in for `tailscale serve`, and a browser without a window.
+import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {existsSync,openSync,readFileSync} from "node:fs";
 import {mkdtemp,rm} from "node:fs/promises";
 import http from "node:http";
 import {tmpdir} from "node:os";
 import {dirname,join} from "node:path";
+import {it} from "node:test";
 import {fileURLToPath} from "node:url";
 
 const HERE=dirname(fileURLToPath(import.meta.url)),ROOT=join(HERE,"..",".."),windows=process.platform==="win32";
@@ -72,7 +74,8 @@ async function openPage(dir,url,phone){
  // Otherwise whoever waits for an answer would wait forever.
  socket.onclose=()=>{for(const [,no] of calls.values())no(Error("The browser is closed"));calls.clear()};
  for(const part of ["Page","Runtime","DOM"])await send(part+".enable");
- await send("Emulation.setDeviceMetricsOverride",phone?{width:393,height:700,deviceScaleFactor:2,mobile:true}:{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+ const resize=(width,height)=>send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:phone?2:1,mobile:phone});
+ await (phone?resize(393,700):resize(1280,800));
  if(phone){
   await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
   await send("Emulation.setUserAgentOverride",{userAgent:IPHONE});
@@ -87,7 +90,7 @@ async function openPage(dir,url,phone){
   throw Error("Waited in vain for: "+text);
  };
  const loaded="document.readyState==='complete'&&typeof keep==='object'";
- const page={js,until,errors,
+ const page={js,until,errors,resize,
   reload:async()=>{await js("window.old=true");await send("Page.reload");await until("!window.old&&"+loaded)},
   choose:async(...names)=>{
    const {root}=await send("DOM.getDocument"),{nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#file"});
@@ -120,4 +123,13 @@ export async function start(t,{phone=true}={}){
   offline:async ms=>{await proxy.down();await wait(ms);await proxy.up(outside)},
   restart:async()=>{await ended(app);app=await startApp(port,dir)},
   cancel:job=>fetch(`http://127.0.0.1:${port}/api/cancel`,{method:"POST",body:new URLSearchParams({job})})};
+}
+
+/** One test with its own app and browser. An error on the page fails it too. */
+export function check(name,test,options){
+ it(name,{timeout:90000},async t=>{
+  const all=await start(t,options);
+  await test(all);
+  assert.deepEqual(all.page.errors,[]);
+ });
 }
