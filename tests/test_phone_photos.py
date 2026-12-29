@@ -10,11 +10,11 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-import engine
-import learned
-import runtime
-from app import MAX_PIXELS, app
-from recommendations import _blur, analyze
+from srlab.core import engine
+from srlab.core import runtime
+from srlab.image import learned
+from srlab.image.recommendations import _blur, analyze
+from srlab.server.app import MAX_PIXELS, app
 
 ROOT = Path(__file__).resolve().parents[1]
 

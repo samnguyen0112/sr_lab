@@ -8,12 +8,12 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-import recommendations
-from app import app
-from benchmark import _scores
-from deblur import make_psf
-from motion import echo, estimate_motion
-from recommendations import analyze, resolve_auto
+from srlab.bench.benchmark import _scores
+from srlab.image.deblur import make_psf
+from srlab.image.motion import echo, estimate_motion
+from srlab.image import recommendations
+from srlab.image.recommendations import analyze, resolve_auto
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 

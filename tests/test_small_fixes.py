@@ -12,16 +12,16 @@ import cv2 as cv
 import numpy as np
 from PIL import ExifTags, Image
 
-import app as server
-import engine
-import ffdnet
-import jpeg_ai
-import learned
-import runtime
-import shadows
-import superres
-import video_io
-from app import app
+from srlab.core import engine
+from srlab.core import runtime
+from srlab.image import ffdnet
+from srlab.image import jpeg_ai
+from srlab.image import learned
+from srlab.image import shadows
+from srlab.image import superres
+from srlab.server import app as server
+from srlab.server.app import app
+from srlab.video import video_io
 
 ROOT = Path(__file__).resolve().parents[1]
 

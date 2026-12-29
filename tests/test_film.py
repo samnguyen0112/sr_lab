@@ -6,9 +6,9 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from app import app
-from film import _STRIPE, film_grain
-from runtime import Cancelled, cancel, job
+from srlab.core.runtime import Cancelled, cancel, job
+from srlab.image.film import _STRIPE, film_grain
+from srlab.server.app import app
 
 
 def flat(level, h=600, w=700):

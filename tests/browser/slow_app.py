@@ -10,10 +10,10 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[0] = str(ROOT)
 
-import restore
-import superres
-import video_io
-from runtime import step
+from srlab.core.runtime import step
+from srlab.image import restore
+from srlab.image import superres
+from srlab.video import video_io
 
 SECONDS = {'learned': 4, 'ml_denoise': 40, 'sr_ai': 3}
 _restore, _upscale, _read = restore.restore_image, superres.upscale_rgb, video_io.read_frames

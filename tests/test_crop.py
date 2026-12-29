@@ -9,9 +9,9 @@ import cv2 as cv
 import numpy as np
 from PIL import ExifTags, Image, ImageCms
 
-import app as server
-from app import app
-from crop import MIN_SIDE, read_crop
+from srlab.image.crop import MIN_SIDE, read_crop
+from srlab.server import app as server
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 BOX = (131, 40, 331, 200)  # x, y, x2, y2: 200 × 160 px around the face
@@ -116,8 +116,8 @@ class CropTests(unittest.TestCase):
                 got = self.post('analyze', half, box).get_json()
                 self.assertEqual(got, self.post('analyze', part).get_json())
                 self.assertEqual(got['method'] == 'ml_denoise', x == 0)
-                with patch('recommendations.before_upscaling', return_value=('', 0., {})) as first, \
-                        patch('recommendations.denoise_level', return_value=1.) as level:
+                with patch('srlab.image.recommendations.before_upscaling', return_value=('', 0., {})) as first, \
+                        patch('srlab.image.recommendations.denoise_level', return_value=1.) as level:
                     self.assertEqual(self.post('upscale', half, box, scale='2', strength='.5', first='auto', denoise='auto').status_code, 200)
                 for step in (first, level):
                     np.testing.assert_array_equal(step.call_args.args[0], part)

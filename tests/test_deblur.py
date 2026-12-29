@@ -5,8 +5,8 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-import deblur
-from deblur import deblur_rgb, make_psf
+from srlab.image import deblur
+from srlab.image.deblur import deblur_rgb, make_psf
 
 
 def scene():

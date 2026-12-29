@@ -2,7 +2,30 @@
 
 Tool cá nhân phục hồi ảnh và phóng ảnh, video. Python 3.12, Flask và OpenVINO, chạy trên Windows với GPU Intel Arc và 16 GB RAM, không có CUDA. Chủ dự án mở trang bằng trình duyệt trên máy tính hoặc trên iPhone qua Tailscale. Trả lời chủ dự án bằng tiếng Việt.
 
-Cách dùng: `README.md`. Số đo và lý do của từng quyết định: `NGHIEN-CUU.md`; tệp này dài, chỉ đọc mục liên quan. Danh sách thử trên điện thoại: `KIEM-THU.md`.
+Cách dùng: `README.md`. Số đo và lý do của từng quyết định: `docs/NGHIEN-CUU.md`; tệp này dài, chỉ đọc mục liên quan. Danh sách thử trên điện thoại: `docs/KIEM-THU.md`.
+
+## Cấu trúc thư mục
+
+```text
+app.py, START-WINDOWS.bat   mở tool
+srlab/                      toàn bộ mã Python
+  core/     engine (chạy mô hình), runtime (tiến độ, nút Dừng), paths (đường dẫn)
+  image/    phục hồi 1×, phóng ảnh, Tự động (recommendations), vùng chọn, cắt vùng
+  video/    đọc ghi video, phóng video, khử nhấp nháy
+  bench/    phép đo PSNR, SSIM, nhấp nháy
+  server/   máy chủ Flask: app, video_api, batch (danh sách ảnh), replies
+web/                        trang web
+scripts/                    lệnh đo: evaluate_all.py, evaluate_v4.py
+models/                     mô hình đi kèm, nguồn và giấy phép
+models_local/               mô hình tự cài, không nằm trong git
+docs/                       NGHIEN-CUU.md, KIEM-THU.md
+tests/, examples/           test và ảnh mẫu
+evaluation/, real-comparisons/   kết quả đo và ảnh riêng, không nằm trong git
+```
+
+- Tệp Python mới đặt vào đúng nhóm trong `srlab/`. Nhóm sau được import nhóm trước, không ngược lại: `core` → `image` → `video` → `bench` → `server` (`tests/test_layout.py` canh việc này).
+- Import đủ tên, ví dụ `from srlab.image.restore import restore_image`. Đường dẫn tới thư mục của dự án lấy từ `srlab/core/paths.py`, không tự đếm thư mục cha.
+- Dưới đây, tên tệp không kèm thư mục (ví dụ `tone.py`) là tệp trong `srlab/`.
 
 ## Cách làm việc
 
@@ -37,16 +60,16 @@ Cách mới chỉ được đưa vào khi hơn rõ cách đang dùng. Làm theo 
 3. Đo trên ảnh không dùng để chọn tham số. Báo cả trung bình lẫn ca tệ nhất, thời gian chạy và RAM.
 4. Luôn thử thêm: ảnh vốn đã nét, ảnh đêm có đèn, ảnh nhiều hạt, ảnh nén mạnh, trang chữ. Điểm trung bình từng tăng trong khi đèn LED biến mất hoặc khuôn mặt bị rạn.
 5. Đưa ảnh trước/sau cho chủ dự án xem rồi mới tích hợp.
-6. Ghi kết quả vào `NGHIEN-CUU.md`, kể cả khi quyết định không đưa vào.
+6. Ghi kết quả vào `docs/NGHIEN-CUU.md`, kể cả khi quyết định không đưa vào.
 
 Đã thử và chưa đưa vào. Không làm lại nếu không có mô hình hoặc dữ liệu mới:
 
 | Cách | Kết quả | Chi tiết |
 |---|---|---|
-| Thu nhỏ rồi phóng lại bằng AI cho ảnh zoom số | Hơn 0,1–0,6 dB trên 5 ảnh giả lập, nhìn không khác rõ | `NGHIEN-CUU.md` mục 13 |
+| Thu nhỏ rồi phóng lại bằng AI cho ảnh zoom số | Hơn 0,1–0,6 dB trên 5 ảnh giả lập, nhìn không khác rõ | `docs/NGHIEN-CUU.md` mục 13 |
 | Restormer cho chữ mờ | Hơn trên trang giả lập, kém trên ảnh thật, có lúc vẽ sai chữ | mục 17 |
 | RealBasicVSR cho video | Số đo không hơn cách ghép khung | mục 8 |
-| DeblurGAN-v2 MobileNet | Giảm PSNR ở một số mức rung giả lập | `models_v4/README.md` |
+| DeblurGAN-v2 MobileNet | Giảm PSNR ở một số mức rung giả lập | `models/README.md` |
 
 ## Thêm mô hình AI
 
@@ -63,16 +86,16 @@ Mô hình vẽ thêm chi tiết (khuôn mặt, kết cấu) có thêm các luậ
 - Mặc định tắt. Tự động không được chọn khi chủ dự án chưa duyệt.
 - Giao diện nói rõ là chi tiết do AI đoán, không dùng để nhận mặt hay đọc chữ. Không hứa "giữ đúng mặt thật".
 - Không tìm thấy khuôn mặt thì trả lại đúng ảnh gốc. Thử cả tượng, tranh, mặt nghiêng, mặt đeo kính và nhiều mặt trong một ảnh.
-- Mô hình khử rung phải thử với ảnh chân dung đêm: bộ lọc cũ từng làm rạn cả khuôn mặt (`NGHIEN-CUU.md` mục 7).
+- Mô hình khử rung phải thử với ảnh chân dung đêm: bộ lọc cũ từng làm rạn cả khuôn mặt (`docs/NGHIEN-CUU.md` mục 7).
 
 ## Thêm một cách xử lý
 
 Khai báo cách xử lý mới ở các chỗ sau:
 
-1. `restore.py`: `METHODS` và nhánh trong `restore_image()`. Chỉ thêm vào `RESTORATION_METHODS` nếu đo được bằng PSNR.
-2. `recommendations.py`: nhãn trong `LABELS`.
+1. `srlab/image/restore.py`: `METHODS` và nhánh trong `restore_image()`. Chỉ thêm vào `RESTORATION_METHODS` nếu đo được bằng PSNR.
+2. `srlab/image/recommendations.py`: nhãn trong `LABELS`.
 3. `web/main.js`: tên và mô tả. Thêm vào `presets` nếu nút nằm ở nhóm chính, không thì nút nằm trong nhóm nâng cao. Thêm vào `excludeBenchmark` nếu không đo bằng PSNR.
-4. Nếu dùng được trước khi phóng: `FIRST_STEPS` trong `app.py`, `firstSteps` trong `web/main.js`, ô chọn `#first` trong `web/index.html`.
+4. Nếu dùng được trước khi phóng: `FIRST_STEPS` trong `srlab/server/app.py`, `firstSteps` trong `web/main.js`, ô chọn `#first` trong `web/index.html`.
 5. Một tệp test riêng, cùng bảng chế độ trong `README.md`.
 
 Các test chạy qua toàn bộ `METHODS`, nên cách mới phải qua hai phép thử có sẵn:
@@ -85,7 +108,7 @@ Các test chạy qua toàn bộ `METHODS`, nên cách mới phải qua hai phép
 - Chú thích và docstring bằng tiếng Anh, ngắn, nói lý do. Chữ trên giao diện và thông báo lỗi bằng tiếng Việt, nói rõ người dùng nên làm gì.
 - Theo kiểu của tệp đang sửa. Không định dạng lại cả tệp, không đổi tên biến ngoài phần đang làm.
 - Giữ kiểu xuống dòng của từng tệp: một số tệp là CRLF, còn lại là LF. Xem bằng `git ls-files --eol`.
-- Trang web dùng JavaScript thường, không có framework hay bước build. Các tệp trong `web/` dùng chung tên toàn cục, và `main.js` nạp trước. Tệp JS mới cần thẻ `<script>` trong `index.html` và tên trong route của `app.py`.
+- Trang web dùng JavaScript thường, không có framework hay bước build. Các tệp trong `web/` dùng chung tên toàn cục, và `main.js` nạp trước. Tệp JS mới cần thẻ `<script>` trong `index.html` và tên trong route của `srlab/server/app.py`.
 - Đổi giao diện thì xem cả cỡ điện thoại dọc, điện thoại ngang và máy tính.
 
 ## Lệnh

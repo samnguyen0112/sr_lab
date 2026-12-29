@@ -11,12 +11,12 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-import engine
-import face
-from app import FIRST_STEPS, app
-from recommendations import LABELS, analyze
-from restore import METHODS, RESTORATION_METHODS, restore_image
-from runtime import Cancelled, cancel, job
+from srlab.core import engine
+from srlab.core.runtime import Cancelled, cancel, job
+from srlab.image import face
+from srlab.image.recommendations import LABELS, analyze
+from srlab.image.restore import METHODS, RESTORATION_METHODS, restore_image
+from srlab.server.app import FIRST_STEPS, app
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -240,7 +240,7 @@ class FakeFaceTests(unittest.TestCase):
                         face._get_detector()
                 self.assertEqual(
                     str(err.exception),
-                    'Tệp dò khuôn mặt YuNet không đúng mã SHA-256. Hãy tải lại theo models_v4/README.md.',
+                    'Tệp dò khuôn mặt YuNet không đúng mã SHA-256. Hãy tải lại theo models/README.md.',
                 )
                 self.assertIsNone(face._detector)
                 self.assertFalse(face._yunet_verified)
@@ -255,7 +255,7 @@ class FakeFaceTests(unittest.TestCase):
                 self.assertEqual(
                     str(err.exception),
                     'Tệp models_local/codeformer.onnx không đúng mã SHA-256. '
-                    'Hãy xuất lại theo hướng dẫn trong models_v4/README.md.',
+                    'Hãy xuất lại theo hướng dẫn trong models/README.md.',
                 )
 
                 bad_check = root / 'codeformer_check.png'
@@ -267,7 +267,7 @@ class FakeFaceTests(unittest.TestCase):
                         face._load_check_pair(bad_check)
                 self.assertEqual(
                     str(err.exception),
-                    'Tệp models_v4/codeformer_check.png không đúng mã SHA-256.',
+                    'Tệp models/codeformer_check.png không đúng mã SHA-256.',
                 )
         finally:
             face._detector = saved_detector

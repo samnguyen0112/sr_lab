@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 from PIL import ExifTags, Image
 
-from app import app
+from srlab.server.app import app
 
 BASE, IFD = ExifTags.Base, ExifTags.IFD
 TAKEN = '2019:05:04 08:07:06'

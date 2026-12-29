@@ -5,8 +5,8 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-import profiles
-from profiles import MODES, profile_rgb
+from srlab.image import profiles
+from srlab.image.profiles import MODES, profile_rgb
 
 
 def rgb(y):

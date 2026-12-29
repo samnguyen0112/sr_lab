@@ -8,10 +8,10 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-from app import app
-from recommendations import denoise_level
-from restore import restore_image
-from superres import upscale_rgb
+from srlab.image.recommendations import denoise_level
+from srlab.image.restore import restore_image
+from srlab.image.superres import upscale_rgb
+from srlab.server.app import app
 
 
 def grain(rgb, sigma):
@@ -84,7 +84,7 @@ class AutoLevelTests(unittest.TestCase):
     def test_methods_without_the_level_ignore_it(self):
         for route, fields in (('/api/upscale', {'scale': '2', 'method': 'sr_text'}), ('/api/upscale', {'scale': '2', 'method': 'sr_bicubic'}),
                               ('/api/restore', {'method': 'deblock'}), ('/api/restore', {'method': 'auto'})):
-            with self.subTest(fields), patch('recommendations.denoise_level', side_effect=AssertionError):
+            with self.subTest(fields), patch('srlab.image.recommendations.denoise_level', side_effect=AssertionError):
                 got = send(self.sharp, route, denoise='auto', **fields)
                 self.assertEqual(got.status_code, 200)
                 self.assertNotIn('X-Auto-Denoise', got.headers)
@@ -96,7 +96,7 @@ class AutoLevelTests(unittest.TestCase):
         def note(rgb, scale=1):
             seen.append(rgb.shape[:2])
             return .5
-        with patch('recommendations.denoise_level', note):
+        with patch('srlab.image.recommendations.denoise_level', note):
             for fields in ({'scale': '2', 'methods': 'sr_ai,sr_lanczos'}, {'methods': 'learned,deblock', 'degradation': 'jpeg'}):
                 got = send(self.sharp, '/api/benchmark', denoise='auto', **fields).get_json()
                 self.assertEqual(got['denoise'], .5)

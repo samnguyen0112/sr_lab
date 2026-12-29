@@ -8,14 +8,14 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-import learned
-import runtime
-import superres
-from app import app
-from benchmark import _scores
-from recommendations import analyze
-from superres import SR_METHODS, upscale_rgb
-from superres_bench import benchmark_sr, shrink
+from srlab.bench.benchmark import _scores
+from srlab.bench.superres_bench import benchmark_sr, shrink
+from srlab.core import runtime
+from srlab.image import learned
+from srlab.image.recommendations import analyze
+from srlab.image import superres
+from srlab.image.superres import SR_METHODS, upscale_rgb
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 

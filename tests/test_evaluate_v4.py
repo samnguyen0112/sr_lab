@@ -6,7 +6,7 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-from evaluate_v4 import ROOT, PROFILE_NAMES, degrade_phone, evaluate, fixtures, summarize
+from scripts.evaluate_v4 import ROOT, PROFILE_NAMES, degrade_phone, evaluate, fixtures, summarize
 
 
 class EvaluateV4Tests(unittest.TestCase):
@@ -92,7 +92,7 @@ class EvaluateV4Tests(unittest.TestCase):
         self.assertGreater(row["delta_chroma_error"], 9)
 
     def test_detail_is_not_an_identity_on_a_native_portrait(self):
-        from native_detail import detail_rgb
+        from srlab.image.native_detail import detail_rgb
 
         detail = detail_rgb(self.portrait, .55)
         self.assertEqual(detail.shape, self.portrait.shape)

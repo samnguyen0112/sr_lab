@@ -7,10 +7,10 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-from app import app
-from benchmark import _scores
-from jpeg_ai import deblock_ai_rgb
-from native_detail import detail_rgb
+from srlab.bench.benchmark import _scores
+from srlab.image.jpeg_ai import deblock_ai_rgb
+from srlab.image.native_detail import detail_rgb
+from srlab.server.app import app
 
 ROOT=Path(__file__).resolve().parents[1]
 

@@ -8,11 +8,11 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-from app import app
-from area import blend_area, read_area
-from restore import METHODS, restore_image
-from runtime import Cancelled, cancel, job, only, progress, step, tiles
-from superres import grain_strength
+from srlab.core.runtime import Cancelled, cancel, job, only, progress, step, tiles
+from srlab.image.area import blend_area, read_area
+from srlab.image.restore import METHODS, restore_image
+from srlab.image.superres import grain_strength
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAMS = {'blur': 1.2, 'motion': 0., 'angle': 0.}

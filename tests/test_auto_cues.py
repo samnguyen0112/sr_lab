@@ -8,11 +8,11 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-from app import app
-from benchmark import _scores
-from deblur import make_psf
-from recommendations import BLOCKS_SEEN, BLOCKS_STRENGTH, LABELS, _grain_level, analyze
-from restore import METHODS, deblock_rgb, restore_image
+from srlab.bench.benchmark import _scores
+from srlab.image.deblur import make_psf
+from srlab.image.recommendations import BLOCKS_SEEN, BLOCKS_STRENGTH, LABELS, _grain_level, analyze
+from srlab.image.restore import METHODS, deblock_rgb, restore_image
+from srlab.server.app import app
 
 
 def scene():
@@ -121,7 +121,7 @@ class AutoCueTests(unittest.TestCase):
         small = cv.resize(photo, None, fx=.5, fy=.5, interpolation=cv.INTER_AREA)
         shaken = cv.filter2D(small, -1, make_psf(0, 9, 30), borderType=cv.BORDER_REFLECT_101)
         soft, blocky = cv.GaussianBlur(photo, (0, 0), 2), jpeg(photo, 12)
-        with patch('recommendations.grain_dose', return_value=(.4, 3.)) as trial:
+        with patch('srlab.image.recommendations.grain_dose', return_value=(.4, 3.)) as trial:
             for name, rgb, method in (('soft', soft, 'learned'), ('shaken', shaken, 'deblur'), ('blocky', blocky, 'jpeg_ai')):
                 with self.subTest(name):
                     self.assertEqual(analyze(rgb)['method'], method)

@@ -9,10 +9,10 @@ import weakref
 import numpy as np
 from PIL import Image
 
-import app as server
-import runtime
-import replies
-from app import app
+from srlab.core import runtime
+from srlab.server import app as server
+from srlab.server.app import app
+from srlab.server import replies
 
 PAGE = 'https://laptop.tail1234.ts.net'
 

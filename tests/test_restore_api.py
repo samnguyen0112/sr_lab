@@ -7,9 +7,9 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-from app import app
-from benchmark import _scores
-from restore import MAX_PIXELS, MAX_SIDE, METHODS, deblock_rgb, denoise_rgb, restore_image
+from srlab.bench.benchmark import _scores
+from srlab.image.restore import MAX_PIXELS, MAX_SIDE, METHODS, deblock_rgb, denoise_rgb, restore_image
+from srlab.server.app import app
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -39,8 +39,8 @@ class RestoreApiTest(TestCase):
         def forbidden(*args,**kwargs):
             raise AssertionError("Resampling is forbidden.")
         # Judging the grain, or how blurred letters are, shrinks a copy inside; the photo itself must keep its pixels.
-        judged=patch('superres.grain_strength',return_value=(.4,3.))
-        judged_text=patch.multiple('letters',measure=lambda gray:(3.,30.),_ground=lambda gray,reach:np.full(gray.shape,.5,np.float32))
+        judged=patch('srlab.image.superres.grain_strength',return_value=(.4,3.))
+        judged_text=patch.multiple('srlab.image.letters',measure=lambda gray:(3.,30.),_ground=lambda gray,reach:np.full(gray.shape,.5,np.float32))
         with judged,judged_text,patch.object(cv,'resize',forbidden),patch.object(Image.Image,'resize',forbidden):
             for method in METHODS:
                 with self.subTest(method=method):

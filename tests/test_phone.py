@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 from PIL import ExifTags, Image
 
-from app import app, visible_change
+from srlab.server.app import app, visible_change
 
 PAGE = 'https://laptop.tail1234.ts.net'
 TAKEN = '2026:12:20 18:30:05'

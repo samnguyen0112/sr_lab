@@ -11,14 +11,14 @@ import unittest
 import numpy as np
 from PIL import Image
 
-import engine
-from app import app
-from engine import Network, blocks
+from srlab.core import engine
+from srlab.core.engine import Network, blocks
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = {'models_v4/realesrgan-x4v3-phases.onnx': 3, 'models_v4/realesrgan-x4v3-native.onnx': 3,
-          'models_ml/ffdnet_rgb_core.onnx': 13, 'models_v4/dncnn3_y.onnx': 1}
-SMALL = (ROOT/'models_ml/ffdnet_rgb_core.onnx').read_bytes()
+MODELS = {'models/realesrgan-x4v3-phases.onnx': 3, 'models/realesrgan-x4v3-native.onnx': 3,
+          'models/ffdnet_rgb_core.onnx': 13, 'models/dncnn3_y.onnx': 1}
+SMALL = (ROOT/'models/ffdnet_rgb_core.onnx').read_bytes()
 
 
 def sample(channels, h=70, w=90):
@@ -152,7 +152,8 @@ def refuse(*args, **kwargs):
     calls.append(args)
     raise OSError('blocked by the test')
 socket.getaddrinfo = socket.create_connection = socket.socket.connect = refuse
-import numpy as np, engine
+import numpy as np
+from srlab.core import engine
 engine.Network(open(sys.argv[1], 'rb').read())(np.zeros((1, 13, 40, 40), np.float32))
 import openvino_telemetry.utils.sender as sender
 sender._flush_at_exit()
@@ -161,7 +162,7 @@ print('calls', len(calls))
         with TemporaryDirectory() as home:
             env = {k: v for k, v in os.environ.items() if k not in ('OPENVINO_TELEMETRY_OPTOUT', 'CI')}
             env.update(LOCALAPPDATA=home, USERPROFILE=home, HOME=home, XDG_CONFIG_HOME=home)
-            run = subprocess.run([sys.executable, '-c', code, str(ROOT/'models_ml/ffdnet_rgb_core.onnx')],
+            run = subprocess.run([sys.executable, '-c', code, str(ROOT/'models/ffdnet_rgb_core.onnx')],
                                  cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(run.stdout.strip(), 'calls 0', run.stderr[-600:])
 

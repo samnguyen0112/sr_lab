@@ -6,8 +6,8 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from deblur import make_psf
-from recommendations import analyze, before_upscaling, is_document, is_print, page_noise
+from srlab.image.deblur import make_psf
+from srlab.image.recommendations import analyze, before_upscaling, is_document, is_print, page_noise
 
 WORDS = ('Hop dong so 0471 co hieu luc tu ngay 08/10; ben B giao hang truoc 17 gio 30 tai kho so 9. '
          'Tong cong 14.350.000 dong, trong do phu cap an trua 780.000 va thuong 2.150.000. ')

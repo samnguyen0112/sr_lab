@@ -9,15 +9,15 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-import app as server
-import recommendations
-import runtime
-from app import app
-from benchmark import _scores
-from deblur import make_psf
-from recommendations import analyze, before_upscaling
-from restore import restore_image
-from superres import _judge, _squares, grain, grain_strength, upscale_rgb
+from srlab.bench.benchmark import _scores
+from srlab.core import runtime
+from srlab.image.deblur import make_psf
+from srlab.image import recommendations
+from srlab.image.recommendations import analyze, before_upscaling
+from srlab.image.restore import restore_image
+from srlab.image.superres import _judge, _squares, grain, grain_strength, upscale_rgb
+from srlab.server import app as server
+from srlab.server.app import app
 
 
 def png(rgb):
@@ -69,8 +69,8 @@ class FirstStepTests(unittest.TestCase):
         # The try-out never finds an end on fur or cloth: each step removes more of it.
         spots = _judge(_squares(self.grainy))[2]
         for level, left, needed in ((4., 4, .4), (7.2, 4, .6), (7.2, 1, .8)):  # the last one is all grain
-            with self.subTest(level=level, left=left), patch('superres._judge', return_value=(level, .6, spots)), \
-                    patch('superres._roughness', side_effect=np.linspace(10, left, 10)):
+            with self.subTest(level=level, left=left), patch('srlab.image.superres._judge', return_value=(level, .6, spots)), \
+                    patch('srlab.image.superres._roughness', side_effect=np.linspace(10, left, 10)):
                 self.assertAlmostEqual(grain_strength(self.grainy)[0], needed)
 
     def test_clumped_grain_is_cleaned_and_that_helps(self):
@@ -97,13 +97,13 @@ class FirstStepTests(unittest.TestCase):
         glow = cv.GaussianBlur(rng.normal(0, 600, (300, 300, 1)).astype(np.float32), (0, 0), 40)
         wall = np.clip(cv.GaussianBlur(wall, (0, 0), .7)+60+glow[..., None], 0, 255).astype(np.uint8)
         wall = cv.imdecode(cv.imencode('.jpg', wall, [cv.IMWRITE_JPEG_QUALITY, 50])[1], 1)
-        with patch('superres._LOPSIDED', 9):
+        with patch('srlab.image.superres._LOPSIDED', 9):
             self.assertGreater(grain(wall)[0], 2.4)  # looks like grain but for its bright dots
         self.assertEqual(grain(wall), (0., 1.))
         self.assertEqual(before_upscaling(wall)[0], '')
 
     def test_grain_step_is_stronger_without_the_network_and_never_too_weak(self):
-        with patch('superres.grain_strength', return_value=(0., 0.)):
+        with patch('srlab.image.superres.grain_strength', return_value=(0., 0.)):
             plain, half, full = (before_upscaling(self.grainy, ai)[1] for ai in (0., .5, 1.))
         self.assertGreater(plain, half)
         self.assertGreater(half, full)
@@ -122,7 +122,7 @@ class FirstStepTests(unittest.TestCase):
         # The trial for dots has nothing to look at when a photo is tiny or black.
         for shape, value in (((4, 4, 3), 128), ((3, 9, 3), 128), ((1, 1, 3), 200), ((40, 40, 3), 5)):
             with self.subTest(shape), warnings.catch_warnings(), \
-                    patch('superres._grain', return_value=(25., 1., 1.)):  # as if the rest had found some
+                    patch('srlab.image.superres._grain', return_value=(25., 1., 1.)):  # as if the rest had found some
                 warnings.simplefilter('error')
                 self.assertEqual(grain(np.full(shape, value, np.uint8)), (0., 1.))
                 self.assertEqual(grain_strength(np.full(shape, value, np.uint8))[0], 0.)
@@ -185,7 +185,7 @@ class FirstStepTests(unittest.TestCase):
     def test_bad_settings_and_oversized_photos_are_refused_first(self):
         for fields in ({'first': 'learned'}, {'first': 'deblur', 'first_strength': '2'}, {'first': 'deblur', 'motion': '99'}):
             self.assertEqual(send(self.sharp, **fields).status_code, 400, fields)
-        with patch.object(server, 'restore_image') as restore, patch('superres.MAX_OUTPUT_PIXELS', 1000):
+        with patch.object(server, 'restore_image') as restore, patch('srlab.image.superres.MAX_OUTPUT_PIXELS', 1000):
             self.assertEqual(send(self.sharp, first='jpeg_ai').status_code, 400)
             restore.assert_not_called()
 

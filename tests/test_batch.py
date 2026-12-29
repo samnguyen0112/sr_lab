@@ -10,9 +10,9 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-import app as server
-import batch
-from app import app
+from srlab.server import app as server
+from srlab.server.app import app
+from srlab.server import batch
 
 
 def picture(w=60, h=40, mode='RGB', fmt='PNG', alpha=128):

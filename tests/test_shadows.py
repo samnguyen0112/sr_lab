@@ -8,16 +8,16 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-import recommendations
-import superres
-from app import app
-from benchmark import _scores
-from deblur import make_psf
-from ffdnet import ffdnet_rgb
-from recommendations import analyze
-from restore import restore_image
-from runtime import only
-from shadows import _parts, grain_step, lift_rgb, shadows_rgb
+from srlab.bench.benchmark import _scores
+from srlab.core.runtime import only
+from srlab.image.deblur import make_psf
+from srlab.image.ffdnet import ffdnet_rgb
+from srlab.image import recommendations
+from srlab.image.recommendations import analyze
+from srlab.image.restore import restore_image
+from srlab.image.shadows import _parts, grain_step, lift_rgb, shadows_rgb
+from srlab.image import superres
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -99,11 +99,11 @@ class ShadowTests(unittest.TestCase):
 
     def test_grain_is_measured_once(self):
         grainy = phone_grain(under(self.photo[:300, 100:400], 2), 9)
-        with patch('superres._judge', wraps=superres._judge) as judge:
+        with patch('srlab.image.superres._judge', wraps=superres._judge) as judge:
             grain_step(grainy, .65)
         judge.assert_called_once()
         # Auto leaves it to the brightening itself; only Analyse needs it for the explanation.
-        with patch('shadows.grain_step', wraps=grain_step) as step:
+        with patch('srlab.image.shadows.grain_step', wraps=grain_step) as step:
             auto = restore_image(grainy, 'auto')
             step.assert_called_once()
             got = analyze(grainy)

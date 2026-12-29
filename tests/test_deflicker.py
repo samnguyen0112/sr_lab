@@ -5,9 +5,9 @@ import unittest
 import cv2 as cv
 import numpy as np
 
-import deflicker
-import runtime
-from deflicker import measure
+from srlab.core import runtime
+from srlab.video import deflicker
+from srlab.video.deflicker import measure
 
 ROOT = Path(__file__).resolve().parents[1]
 PHOTO = cv.cvtColor(cv.imdecode(np.fromfile(ROOT/'examples/nasa-astronaut.png', np.uint8), 1), cv.COLOR_BGR2RGB)

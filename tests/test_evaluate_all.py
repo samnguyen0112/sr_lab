@@ -13,11 +13,11 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-import evaluate_all as ev
-from benchmark import _scores
-from superres import interpolate
-from video_bench import make_sample
-from video_io import probe, read_frames, write_video
+from scripts import evaluate_all as ev
+from srlab.bench.benchmark import _scores
+from srlab.bench.video_bench import make_sample
+from srlab.image.superres import interpolate
+from srlab.video.video_io import probe, read_frames, write_video
 
 
 def row(**changes):
@@ -425,7 +425,7 @@ class FixedBaselineAndSafetyTests(unittest.TestCase):
             self.assertIn('--moc', text)
 
     def test_video_rows_only_swallows_input_errors_and_main_isolates_part_crash(self):
-        import video_bench as vb
+        from srlab.bench import video_bench as vb
         self.assertTrue(hasattr(vb, 'VideoInputError'))
         self.assertTrue(issubclass(vb.VideoInputError, ValueError))
 
@@ -510,7 +510,7 @@ class FixedBaselineAndSafetyTests(unittest.TestCase):
             self.assertEqual(order.count('denoise_level'), 1)
 
     def test_video_measured_identical_and_mixed_frames_and_summary_display(self):
-        import video_bench as vb
+        from srlab.bench import video_bench as vb
         a = np.full((64, 64, 3), 100, np.uint8)
         b = np.full((64, 64, 3), 110, np.uint8)  # 10 grey levels off on BT.601 Y'
         # All identical -> psnr=None, psnr_infinite=True
@@ -549,7 +549,7 @@ class FixedBaselineAndSafetyTests(unittest.TestCase):
 
     def test_16bit_gray_photo_read_matches_app_shared_helper(self):
         from PIL import Image
-        import photo as photo_mod
+        from srlab.image import photo as photo_mod
         self.assertTrue(hasattr(photo_mod, 'from_16bit_gray'))
         arr = np.full((48, 48), 16384, dtype=np.uint16)  # 16384/257 ≈ 64
         with tempfile.TemporaryDirectory() as folder:
@@ -576,7 +576,7 @@ class FixedBaselineAndSafetyTests(unittest.TestCase):
         class FakeCore:
             def get_property(self, _dev, _prop):
                 return {'a': 50 * ev._MB, 'b': 14 * ev._MB}
-        with patch('engine.gpu_name', return_value='Test GPU'), patch('engine._core', return_value=FakeCore()):
+        with patch('srlab.core.engine.gpu_name', return_value='Test GPU'), patch('srlab.core.engine._core', return_value=FakeCore()):
             self.assertEqual(ev._gpu_mb(), 64.0)
 
         # M7: free_mb on Windows returns finite positive MB, not inf.

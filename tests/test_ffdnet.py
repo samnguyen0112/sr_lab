@@ -6,7 +6,7 @@ from unittest import mock
 import cv2 as cv
 import numpy as np
 
-import ffdnet
+from srlab.image import ffdnet
 
 
 class FFDNetTests(unittest.TestCase):

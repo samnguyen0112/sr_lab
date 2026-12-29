@@ -5,11 +5,11 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-import letters
-import runtime
-from letters import is_text, letters_rgb, measure, needs_letters
-from recommendations import analyze
-from restore import restore_image
+from srlab.core import runtime
+from srlab.image import letters
+from srlab.image.letters import is_text, letters_rgb, measure, needs_letters
+from srlab.image.recommendations import analyze
+from srlab.image.restore import restore_image
 
 LINES = ("Open the settings page and", "choose a folder for backup", "finished at 14:35 today",
          "two files were skipped", "check the whole list again", "write down what failed")

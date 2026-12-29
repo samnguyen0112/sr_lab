@@ -52,7 +52,7 @@ Những lần sau chỉ cần chạy tool trên máy tính và bật Tailscale t
 | Rung một hướng rõ hoặc mờ mềm đều | **Khử mờ** với đúng kiểu và mức vừa phải. Sai hướng độ dài có thể làm ảnh tệ hơn. Bấm **Ước lượng từ ảnh** để tool tự tìm góc và độ dài vệt rung thẳng. Nếu không đoán được kiểu lỗi, thử **Phục hồi AI** rồi kiểm tra trước/sau, không mặc định sẽ thành công. |
 | Ảnh nhỏ nhưng đã sạch, chỉ muốn cạnh rõ hơn | **Tăng chi tiết 1×, 35–50%**. Chỉ tăng tương phản quanh cấu trúc đang có; không phải khôi phục chi tiết biến mất. |
 | Ảnh người | **Chân dung**, ưu tiên chuyển tông nhẹ, giữ vân da. Không dựng lại hay thay hình học khuôn mặt. |
-| Khuôn mặt nhỏ hoặc bị mờ ở 1× (nâng cao) | **Khuôn mặt AI (CodeFormer 1×, mặc định 55%)** trong mục **Công cụ nâng cao**. Dò và làm rõ các khuôn mặt nhỏ hoặc mờ; nền ngoài khuôn mặt giữ nguyên từng điểm ảnh, ảnh không có mặt phù hợp giữ nguyên. Chi tiết do AI đoán; màu mắt, tàn nhang, nốt ruồi có thể sai; không dùng để nhận mặt. Cần tự cài `models_local/codeformer.onnx` theo [models_v4/README.md](models_v4/README.md). |
+| Khuôn mặt nhỏ hoặc bị mờ ở 1× (nâng cao) | **Khuôn mặt AI (CodeFormer 1×, mặc định 55%)** trong mục **Công cụ nâng cao**. Dò và làm rõ các khuôn mặt nhỏ hoặc mờ; nền ngoài khuôn mặt giữ nguyên từng điểm ảnh, ảnh không có mặt phù hợp giữ nguyên. Chi tiết do AI đoán; màu mắt, tàn nhang, nốt ruồi có thể sai; không dùng để nhận mặt. Cần tự cài `models_local/codeformer.onnx` theo [models/README.md](models/README.md). |
 | Ảnh hồ, cây cối, kiến trúc | **Phong cảnh**, cho tương phản cục bộ rõ hơn mà vẫn giới hạn quầng ở cạnh lớn. |
 | Mặt bị tối vì ngược sáng hoặc chụp đêm, cả ảnh thiếu sáng | **Nâng vùng tối, 45–70%**. Làm sáng chỗ tối, giữ vùng đang sáng và màu đen; ảnh có hạt thì được khử hạt trước, mức khử tự chọn theo hạt lộ ra sau khi nâng. Giảm xuống nếu áo tối bị xám hoặc ảnh nhạt đi. |
 | Ảnh sạch, đủ nét nhưng trông xỉn hoặc nhạt màu | **Sáng & màu, 40–70%**. Chỉnh sáng, tương phản và màu theo từng ảnh, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên. |
@@ -153,7 +153,7 @@ Mở video, chọn đoạn bằng **Bắt đầu** và **Độ dài** (kéo than
   - Tool ngăn Windows tự ngủ trong lúc chạy; màn hình vẫn có thể tắt. Gập máy hoặc hết pin thì không ngăn được.
   - Tệp kết quả nằm trong thư mục tạm, trên ổ của Windows. Tool chỉ giữ kết quả mới nhất và xóa hết khi tắt (nếu đóng ngang cửa sổ thì xóa ở lần dùng tab Video sau), nên hãy tải về. 10 phút 1280 × 720 phóng ×2 cần chừng 2–3 GB; tool luôn chừa lại 1 GB, nếu thiếu thì không chạy hoặc dừng giữa chừng và báo lý do.
 - **Tốc độ** trên Intel Arc của Core Ultra 7 155H, ×2: khoảng 0,2 giây mỗi khung 640 × 360, 0,9 giây mỗi khung 1280 × 720 và 2 giây mỗi khung 1920 × 1080; máy nóng có thể chậm hơn khoảng 1/4, còn máy đang mở nhiều ứng dụng có thể chậm tới khoảng hai lần. Đoạn 10 giây, 30 fps mất khoảng 1 phút (640 × 360), 4,5 phút (1280 × 720) và 10 phút (1920 × 1080); 1 phút video mất khoảng 6 phút (640 × 360), 27 phút (1280 × 720) và 60 phút (1920 × 1080). Chỉ khử nhấp nháy thì chạy bằng CPU, khoảng 0,1 giây mỗi khung 1920 × 1080 và 0,4 giây mỗi khung 4K. Không có GPU Intel (kể cả máy dùng NVIDIA hay AMD) thì tool chạy bằng CPU, cả quá trình chậm hơn khoảng 4 lần.
-- **Bộ chạy AI** là OpenVINO: tải thêm khoảng 90 MB, chiếm khoảng 250 MB sau khi cài. Mặc định gói này gửi thống kê sử dụng tới Google Analytics; SR Lab tắt việc đó trước khi nạp gói (`engine.py`) và có test kiểm tra.
+- **Bộ chạy AI** là OpenVINO: tải thêm khoảng 90 MB, chiếm khoảng 250 MB sau khi cài. Mặc định gói này gửi thống kê sử dụng tới Google Analytics; SR Lab tắt việc đó trước khi nạp gói (`srlab/core/engine.py`) và có test kiểm tra.
 - **Định dạng:** MP4, MOV, MKV, WebM, AVI, TS, FLV. Video HDR của điện thoại được đổi về SDR. Định dạng trình duyệt không phát được thì hiện ảnh tĩnh, vẫn xử lý bình thường.
 - **AI có thể bịa chi tiết**, giống như với ảnh. Không dùng để đọc biển số hay nhận mặt.
 
@@ -162,8 +162,8 @@ Video được đọc và ghi bằng chương trình ffmpeg đi kèm gói `image
 ## Đo và so chất lượng
 
 - **Benchmark trên giao diện:** chọn ảnh đủ nét để làm chuẩn (ví dụ `examples/nasa-astronaut.png`). Công cụ tạo lỗi mô phỏng ở nguyên kích thước, sau đó đo PSNR/SSIM so với ảnh chuẩn. So với hàng **Trước xử lý**. Đừng dùng ảnh đã hỏng làm chuẩn để tuyên bố chất lượng hồi phục trên ảnh đó.
-- **Đánh giá nhiều trường hợp:** `python evaluate_v4.py --json evaluation.json`. Xem `examples/v4-evaluation.json` và [NGHIEN-CUU.md](NGHIEN-CUU.md) để thấy cả mẫu cải thiện và mẫu kém đi. Tông da/màu do bạn ưa thích không được chấm bằng PSNR.
-- **Đo tất cả trong một lần:** `.venv\Scripts\python.exe evaluate_all.py`, mất khoảng 2–6 phút tùy máy bận hay rảnh. Lệnh này đo phục hồi 1×, phóng ×2/×4, video (gồm nhấp nháy), rồi FPS, RAM và bộ nhớ GPU theo từng cỡ khung. Bộ mẫu luôn giống nhau nên so được giữa các lần chạy.
+- **Đánh giá nhiều trường hợp:** `python scripts/evaluate_v4.py --json evaluation.json`. Xem `examples/v4-evaluation.json` và [NGHIEN-CUU.md](docs/NGHIEN-CUU.md) để thấy cả mẫu cải thiện và mẫu kém đi. Tông da/màu do bạn ưa thích không được chấm bằng PSNR.
+- **Đo tất cả trong một lần:** `.venv\Scripts\python.exe scripts\evaluate_all.py`, mất khoảng 2–6 phút tùy máy bận hay rảnh. Lệnh này đo phục hồi 1×, phóng ×2/×4, video (gồm nhấp nháy), rồi FPS, RAM và bộ nhớ GPU theo từng cỡ khung. Bộ mẫu luôn giống nhau nên so được giữa các lần chạy.
   - Kết quả là một tệp JSON và một tệp CSV trong thư mục `evaluation`, không nằm trong git. Lần đầu đo mỗi phần tự được lưu làm mốc cố định (ghi trong trường `moc`); các lần sau luôn so từng phần với mốc cố định đó chứ không tự đổi mốc. Muốn cập nhật mốc cố định mới thì thêm `--moc`.
   - Ba mã thoát: `0` là ổn, `1` là có số đo chất lượng kém đi hoặc bị mất, `2` là có phần bị lỗi hoặc không so được (0 số đo chung).
   - `--only repair,enlarge,video,speed` để chạy một vài phần; `--compare tệp.json` để so với một tệp cụ thể thay vì mốc cố định.
@@ -172,5 +172,24 @@ Video được đọc và ghi bằng chương trình ffmpeg đi kèm gói `image
   - Cột `psnr_paper` trong CSV là PSNR theo thang độ chói 16–235 dạng dấu phẩy động mà nhiều bài báo dùng, bỏ viền cố định 8 px (không đổi theo hệ số phóng), luôn cao hơn cột `psnr` 1,32 dB.
 - **Chạy kiểm thử:** `.venv\Scripts\python.exe -m unittest discover -s tests -v` (Windows); Linux/macOS dùng `.venv/bin/python`.
 - **Kiểm thử trang trên điện thoại giả lập:** `node --test tests/browser/phone.test.mjs`, mất khoảng 1–2 phút. Bộ này mở trang bằng Edge hoặc Chrome không hiện cửa sổ, rồi thử các ca điện thoại khóa máy, mất mạng, đóng trang giữa chừng. Cần Node 22 trở lên; trình duyệt nằm chỗ khác thì đặt đường dẫn vào biến `SR_LAB_BROWSER`. Bước AI được thay bằng thời gian cố định nên bộ này không đo chất lượng ảnh, và nó không thay được việc thử trên iPhone thật.
+
+## Cấu trúc thư mục
+
+```text
+app.py, START-WINDOWS.bat   mở tool
+srlab/                      toàn bộ mã Python
+  core/     engine (chạy mô hình), runtime (tiến độ, nút Dừng), paths (đường dẫn)
+  image/    phục hồi 1×, phóng ảnh, Tự động (recommendations), vùng chọn, cắt vùng
+  video/    đọc ghi video, phóng video, khử nhấp nháy
+  bench/    phép đo PSNR, SSIM, nhấp nháy
+  server/   máy chủ Flask: app, video_api, batch (danh sách ảnh), replies
+web/                        trang web
+scripts/                    lệnh đo: evaluate_all.py, evaluate_v4.py
+models/                     mô hình đi kèm, nguồn và giấy phép
+models_local/               mô hình tự cài, không nằm trong git
+docs/                       NGHIEN-CUU.md, KIEM-THU.md
+tests/, examples/           test và ảnh mẫu
+evaluation/, real-comparisons/   kết quả đo và ảnh riêng, không nằm trong git
+```
 
 Ảnh mẫu *Astronaut*, Eileen Collins/NASA, [scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut), public domain theo nguồn. ZIP không chứa ảnh riêng của bạn.

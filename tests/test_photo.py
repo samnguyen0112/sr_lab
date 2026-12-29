@@ -4,7 +4,7 @@ import unittest
 import cv2 as cv
 import numpy as np
 
-from photo import finish_photo
+from srlab.image.photo import finish_photo
 
 
 class FinishPhotoTests(unittest.TestCase):

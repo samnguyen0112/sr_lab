@@ -8,13 +8,13 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-import area
-import deblur
-import letters
-import recommendations
-import restore
-import runtime
-import shadows
+from srlab.core import runtime
+from srlab.image import area
+from srlab.image import deblur
+from srlab.image import letters
+from srlab.image import recommendations
+from srlab.image import restore
+from srlab.image import shadows
 
 ROOT = Path(__file__).resolve().parents[1]
 

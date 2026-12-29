@@ -7,8 +7,8 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-from deblur import make_psf
-from restore_bench import DEGRADATIONS, benchmark_restore, degrade
+from srlab.bench.restore_bench import DEGRADATIONS, benchmark_restore, degrade
+from srlab.image.deblur import make_psf
 
 
 class RestoreBenchTests(unittest.TestCase):
@@ -122,7 +122,7 @@ class RestoreBenchTests(unittest.TestCase):
         ref = np.zeros_like(self.ref)
         red = ref.copy()
         red[..., 0] = 100
-        with patch("benchmark._STRIPE_PIXELS", 86):  # windows span multiple stripes
+        with patch("srlab.bench.benchmark._STRIPE_PIXELS", 86):  # windows span multiple stripes
             row = benchmark_restore(ref, ["red"], 1, "noise", {}, lambda *_: red)["items"][1]
         self.assertAlmostEqual(row["psnr"], 20 * math.log10(255 / 29.9), places=10)
         c1 = (0.01 * 255) ** 2

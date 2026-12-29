@@ -15,13 +15,13 @@ import unittest
 import cv2 as cv
 import numpy as np
 
-import engine
-import video_api
-import video_io
-import video_sr
-from app import app
-from benchmark import _scores
-from superres import _network, interpolate
+from srlab.bench.benchmark import _scores
+from srlab.core import engine
+from srlab.image.superres import _network, interpolate
+from srlab.server.app import app
+from srlab.server import video_api
+from srlab.video import video_io
+from srlab.video import video_sr
 
 ROOT = Path(__file__).resolve().parents[1]
 PHOTO = cv.cvtColor(cv.imdecode(np.fromfile(ROOT/'examples/nasa-astronaut.png', np.uint8), 1), cv.COLOR_BGR2RGB)
@@ -472,7 +472,7 @@ class ApiTests(unittest.TestCase):
     def test_benchmark_on_the_sample(self):
         sample = self.client.post('/api/video/sample').json
         with patch.object(video_api, 'benchmark_video', wraps=video_api.benchmark_video) as run, \
-                patch('video_bench.FRAMES', 8):
+                patch('srlab.bench.video_bench.FRAMES', 8):
             job, _ = self.start('benchmark', id=sample['id'], strength='.5')
             status = self.wait(job)
         self.assertEqual(status['state'], 'done', status['error'])

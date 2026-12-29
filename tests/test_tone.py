@@ -8,12 +8,12 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
-import runtime
-import tone
-from app import app
-from recommendations import TONE_STRENGTH, analyze
-from restore import restore_image
-from tone import tone_rgb
+from srlab.core import runtime
+from srlab.image.recommendations import TONE_STRENGTH, analyze
+from srlab.image.restore import restore_image
+from srlab.image import tone
+from srlab.image.tone import tone_rgb
+from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -158,7 +158,7 @@ class ToneTests(unittest.TestCase):
         page = np.full((900, 700, 3), (250, 248, 240), np.uint8)
         for y in range(40, 880, 26):
             cv.putText(page, 'Tool phuc hoi anh chay tren may', (30, y), cv.FONT_HERSHEY_SIMPLEX, .8, (30, 30, 30), 2, cv.LINE_AA)
-        with patch('recommendations._faces', return_value=[]):
+        with patch('srlab.image.recommendations._faces', return_value=[]):
             info = analyze(page)
         self.assertTrue(info['document'])
         self.assertNotEqual(info['method'], 'tone')
