@@ -4,13 +4,13 @@
    gestures of both tabs, on any touch screen. The page script decides what counts as a phone. */
 const views={
  photo:{
-  tab:$("photoTab"),stage:$("stage"),scroll:$("scroll"),board:$("board"),box:$("splitbox"),split:$("split"),what:"ảnh",
+  tab:$("photoTab"),stage:$("stage"),peekButton:$("peek"),scroll:$("scroll"),board:$("board"),box:$("splitbox"),split:$("split"),what:"ảnh",
   moved:()=>splitMoved(),zoomTo:(z,at)=>zoom(z,at),size:()=>boardSize(),zoomed:()=>state.zoom,
   ready:()=>!!state.source,compared:()=>!!state.outputs.size,stale:()=>stale(),sides:()=>[$("before").value,$("after").value],
   // A finger that draws, or moves the frame, is not a pan. Tapping to pick an area is not a zoom either.
   owns:target=>areaEditing()&&area.tool!=="pick"||cropEditing()&&!!target.closest("#cropFrame"),
   picks:()=>areaEditing()&&area.tool==="pick",drop(){areaDrop();cropDrop()},
-  panels:[["method","Cách xử lý"],["strength","Độ mạnh"],["size","Cỡ ảnh"],["area","Vùng"],["more","Khác"]],
+  panels:[["method","wand","Cách xử lý"],["strength","sliders","Độ mạnh"],["size","resize","Cỡ ảnh"],["area","crop","Phạm vi"],["more","more","Khác"]],
   values:()=>({
    method:state.multi?"So sánh "+state.chosen.length:(methods[state.chosen[0]]?.[0]||"").replace("Phóng bằng AI","Phóng AI"),
    strength:$("strengthWrap").hidden?"—":$("strength").value+"%",
@@ -18,19 +18,19 @@ const views={
    area:cropActive()?"Cắt vùng":areaActive()?"Vùng chọn":"Cả ảnh",
    more:$("format").value.toUpperCase()+(+$("filmAmount").value?" · hạt":"")}),
   off:()=>({strength:$("strengthWrap").hidden&&$("denoiseWrap").hidden&&$("blurTools").hidden,area:$("areaWrap").hidden}),
-  moves:{rail:["advancedMethods"],info:["resultMeta"],stage:["mapOn"],strip:["batchAdd"],area:["areaBar","cropBar"],status:["batchMeta","batchNote","staleNote","frameAlert"],extra:["pair","goOn","goBack","toggleSample"],actions:["run","choose","keep","batchRun","batchKeep"]}
+  moves:{rail:["advancedMethods"],info:["resultMeta"],see:["mapOn"],strip:["batchAdd"],area:["areaBar","cropBar"],status:["batchMeta","batchNote","staleNote","frameAlert"],extra:["pair","peek","goOn","goBack","toggleSample"],actions:["run","choose","keep","batchRun","batchKeep"]}
  },
  video:{
-  tab:$("videoTab"),stage:$("vStage"),scroll:$("vScroll"),board:$("vBoard"),box:$("vSplitbox"),split:$("vSplit"),what:"video",
+  tab:$("videoTab"),stage:$("vStage"),peekButton:$("vPeek"),scroll:$("vScroll"),board:$("vBoard"),box:$("vSplitbox"),split:$("vSplit"),what:"video",
   moved:()=>vSplit(),zoomTo:(z,at)=>vZoom(z,at),size:()=>vBoardSize(),zoomed:()=>v.zoom,
   ready:()=>!!v.clip,compared:()=>showing(),stale:()=>vStale(),sides:()=>[$("vBefore").value,$("vAfter").value],
   owns:()=>false,picks:()=>false,drop(){},
-  panels:[["method","Cách phóng"],["part","Đoạn"],["size","Cỡ video"],["light","Nhấp nháy"],["more","Khác"]],
+  panels:[["method","frames","Cách phóng"],["part","range","Đoạn"],["size","resize","Cỡ video"],["light","sun","Nhấp nháy"],["more","more","Khác"]],
   values:()=>({
    method:v.scale===1?"—":v.multi?"So sánh "+v.chosen.length:(vMethods[v.chosen[0]]?.[0]||"").replace("AI ghép khung","Ghép khung").replace("AI từng khung","Từng khung"),
    part:$("vLengthValue").value||"—",size:v.scale===1?"Giữ 1×":"×"+v.scale,light:steady()?"Khử":"Tắt",more:"MP4"}),
   off:()=>({method:v.scale===1}),
-  moves:{info:["vResultMeta"],status:["vStaleNote","vAlert"],extra:["vPair","vSpeed","vSample","vSampleLight"],actions:["vChoose","vRun","vDownload"]}
+  moves:{info:["vResultMeta"],status:["vStaleNote","vAlert"],extra:["vPair","vPeek","vSpeed","vSample","vSampleLight"],actions:["vRun","vChoose","vDownload"]}
  }
 };
 
@@ -38,32 +38,27 @@ const views={
 for(const view of Object.values(views)){
  const {tab,stage}=view,aside=view.aside=tab.querySelector("aside"),bar=tab.querySelector(".filebar");
  const box=(name,tag="div")=>{const node=make(tag);node.className=name;return node};
- const see=box("see"),dock=view.dock=box("dock","nav"),status=box("notes"),actions=box("actions"),extra=box("others");
- // Beside the name: hold for the original, back to the whole picture, full screen.
- const hold=view.hold=make("button"),fits=view.fits=make("button"),full=make("button"),leave=box("leave","button");
- hold.innerHTML=icon("eye");hold.title="Giữ để xem "+view.what+" gốc";
+ const see=box("see"),first=box("first"),dock=view.dock=box("dock","nav"),status=box("notes"),actions=box("actions"),extra=box("others");
+ // Beside the name: what has changed, back to the whole picture, full screen.
+ const fits=view.fits=make("button"),full=make("button"),leave=box("leave","button");
  full.innerHTML=icon("full");full.title="Xem toàn màn hình";
  leave.innerHTML=icon("close");leave.title="Thoát toàn màn hình";
- for(const b of [hold,full,leave])b.setAttribute("aria-label",b.title);
- hold.onpointerdown=e=>{hold.setPointerCapture(e.pointerId);peek(view,true)};
- hold.onlostpointercapture=()=>peek(view,false);
- hold.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();peek(view,true)}};
- hold.onkeyup=hold.onblur=()=>peek(view,false);
+ for(const b of [full,leave])b.setAttribute("aria-label",b.title);
  fits.onclick=()=>view.zoomTo(view.zoomed()?0:closer(view));
  full.onclick=()=>fullView(true);leave.onclick=()=>fullView(false);
- see.append(hold,fits,full);bar.append(see);stage.append(leave);
+ see.append(first,fits,full);bar.append(see);stage.append(leave);
  const coach=view.coach=box("coach","p");coach.hidden=true;coach.textContent="Kéo để so · Giữ để xem gốc · Chụm để phóng";stage.append(coach);
  dock.setAttribute("aria-label","Thiết lập");
- for(const [key,label] of view.panels){
-  const b=make("button");b.dataset.panel=key;b.append(make("b"),make("span",label));
+ for(const [key,pic,label] of view.panels){
+  const b=make("button");b.dataset.panel=key;b.innerHTML=icon(pic);b.append(make("b",label),make("span"));
   b.onclick=()=>openPanel(view,aside.dataset.open===key?"":key);dock.append(b);
  }
  extra.dataset.panel="more";aside.append(extra);tab.append(status,dock,actions);
  aside.dataset.open="method";
- view.places={rail:$("rail"),info:bar.querySelector(".info"),stage,strip:$("batch"),area:$("areaWrap"),status,extra,actions};
+ view.places={rail:$("rail"),info:bar.querySelector(".info"),see:first,strip:$("batch"),area:$("areaWrap"),status,extra,actions};
  for(const ids of Object.values(view.moves))for(const id of ids){const mark=document.createComment(id);$(id).before(mark);$(id).home=mark}
 }
-for(const id of ["description","vDescription"])$(id).onclick=()=>$(id).classList.toggle("whole"); // two lines unless tapped
+for(const id of ["description","vDescription","resultMeta","vResultMeta"])$(id).onclick=()=>$(id).classList.toggle("whole"); // two or three lines unless tapped
 function openPanel(view,key){
  view.aside.dataset.open=key;view.aside.scrollTop=0;viewUpdate(view);
  for(const row of [view.aside.querySelector(".rail"),view.tab.querySelector("#chips,#vChips")])row.querySelector("[aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"center"});
@@ -72,7 +67,7 @@ function viewUpdate(view){
  // Runs after every change of either tab, also on the desktop, where nothing of this shows.
  const {tab,aside,dock}=view,open=aside.dataset.open,values=view.values(),off=view.off(),photo=view===views.photo;
  for(const b of dock.children){
-  const key=b.dataset.panel;b.firstChild.textContent=values[key];b.disabled=!!off[key];
+  const key=b.dataset.panel;b.lastChild.textContent=values[key];b.disabled=!!off[key];
   b.setAttribute("aria-expanded",String(open===key));
  }
  if(off[open])aside.dataset.open="";
@@ -81,7 +76,6 @@ function viewUpdate(view){
  tab.classList.toggle("demo",photo?isDemo():!!v.sample);
  for(const r of aside.querySelectorAll("input[type=range]"))r.style.setProperty("--fill",100*(r.value-r.min)/Math.max(.001,r.max-r.min)+"%");
  if(photo){tab.classList.toggle("running",batch.running);$("blurTools").dataset.panel=upscaling()?"size":"strength"}
- view.hold.hidden=!view.compared();
  if(view.ready())view.fits.textContent=view.zoomed()?Math.round(100*view.zoomed())+"%":"Vừa";
  view.fits.setAttribute("aria-label",view.zoomed()?"Đang xem "+view.fits.textContent+". Bấm để vừa khung":"Đang vừa khung. Bấm để xem gần");
  if(view.compared()&&!busy()&&!vBusy())coach(view);
@@ -134,7 +128,7 @@ function peek(view,on){
  // easiest to see when the picture flips in place; the next drag brings the divider back.
  const [a,b]=view.sides(),{stage,split}=view;
  if(!view.compared()||on===!!stage.dataset.peek)return;
- stage.dataset.peek=on?(b==="original"?"right":"left"):"";
+ stage.dataset.peek=on?(b==="original"?"right":"left"):"";pressed(view.peekButton,on);
  if(!on&&(a==="original"||b==="original")){split.value=a==="original"?0:1000;view.moved()}
 }
 function touchView(view){
@@ -199,6 +193,7 @@ function touchView(view){
    const near=Math.abs(from.x-from.line)<=28,pans=scroll.classList.contains("pannable");
    // Close up, one finger moves the picture unless it starts on the divider.
    mode=view.compared()&&(near||!pans)&&!stage.classList.contains("mapping")?"split":pans?"pan":"none";
+   if(mode==="split")peek(view,false); // the button under Khác may have left the original on
    from.grab=near?from.line-from.x:0; // starting on the divider, it does not jump under the finger
   }
   if(mode==="split")soon(()=>{split.value=1000*(p.x+from.grab-from.box.left)/Math.max(1,from.box.width);view.moved()});

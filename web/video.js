@@ -183,7 +183,7 @@ async function vPair(a,b){
  const file=o.files.get(v.active);
  $("vDownload").href=file.url;$("vDownload").download=v.clip.name.replace(/\.[^.]+$/,"")+"-"+v.active.replace("vsr_","")+"-"+o.scale+"x.mp4";
  $("vDownload").setAttribute("aria-label","Tải MP4 · "+name(v.active));
- $("vResultMeta").replaceChildren(make("b",name(v.active))," ",make("span",dims(o.width,o.height)+" px · "+bytes(file.size)));
+ $("vResultMeta").replaceChildren(make("b",name(v.active))," ",make("span",[dims(o.width,o.height)+" px",bytes(file.size)].map(together).join(" · ")));
  all("#vChips button").forEach(c=>pressed(c,c.dataset.result===v.active));
  vHint();vUpdate();
  await Promise.all([source(vFront,o.files.get(a).url),source(vBack,o.files.get(b).url)]);
@@ -230,9 +230,9 @@ function vUpdate(){
  const image=!!state.job,zero=usesAI()&&+$("vStrength").value===0;
  $("vAlert").hidden=!(vTooBig()||image||zero);$("vStaleNote").hidden=!vStale();
  $("vAlert").textContent=vTooBig()?(same?"Video quá lớn. Kết quả tối đa là 4K (3840 × 2160 px).":"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px."):image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
- const how=make("span",same||v.multi?"":" bằng "+vMethods[v.chosen[0]][0]);how.className="far";
+ const trying=phone.matches&&v.sample&&!v.multi,how=make("span",same||v.multi||trying?"":" bằng "+vMethods[v.chosen[0]][0]);how.className="far";
  $("vRunIcon").setAttribute("href","#i-"+(same?"sun":v.multi?"layers":vIcons[v.chosen[0]]||"frames"));
- $("vRunLabel").replaceChildren(same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale,how);
+ $("vRunLabel").replaceChildren(trying?"Chạy thử clip mẫu":same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale,how);
  $("vRun").disabled=busy||!c||vTooBig()||image||!same&&v.multi&&n<2;
  $("vBench").disabled=busy||!c||image;
  $("vBenchInfo").textContent=same?"Lấy tối đa 48 khung"+(v.sample?" bản sạch của clip mẫu":" từ điểm bắt đầu")+" làm chuẩn, giả lập đèn nhấp nháy rồi khử. Nên chọn video có ánh sáng ổn định.":steady()?"Phép đo này chỉ đo phần phóng. Muốn đo khử nhấp nháy, chọn Giữ 1×.":v.sample?"Dùng bản sạch của clip mẫu làm chuẩn.":"Lấy tối đa 24 khung từ điểm bắt đầu làm chuẩn, làm xấu rồi phóng lại. Nên chọn video nét.";
@@ -299,7 +299,7 @@ function vTake(clip,url,sample){
  dropResults();if(v.clip)URL.revokeObjectURL(v.clip.url);
  v.clip={...clip,url};v.sample=sample;v.frame=0;
  $("vFileName").textContent=clip.title;
- $("vFileMeta").textContent=[dims(clip.width,clip.height)+" px",comma(clip.fps,clip.fps%1?2:0)+" fps",clock(clip.duration),bytes(clip.size),clip.audio?"có tiếng":"không tiếng",clip.hdr&&"HDR "+clip.hdr+" → SDR"].filter(Boolean).join(" · ");
+ $("vFileMeta").textContent=[dims(clip.width,clip.height)+" px",comma(clip.fps,clip.fps%1?2:0)+" fps",clock(clip.duration),bytes(clip.size),clip.audio?"có tiếng":"không tiếng",clip.hdr&&"HDR "+clip.hdr+" → SDR"].filter(Boolean).map(together).join(" · ");
 }
 async function openVideo(file,light=false){
  if(vBusy())return;

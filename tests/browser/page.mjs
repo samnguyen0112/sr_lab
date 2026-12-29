@@ -67,7 +67,9 @@ describe("What went wrong",{concurrency:3},()=>{
 
 describe("The top of the page",()=>{
  check("has room for the percentage of a video",async({page})=>{
-  for(const [w,h] of [[393,700],[390,700],[360,640],[320,568],[844,390]])for(const tab of ["photo","video"]){
+  // With files of one's own: a sample has the button to choose one at the bottom instead.
+  await page.choose(B);await page.js("showTab('video')");await page.until("!!v.clip&&!vBusy()");await page.js("v.sample='';vUpdate()");
+  for(const [w,h] of [[393,700],[390,700],[375,667],[360,640],[320,568],[844,390],[667,375]])for(const tab of ["photo","video"]){
    await page.resize(w,h);await page.js(`showTab('${tab}');$('vTabNote').textContent=' · 100%'`);
    const [left,right,wide,width,height,name]=await page.js(`(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,document.documentElement.scrollWidth,r.width,r.height,b.getAttribute('aria-label')]})($('${tab==="video"?"vOpen":"open"}'))`),at=`${tab} at ${w} px`;
    assert.ok(left>=0&&right<=w,at+": "+left+" to "+right);
@@ -171,7 +173,7 @@ describe("On the computer",{concurrency:3},()=>{
  },{phone:false});
  check("a result can be saved without scrolling, also in a low or narrow window",async({page})=>{
   await page.choose(B);await page.js("state.chosen=['photo'];update();void run(false)");await page.until(DONE);
-  assert.doesNotMatch(await page.js("$('resultMeta').textContent"),/ 0,0 giây/,"it took some time");
+  assert.doesNotMatch(await page.js("$('resultMeta').textContent"),/\s0,0\sgiây/,"it took some time");
   for(const [w,h] of [[1280,720],[1024,560],[960,480],[800,900]]){
    await page.resize(w,h);await wait(150);assert.equal(await page.js(REACHED("download")),true,`${w} × ${h}`);
   }
@@ -217,6 +219,100 @@ describe("On the computer",{concurrency:3},()=>{
   await page.js("state.multi=true;state.chosen=['photo','tone'];update();void run(false)");await page.until("state.outputs.size===2&&!state.job");
   assert.deepEqual(await page.js(seen),[true,true,true,true]);
  },{phone:false});
+});
+
+describe("On a phone",{concurrency:3},()=>{
+ const SIZES=[[390,844],[360,740],[844,390],[667,375]];
+ // Too small for a finger, over each other, cut off, or out of the window. The crosses in the photo list reach further than they look.
+ const WRONG=`(()=>{
+  const out=[],name=e=>e.id||e.dataset.panel||e.dataset.method||e.getAttribute('aria-label')||e.textContent.trim().slice(0,20),seen=e=>e.offsetWidth&&!e.closest('dialog');
+  for(const e of document.querySelectorAll('button,a.btn,select,input:not([type=file])')){
+   if(!seen(e)||e.closest('#batchList')||['split','vSplit'].includes(e.id))continue;
+   const r=(e.type==='checkbox'?e.closest('label'):e).getBoundingClientRect();
+   if(r.width<43.5||r.height<43.5)out.push(name(e)+' is '+Math.round(r.width)+' × '+Math.round(r.height));
+  }
+  for(const bar of document.querySelectorAll('header,.filebar,.dock,.actions')){
+   if(!seen(bar))continue;
+   const all=[...bar.querySelectorAll('button,a.btn,.info')].filter(seen).map(e=>[e,e.getBoundingClientRect()]).sort((a,b)=>a[1].left-b[1].left);
+   all.forEach(([e,r],i)=>{
+    if(r.left<-.5||r.right>innerWidth+.5||r.top<-.5||r.bottom>innerHeight+.5)out.push(name(e)+' is out of the window');
+    if(i&&r.left<all[i-1][1].right-.5)out.push(name(e)+' is over '+name(all[i-1][0]));
+    if(e.matches('button,a')&&e.scrollWidth>e.clientWidth+1)out.push(name(e)+' is cut off');
+   });
+  }
+  if(document.documentElement.scrollWidth>innerWidth)out.push('the page scrolls sideways');
+  return out;
+ })()`;
+ const fine=async(page,what)=>{for(const [w,h] of SIZES){await page.resize(w,h);await wait(120);assert.deepEqual(await page.js(WRONG),[],`${what} at ${w} × ${h}`)}};
+ check("every button can be tapped at every size, in the Photo tab",async({page})=>{
+  await fine(page,"the sample");
+  await page.choose(B);
+  for(const key of ["method","strength","size","area","more"]){await page.js(`openPanel(views.photo,'${key}')`);await fine(page,key)}
+  await page.js("openPanel(views.photo,'area');cropMode(true)");await fine(page,"cutting out");
+  await page.js("cropMode(false);areaMode(true)");await fine(page,"marking");
+  await page.js("areaMode(false);state.chosen=['photo'];update();void run(false)");await page.until(DONE);
+  for(const key of ["","more"]){await page.js(`openPanel(views.photo,'${key}')`);await fine(page,"a result, "+key)}
+  await page.js("$('filmAmount').value=20;parameterChange()");await fine(page,"an old result");
+ });
+ check("and in the Video tab",async({page})=>{
+  await page.js("showTab('video')");await page.until("!!v.clip&&!vBusy()");
+  for(const key of ["method","part","size","light","more"]){await page.js(`openPanel(views.video,'${key}')`);await fine(page,key)}
+  await page.js("v.chosen=['vsr_bicubic'];$('vLength').value=1;v.sample='';vUpdate();$('vRun').click()");await page.until("!!v.outputs&&!v.job",40);
+  await page.js("openPanel(views.video,'more')");await fine(page,"a result");
+ });
+ // From left to right, with a star on the filled one.
+ const BUTTONS=tab=>`[...$('${tab}').querySelectorAll('.actions button,.actions a')].filter(b=>b.offsetWidth).sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left).map(b=>b.id+(getComputedStyle(b).backgroundColor==='rgb(11, 107, 87)'?'*':''))`;
+ const buttons=async(page,tab,want,when)=>{await wait(300);assert.deepEqual(await page.js(BUTTONS(tab)),want,when)};
+ check("a sample asks for a photo of your own, and can be tried",async({page})=>{
+  const top="!!$('open').offsetWidth";
+  await buttons(page,"photoTab",["run","choose*"],"the sample");
+  assert.equal(await page.js("$('run').textContent.trim()"),"Chạy thử ảnh mẫu");assert.equal(await page.js(top),false,"one button to choose is enough");
+  await page.choose(B);
+  await buttons(page,"photoTab",["run*"],"a photo");
+  assert.equal(await page.js(top),true);assert.notEqual(await page.js("$('run').textContent.trim()"),"Chạy thử ảnh mẫu");
+  await page.js("state.chosen=['photo'];update();void run(false)");await page.until(DONE);
+  await buttons(page,"photoTab",["run","share*"],"a result");
+ });
+ check("the Video tab has its buttons in the same order",async({page})=>{
+  const top="!!$('vOpen').offsetWidth";
+  await page.js("showTab('video')");await page.until("!!v.clip&&!vBusy()");
+  await buttons(page,"videoTab",["vRun","vChoose*"],"the sample");
+  assert.equal(await page.js("$('vRun').textContent.trim()"),"Chạy thử clip mẫu");assert.equal(await page.js(top),false);
+  await page.js("v.sample='';vUpdate()");await buttons(page,"videoTab",["vRun*"],"a video");assert.equal(await page.js(top),true);
+  await page.js("v.chosen=['vsr_bicubic'];$('vLength').value=1;vUpdate();$('vRun').click()");await page.until("!!v.outputs&&!v.job",40);
+  await buttons(page,"videoTab",["vRun","vDownload*"],"a result");
+ });
+ check("the row of settings has an icon, a name and what is chosen",async({page})=>{
+  const row=tab=>`[...$('${tab}').querySelectorAll('.dock button')].map(b=>[b.querySelectorAll('svg use').length,b.querySelector('b').textContent,b.querySelector('span').textContent].join('|'))`;
+  await page.choose(B);
+  assert.deepEqual(await page.js(row("photoTab")),["1|Cách xử lý|Tự động","1|Độ mạnh|55%","1|Cỡ ảnh|Giữ 1×","1|Phạm vi|Cả ảnh","1|Khác|JPG"]);
+  await page.js("showTab('video')");await page.until("!!v.clip&&!vBusy()");
+  assert.deepEqual(await page.js(row("videoTab")),["1|Cách phóng|Ghép khung","1|Đoạn|4,0 giây","1|Cỡ video|×2","1|Nhấp nháy|Tắt","1|Khác|MP4"]);
+ });
+ check("the map's button is under the photo, the original's button under Khác",async({page})=>{
+  await page.choose(B);await page.js("state.chosen=['photo'];update();void run(false)");await page.until(DONE);
+  assert.ok(await page.js("$('mapOn').offsetWidth>0&&$('mapOn').getBoundingClientRect().top>=$('stage').getBoundingClientRect().bottom"));
+  assert.equal(await page.js("!!$('peek').offsetWidth"),false);
+  // It keeps its place while the next run goes on, and what it shows stays on in full screen.
+  await page.js("state.chosen=['learned'];update();void run(false)");
+  assert.deepEqual(await page.js("[busy(),!!$('mapOn').offsetWidth,$('mapOn').disabled]"),[true,true,true]);
+  await page.until("!busy()&&!$('mapOn').disabled");
+  await page.js("$('mapOn').click();fullView(true)");await page.until("isFull()&&$('stage').classList.contains('mapping')&&!!$('mapCanvas').offsetWidth");
+  await page.js("fullView(false)");await page.until("!isFull()");await page.js("$('mapOn').click()");
+  await page.js("openPanel(views.photo,'more')");assert.equal(await page.js("!!$('peek').offsetWidth"),true);
+  const seen="[$('stage').dataset.peek||'',$('peek').getAttribute('aria-pressed')]";
+  await page.js("$('peek').click()");assert.deepEqual(await page.js(seen),["left","true"]);
+  // A finger on the photo afterwards: the button must not claim that the original is still shown.
+  await page.js("peek(views.photo,false)");assert.deepEqual(await page.js(seen),["","false"]);
+ });
+ check("on its side, the photo has the whole height",async({page})=>{
+  await page.choose(B);
+  for(const [w,h] of [[844,390],[667,375]]){
+   await page.resize(w,h);await wait(150);
+   assert.deepEqual(await page.js("(r=>[r.left,r.top,r.bottom])($('stage').getBoundingClientRect())"),[0,0,h]);
+   assert.ok(await page.js("document.querySelector('header').getBoundingClientRect().left>=$('stage').getBoundingClientRect().right-.5"));
+  }
+ });
 });
 
 describe("The settings on a phone",()=>{

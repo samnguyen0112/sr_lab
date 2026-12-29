@@ -60,7 +60,7 @@ function mapShow(ready){
 }
 function mapUpdate(){
  const possible=state.outputs.has(state.active)&&!areaEditing()&&!cropEditing();
- const wait=busy()&&!batch.running;$("mapOn").hidden=!possible||wait&&phone.matches;$("mapOn").disabled=wait; // on a phone the progress stands in its place
+ const wait=busy()&&!batch.running;$("mapOn").hidden=!possible;$("mapOn").disabled=wait;
  // It stays on from one result to the next, so a list of photos can be looked through.
  const key=possible&&map.on?state.outputs.get(state.active).url:"";
  if(key===map.key)return;

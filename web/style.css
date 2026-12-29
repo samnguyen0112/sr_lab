@@ -316,10 +316,7 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 :is([data-peek=left],[data-peek=right]) #mapCanvas{visibility:hidden}
 .mapping :is(#badges,#splitbox,.coach){display:none}
 #mapOn[aria-pressed=true]:not(#_){background:var(--map);border-color:var(--map);color:var(--mapink)}
-#stage #mapOn{position:absolute;z-index:6;left:14px;bottom:14px;min-height:44px;padding:0 13px;border:0;border-radius:12px;background:#1c1c1ccc;color:#fff;font-size:13px}
-.full #mapOn{left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom))}
 .full #mapNote{top:max(12px,env(safe-area-inset-top))}
-#stage .coach{bottom:68px}
 #mapNote{position:absolute;z-index:5;left:50%;top:14px;margin:0;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:8px 13px;border-radius:12px;background:#1c1c1ce6;color:#fff;font-size:12.5px;line-height:1.4;text-align:center;pointer-events:none}
 /* Gentle note when Auto changed next to nothing */
 #tip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:11px 18px;border-top:1px solid var(--line);background:var(--warn);font-size:13px;line-height:1.45}
@@ -353,12 +350,13 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone body{display:flex;flex-direction:column;height:100vh;height:100dvh;background:#fff;touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 .phone header{flex:none;padding-top:env(safe-area-inset-top)}
 .phone header .wrap{width:auto;min-height:52px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
-.phone .brand>:not(#tabs),.phone .local{display:none}
+.phone .brand>:not(#tabs,.logo),.phone .local,.phone #tabs svg{display:none}
 .phone #tabs{margin:0}
 .phone #tabs button{height:44px;padding:0 13px;font-size:13px}
-.phone nav{gap:8px}
+.phone nav{gap:6px}
 .phone nav button{height:44px;min-width:44px}
-.phone :is(#open,#vOpen){padding:0 14px;font-size:14px}
+.phone :is(#open,#vOpen){padding:0 12px;font-size:14px}
+.phone body:has(#photoTab.demo) #open,.phone body:has(#videoTab.demo) #vOpen{display:none} /* a sample has this button at the bottom, filled */
 .phone :is(#open,#vOpen) span{display:inline}
 /* The percentage of a video takes the room of these words */
 .phone header:has(#vTabNote:not(:empty)) :is(#open,#vOpen){padding:0}
@@ -384,15 +382,19 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone #vClock{margin:0;font-size:12px}
 .phone .others #vSpeed{flex:1 1 auto;margin:0;padding:0 12px}
 .phone .transport button{width:44px;height:44px;justify-content:center}
-/* Name or result on the left; hold, zoom and full screen on the right */
-.phone .filebar{order:3;min-height:50px;padding:2px 6px 2px 14px;gap:6px;border:0}
+/* Name or result on the left; what has changed, zoom and full screen on the right */
+.phone .filebar{order:3;min-height:54px;padding:2px 6px 2px 14px;gap:6px;border:0}
 .phone :is(#fileMeta,#vFileMeta){white-space:normal}
-.phone .see{display:flex;flex:none}
+.phone .see{display:flex;flex:none;align-items:center}
+.phone .first{display:contents}
+.phone .see #mapOn{height:44px;margin-right:2px;padding:0 11px;gap:6px}
 .phone .see button{min-width:46px;height:46px;padding:0 6px;font-size:13px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .phone .see svg{width:22px;height:22px}
 .phone .see button:active{background:var(--wash);color:var(--pick)}
-.phone .info :is(#resultMeta,#vResultMeta){display:none;text-align:left;font-size:12.5px;line-height:1.35;color:var(--ink);overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.phone .info :is(#resultMeta,#vResultMeta){display:none;text-align:left;font-size:12px;line-height:1.35;color:var(--muted);overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.phone .info :is(#resultMeta,#vResultMeta) b{display:block;font-size:13px}
 .phone .compared .info :is(#resultMeta,#vResultMeta){display:-webkit-box}
+.phone .compared .info .whole:not(#_){display:block}
 .phone .compared .info :is(#fileName,#vFileName,#fileMeta,#vFileMeta){display:none}
 .phone #tip{order:4;flex-wrap:nowrap;padding:4px 10px 4px 14px;gap:10px}
 .phone #tip p{flex:1;font-size:12.5px;line-height:1.35}
@@ -416,7 +418,8 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone .others{display:flex;flex-wrap:wrap;gap:8px}
 .phone .others>button:not(#_){flex:1 1 auto;margin:0;padding:0 12px;border:1px solid var(--line);color:var(--green)}
 .phone .others #pair,.phone .others #vPair{flex:1 0 100%;justify-content:space-between;width:100%}
-.phone .layout:not(.many) .others :is(#pair,#vPair){display:none}
+.phone .layout:not(.many) .others :is(#pair,#vPair),.phone .layout:not(.compared) .others :is(#peek,#vPeek){display:none}
+.phone .others>button[aria-pressed=true]:not(#_){background:var(--wash);border-color:var(--green);color:var(--pick)}
 .phone .others :is(#pair,#vPair) select{flex:1;min-width:0;width:0;max-width:none}
 .phone select:not(#_),.phone input[type=text]:not(#_){font-size:16px;min-height:44px;padding:0 6px} /* smaller text makes an iPhone zoom the page */
 .phone .vRow{grid-template-columns:62px minmax(0,1fr) 84px;margin-top:0}
@@ -429,7 +432,7 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone :is(#description,#vDescription){min-height:37px;margin:8px 0 0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .phone :is(#description,#vDescription).whole{display:block}
 .phone .seg{margin-top:6px}
-.phone .seg button{height:44px;padding:0 6px}
+.phone .seg button{height:44px;min-width:44px;padding:0 5px}
 .phone .long{display:none}
 .phone :is(#areaBar,#cropBar){gap:6px 12px}
 .phone #areaBar .seg{flex:1 1 100%}
@@ -439,9 +442,10 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone #vLightWrap label{min-height:44px}
 .phone #vLight{width:22px;height:22px}
 .phone .dock{order:7;flex:none;display:flex;gap:2px;padding:4px 6px;border-top:1px solid var(--line)}
-.phone .dock button{flex:1 1 auto;flex-direction:column;gap:1px;min-width:0;height:48px;padding:0 3px;border-radius:12px;font-weight:500}
-.phone .dock b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650}
-.phone .dock span{white-space:nowrap;font-size:12px;color:var(--muted)}
+.phone .dock button{flex:1 1 auto;flex-direction:column;gap:1px;min-width:44px;height:60px;padding:0 3px;border-radius:12px;line-height:1.3}
+.phone .dock svg{width:20px;height:20px;margin-bottom:1px}
+.phone .dock b{white-space:nowrap;font-size:12.5px;font-weight:600}
+.phone .dock span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:450;color:var(--muted)}
 .phone .dock [aria-expanded=true],.phone .dock [aria-expanded=true] span{background:var(--wash);color:var(--pick)}
 .phone .notes{order:6;flex:none;display:block;padding:0 14px;font-size:12.5px;line-height:1.4;color:var(--muted)}
 .phone .notes>*{margin:6px 0}
@@ -453,7 +457,7 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone .notes #frameAlert{font-size:12.5px}
 /* The main button is always the filled one on the right */
 .phone .actions{order:8;flex:none;display:flex;gap:8px;padding:4px 12px max(10px,env(safe-area-inset-bottom))}
-.phone .actions>:not(#_){flex:1 1 0;width:auto;min-width:0;height:50px;margin:0;padding:0 10px;border:1px solid var(--green);border-radius:14px;background:var(--green);color:#fff;font-size:15px}
+.phone .actions>:not(#_){flex:1 1 0;width:auto;min-width:0;min-height:0;height:50px;margin:0;padding:0 10px;border:1px solid var(--green);border-radius:14px;background:var(--green);color:#fff;font-size:15px;line-height:1.2;white-space:normal}
 .phone .actions>#keep:not(#_){display:flex;gap:8px;padding:0;border:0;background:none}
 .phone #keep:not(#_)>*{flex:1 1 0;min-width:0;height:50px;padding:0 10px;border:1px solid var(--green);border-radius:14px;background:var(--green);color:#fff;font-size:15px}
 .phone .layout.stale #keep:not(#_)>:not(#_),.phone .stale .actions>#vDownload:not(#_){background:#fff;color:var(--green);border-color:var(--line)}
@@ -469,7 +473,8 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone.byshare .layout.listing #keep:not(#_)>#download~#share{flex:1;display:flex;font-size:0;background:#fff;color:var(--green);border-color:var(--line)}
 .phone .listing #keep svg{width:22px;height:22px}
 @media(max-width:300px){ .phone #tabs button{padding:0 9px}.phone :is(#open,#vOpen){padding:0 9px;font-size:13px}.phone nav{gap:5px}}
-@media(max-width:350px){ .phone header:not(:has(#vTabNote:not(:empty))) :is(#open,#vOpen) svg,.phone .actions>.btn>svg{display:none}.phone .actions>:not(#_),.phone #keep:not(#_)>*{padding:0 6px;font-size:14px}}
+@media(max-width:374px){ .phone .logo,.phone #mapOn svg,.phone .actions>.btn>svg{display:none}}
+@media(max-width:350px){ .phone header:not(:has(#vTabNote:not(:empty))) :is(#open,#vOpen) svg{display:none}.phone .actions>:not(#_),.phone #keep:not(#_)>*{padding:0 6px;font-size:14px}}
 /* List as a strip of thumbnails */
 .phone #batch{order:0;flex:none;display:flex;align-items:center;gap:8px;flex-direction:row;padding:7px 12px;overflow-x:auto;scrollbar-width:none}
 .phone #batch>.between:not(#batchBar){display:contents}
@@ -498,22 +503,30 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 @media(pointer:coarse){.coach{display:block}}
 .full :is(header,.filebar,#batch,aside,.notes,.dock,.actions,#tip,#results,#vResults,.coach){display:none!important}
 .full .leave{position:absolute;z-index:8;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#1c1c1cb3;color:#fff}
-.full :is(#badges,#vBadges){top:max(12px,env(safe-area-inset-top))}
+.full :is(#badges,#vBadges):not(#_){top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}
 .phone h2{font-size:17px}
 .phone dialog{max-height:92dvh;padding:0 18px 18px}
 .phone dialog>.between:first-child{position:sticky;top:0;margin:0 -4px;padding:8px 0;background:#fff}
 .phone dialog .icon{width:44px;height:44px}
 @media(orientation:landscape) and (min-width:560px){
- .phone .layout{display:grid;grid-template-columns:minmax(0,1fr) min(46%,370px);grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto}
+ /* The photo on the left has the whole height; the top of the page stands above the settings. */
+ .phone{--side:min(48vw,370px)}
+ .phone header{position:absolute;z-index:3;top:0;right:env(safe-area-inset-right);width:var(--side);padding:0}
+ .phone header .wrap{min-height:46px;padding:0 10px}
+ .phone .layout{display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:47px auto auto auto minmax(0,1fr) auto auto auto;padding-right:env(safe-area-inset-right)}
+ .phone :is(#notice,#vNotice){top:54px;right:calc(12px + env(safe-area-inset-right))}
+ .phone :is(#badges,#vBadges){left:max(14px,env(safe-area-inset-left))}
+ .phone .transport{padding-left:max(8px,env(safe-area-inset-left))}
  .phone .layout>*,.phone :is(.left,.viewer,.side)>*{grid-column:2}
- .phone :is(#stage,#vStage){grid-area:1/1/8/2}
- .phone #videoTab #vStage{grid-row-end:7}
- .phone .transport{grid-area:7/1}
- .phone #batch{grid-row:1}.phone .filebar{grid-row:2}.phone :is(#tip,#results,#vResults){grid-row:3}
- .phone aside{grid-row:4;max-height:none}.phone .notes{grid-row:5}.phone .dock{grid-row:6}.phone .actions{grid-row:7}
- .phone .dock button{height:44px}
+ .phone :is(#stage,#vStage){grid-area:1/1/9/2}
+ .phone #videoTab #vStage{grid-row-end:8}
+ .phone .transport{grid-area:8/1}
+ .phone #batch{grid-row:2}.phone .filebar{grid-row:3}.phone :is(#tip,#results,#vResults){grid-row:4}
+ .phone aside{grid-row:5;max-height:none}.phone .notes{grid-row:6}.phone .dock{grid-row:7}.phone .actions{grid-row:8}
+ .phone .dock button{height:56px}
+ .phone #mapOn svg,.phone .actions>.btn>svg{display:none}
  .phone .actions>:not(#_),.phone #keep:not(#_)>*{height:44px}
- .phone .actions{padding-bottom:max(6px,env(safe-area-inset-bottom));padding-right:max(12px,env(safe-area-inset-right))}
- .phone header .wrap{min-height:46px}
- .full .phone,.full .layout{display:flex}
+ .phone .actions{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+ .full .layout{display:flex;padding:0}
 }
+@media(orientation:landscape) and (min-width:560px) and (max-width:780px){ .phone .logo,.phone :is(#open,#vOpen) span{display:none}.phone :is(#open,#vOpen){padding:0}}

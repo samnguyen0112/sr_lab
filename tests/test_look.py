@@ -71,6 +71,14 @@ class IconTests(unittest.TestCase):
             self.assertEqual(set(chosen), set(names))
             self.assertEqual({'i-'+n for n in chosen.values()}-set(self.symbols), set())
 
+    def test_so_does_every_part_of_the_settings_on_a_phone(self):
+        rows = re.findall(r'^  panels:(\[\[.*?\]\]),', SCRIPTS['phone.js'], re.M)
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            icons = re.findall(r'\["\w+","([\w-]+)","[^"]+"\]', row)
+            self.assertEqual(len(icons), 5)
+            self.assertEqual({'i-'+n for n in icons}-set(self.symbols), set())
+
     def test_they_are_drawn_in_one_place(self):
         body = PAGE[PAGE.index('</symbol>\n</svg>'.replace('\n', '\r\n' if '\r\n' in PAGE else '\n')):]
         drawn = [s for s in re.findall(r'<svg.*?</svg>', body, re.S) if '<use ' not in s]

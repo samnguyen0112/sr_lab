@@ -84,6 +84,7 @@ const baseName=()=>state.source?.origin?"Bước trước":"Ảnh gốc";
 const dims=(w,h)=>w+" × "+h;
 const bytes=n=>n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB";
 const took=n=>n>=60000?comma(n/60000)+" phút":n<100?"dưới 0,1 giây":comma(n/1000)+" giây";
+const together=text=>text.replaceAll(" ","\u00a0"); // a line does not end between a number and its unit
 const pressed=(node,value)=>node.setAttribute("aria-pressed",String(value));
 const busy=()=>!!state.job||state.reading||state.analyzing;
 // The result on screen was made with other settings than the ones now chosen.
@@ -241,7 +242,7 @@ function update(){
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
  $("runIcon").setAttribute("href","#i-"+(state.multi?"layers":methodIcons[state.chosen[0]]||"wand"));
- $("runLabel").textContent=batch.items.length&&!state.multi?(phone.matches?"Thử ảnh này":"Thử trên ảnh đang xem"):state.multi?"So sánh "+n+(phone.matches?" cách":" phương pháp"):({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
+ $("runLabel").textContent=phone.matches&&isDemo()&&!state.multi?"Chạy thử ảnh mẫu":batch.items.length&&!state.multi?(phone.matches?"Thử ảnh này":"Thử trên ảnh đang xem"):state.multi?"So sánh "+n+(phone.matches?" cách":" phương pháp"):({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
  $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":state.source.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
  all("#photoTab aside button:not(.head),#photoTab aside input,#photoTab aside select,#areaBar button,#areaBar input,#cropBar button,#open,#choose,#toggleSample,#goBack,#tip button").forEach(el=>el.disabled=busy());
  $("toggleSample").hidden=!sample;
@@ -379,10 +380,10 @@ function pair(a,b){
  const type=(active.name?/\.jpg$/.test(active.name):active.blob.type==="image/jpeg")?"JPG":"PNG";$("downloadType").textContent=type;
  $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+"."+type.toLowerCase();
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
- $("resultMeta").replaceChildren(make("b",(active.before?active.before+" → ":"")+(active.detail?"Tự động đã chọn "+active.detail:name)+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":""))," ",make("span",[
+ $("resultMeta").replaceChildren(make("b",(active.before?active.before+" → ":"")+(active.detail?(phone.matches?"Đã chọn ":"Tự động đã chọn ")+active.detail:name)+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":""))," ",make("span",[
   active.strength!=null&&"Mức "+Math.round(100*active.strength)+"%",active.level&&"khử nhiễu "+Math.round(100*active.level)+"%",active.noFirst&&"không cần bước trước khi phóng",
   active.faces===0?"không thấy khuôn mặt phù hợp":active.faces>0&&active.faces+" khuôn mặt",active.film&&"hạt phim "+active.film+"%",
-  dims(active.w,active.h)+" px",bytes(active.size),took(active.ms)].filter(Boolean).join(" · ")));
+  dims(active.w,active.h)+" px",bytes(active.size),took(active.ms)].filter(Boolean).map(together).join(" · ")));
  if(active.faces===0)notify(NO_FACE,"info");else if($("noticeText").textContent===NO_FACE)notify();
  all("#chips button").forEach(b=>pressed(b,b.dataset.result===state.active));
  // Auto only polishes a photo without a clear fault. Say so, or it looks as if nothing ran.
