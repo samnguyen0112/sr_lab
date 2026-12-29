@@ -24,7 +24,7 @@ LABELS = {
     "shadows": "Nâng vùng tối",
     "tone": "Sáng & màu",
     "letters": "Làm rõ chữ mờ",
-    "detail": "Tăng chi tiết 1×",
+    "detail": "Làm nét cạnh",
     "face": "Khuôn mặt AI",
 }
 

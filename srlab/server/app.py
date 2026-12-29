@@ -172,7 +172,7 @@ def read_image(shrink=False):
     file = request.files.get('image')
     crop = request.form.get('crop')
     if crop is not None and shrink:
-        raise ValueError('Cắt vùng chỉ dùng cho từng ảnh, không dùng cho danh sách.')
+        raise ValueError('Cắt khung chỉ dùng cho từng ảnh, không dùng cho danh sách.')
     if file is None:
         raise ValueError('Hãy chọn một ảnh PNG, JPG, HEIC, WebP hoặc BMP.')
     shrink = shrink or request.form.get('shrink') == '1'
@@ -432,9 +432,9 @@ def restore_endpoint():
     rgb,alpha,meta = read_image(shrink=bool(batch_id()))
     marked = request.files.get('area')
     if marked and batch_id():
-        raise ValueError('Vùng chọn chỉ dùng cho từng ảnh, không dùng cho danh sách.')
+        raise ValueError('Tô vùng chỉ dùng cho từng ảnh, không dùng cho danh sách.')
     if marked and 'crop' in request.form:
-        raise ValueError('Chỉ dùng một trong hai: Vùng chọn hoặc Cắt vùng.')
+        raise ValueError('Chỉ dùng một trong hai: Tô vùng hoặc Cắt khung.')
     area = read_area(marked,*rgb.shape[:2]) if marked else None
     with work(), only(area):
         t = perf_counter()
@@ -491,15 +491,15 @@ def benchmark_endpoint():
     methods = list(dict.fromkeys(request.form.get('methods',default).split(',')))
     if any(method not in allowed for method in methods):
         raise ValueError('Chọn ít nhất một phương pháp phóng ảnh để đo.' if upscaling else
-                         'Chọn ít nhất một phương pháp phục hồi để đo. Không đo chế độ chỉnh màu, tăng tương phản cạnh hoặc tự động.')
+                         'Hãy chọn một cách khử nhiễu, khử mờ, giảm nén, Phục hồi AI hoặc Phục hồi kết hợp để đo. Các cách khác không đo bằng điểm được.')
     degradation = request.form.get('degradation',kinds[0])
     if degradation not in kinds:
         raise ValueError('Loại lỗi mô phỏng không hợp lệ.')
     rgb,alpha,_ = read_image()
     if rgb.shape[0]*rgb.shape[1] > BENCH_MAX:
-        raise ValueError('Benchmark giới hạn 4 megapixel. Hãy dùng ảnh mẫu hoặc crop ảnh tham chiếu.')
+        raise ValueError('Chỉ đo được ảnh tối đa 4 MP. Hãy dùng ảnh mẫu, ảnh nhỏ hơn hoặc Cắt khung.')
     if alpha is not None and np.any(alpha != 255):
-        raise ValueError('Benchmark cần ảnh tham chiếu đục, không có vùng trong suốt.')
+        raise ValueError('Không đo được ảnh có vùng trong suốt. Hãy chọn ảnh khác.')
     used = denoise
     def level(source,method,scale=1):
         """The same choice as for a real photo, made from the damaged copy."""
@@ -569,7 +569,7 @@ def memory_error(error):
 @app.errorhandler(InferenceError)
 def cv_error(error):
     app.logger.warning('Processing failed: %s',error,exc_info=error)
-    return jsonify(error='Không xử lý được ảnh bằng cấu hình này. Hãy thử tham số nhẹ hơn.'),422
+    return jsonify(error='Không xử lý được ảnh với thiết lập này. Hãy giảm Độ mạnh hoặc chọn cách khác.'),422
 
 
 def main():

@@ -215,7 +215,7 @@ def _begin(job_id: str, clip_id: str, opened: Opened, work, need: float = 0) -> 
             task.error, state = 'Không đủ bộ nhớ hoặc không xử lý được video này. Hãy thử video nhỏ hơn.', 'error'
         except Exception:
             log.exception('Video job failed')
-            task.error, state = 'Xử lý video bị lỗi. Xem chi tiết ở cửa sổ chạy app.py.', 'error'
+            task.error, state = 'Xử lý video bị lỗi. Xem chi tiết ở cửa sổ SR Lab trên máy tính.', 'error'
         shutil.rmtree(folder, ignore_errors=True)
         task.state = state
 

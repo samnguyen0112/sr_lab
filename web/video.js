@@ -1,9 +1,9 @@
 "use strict";
 // Video tab. Shares $, all, make, dims, bytes and pressed with the page script.
 const vMethods={
- vsr_fusion:["AI ghép khung","Real-ESRGAN + 5 khung","Phóng bằng AI, rồi căn theo chuyển động và ghép 5 khung liền nhau. Ít nhấp nháy nhất."],
- vsr_frame:["AI từng khung","Real-ESRGAN","Phóng riêng từng khung như ảnh tĩnh. Nét tương đương nhưng chi tiết dễ rung."],
- vsr_bicubic:["Bicubic","Nội suy · mốc","Chỉ nội suy, không thêm chi tiết. Rất nhanh, dùng làm mốc so sánh."]
+ vsr_fusion:["AI ghép khung","Ít nhấp nháy nhất","Phóng từng khung bằng AI rồi ghép với các khung liền trước và sau, nên ít nhấp nháy nhất. Chi tiết do AI đoán, có thể sai."],
+ vsr_frame:["AI từng khung","Mỗi khung một lần","Phóng riêng từng khung như ảnh tĩnh. Nét tương tự nhưng chi tiết dễ nhấp nháy hơn."],
+ vsr_bicubic:["Bicubic","Không dùng AI","Phóng không dùng AI, rất nhanh. Không thêm chi tiết mới, dùng làm mốc so sánh."]
 };
 const vIcons={vsr_fusion:"frames",vsr_frame:"spark",vsr_bicubic:"steps"};
 const vName=id=>id==="original"?"Video gốc":id==="deflicker"?"Khử nhấp nháy":vMethods[id][0];
@@ -166,8 +166,8 @@ async function showSource(){
 }
 function vHint(){
  $("vHint").textContent=!v.playable?"Trình duyệt không phát được định dạng này nên chỉ hiện ảnh tĩnh. Video vẫn xử lý bình thường và kết quả là MP4 xem được.":
-  v.sample==="light"?"Clip mẫu giả lập quay dưới đèn điện 50 Hz: sọc sáng tối chạy dọc hình và độ sáng nhảy nhẹ. Bấm nút khử nhấp nháy để thử.":
-  v.sample?"Clip mẫu được tạo từ ảnh NASA, thêm rung tay, nhiễu và nén H.264. Bấm nút phóng để thử.":
+  v.sample==="light"?"Clip mẫu giả lập quay dưới đèn điện: sọc sáng tối chạy dọc hình và độ sáng nhảy nhẹ. Bấm chạy để thử khử nhấp nháy.":
+  v.sample?"Clip mẫu tạo từ ảnh NASA, có thêm rung tay, hạt và vết nén. Bấm chạy để thử phóng.":
   "Khung xem chỉ phát đoạn sẽ xử lý. Kéo Bắt đầu và Độ dài để chọn đoạn khác.";
 }
 async function vPair(a,b){
@@ -215,7 +215,7 @@ function vUpdate(){
  pressed($("vMulti"),v.multi);
  $("vMethods").classList.toggle("multi",v.multi);
  all("#vMethods .method").forEach(b=>pressed(b,v.chosen.includes(b.dataset.method)));
- $("vDescription").textContent=v.multi?"Hai cách AI dùng chung một lần chạy mạng, nên so sánh chỉ lâu hơn một chút.":vMethods[v.chosen[0]][2];
+ $("vDescription").textContent=v.multi?"Chọn từ 2 cách. Hai cách AI dùng chung phần phóng, nên chạy cả hai chỉ lâu hơn một chút.":vMethods[v.chosen[0]][2];
  $("vMethodWrap").hidden=same;$("vStrengthWrap").hidden=!usesAI();$("vStrengthValue").value=$("vStrength").value+"%";
  all("#videoTab aside button:not(.head),#videoTab aside input,#vOpen,#vChoose,#vSample,#vSampleLight").forEach(el=>el.disabled=busy);
  if(same){$("vLight").checked=true;$("vLight").disabled=true}
@@ -229,13 +229,13 @@ function vUpdate(){
  }
  const image=!!state.job,zero=usesAI()&&+$("vStrength").value===0;
  $("vAlert").hidden=!(vTooBig()||image||zero);$("vStaleNote").hidden=!vStale();
- $("vAlert").textContent=vTooBig()?(same?"Video quá lớn. Kết quả tối đa là 4K (3840 × 2160 px).":"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px."):image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, AI cho kết quả như bicubic.";
+ $("vAlert").textContent=vTooBig()?(same?"Video quá lớn. Kết quả tối đa là 4K (3840 × 2160 px).":"Video quá lớn để phóng ×"+v.scale+". Kết quả tối đa là 4K, tức đầu vào tới "+(v.scale===2?"1920 × 1080":"960 × 540")+" px."):image?"Tab Ảnh đang xử lý. Hãy đợi xong rồi chạy video.":"Ở 0%, video được phóng mà không dùng AI.";
  const trying=phone.matches&&v.sample&&!v.multi,how=make("span",same||v.multi||trying?"":" bằng "+vMethods[v.chosen[0]][0]);how.className="far";
  $("vRunIcon").setAttribute("href","#i-"+(same?"sun":v.multi?"layers":vIcons[v.chosen[0]]||"frames"));
- $("vRunLabel").replaceChildren(trying?"Chạy thử clip mẫu":same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách phóng":"Phóng ×"+v.scale,how);
+ $("vRunLabel").replaceChildren(trying?"Chạy thử clip mẫu":same?"Khử nhấp nháy":v.multi?"So sánh "+n+" cách":"Phóng ×"+v.scale,how);
  $("vRun").disabled=busy||!c||vTooBig()||image||!same&&v.multi&&n<2;
  $("vBench").disabled=busy||!c||image;
- $("vBenchInfo").textContent=same?"Lấy tối đa 48 khung"+(v.sample?" bản sạch của clip mẫu":" từ điểm bắt đầu")+" làm chuẩn, giả lập đèn nhấp nháy rồi khử. Nên chọn video có ánh sáng ổn định.":steady()?"Phép đo này chỉ đo phần phóng. Muốn đo khử nhấp nháy, chọn Giữ 1×.":v.sample?"Dùng bản sạch của clip mẫu làm chuẩn.":"Lấy tối đa 24 khung từ điểm bắt đầu làm chuẩn, làm xấu rồi phóng lại. Nên chọn video nét.";
+ $("vBenchInfo").textContent=same?"Lấy tối đa 48 khung"+(v.sample?" của bản mẫu sạch":" từ điểm bắt đầu")+", giả lập đèn nhấp nháy, khử rồi so với bản đầu. Nên chọn video có ánh sáng ổn định.":steady()?"Chỉ đo phần phóng. Muốn đo khử nhấp nháy, chọn Giữ 1×.":v.sample?"Làm xấu bản mẫu sạch, phóng lại rồi so với bản đó.":"Lấy tối đa 24 khung từ điểm bắt đầu, làm xấu, phóng lại rồi so với bản đầu. Nên chọn video nét.";
  for(const id of ["vPlay","vPrev","vNext","vTimeline","vSpeed","vMute"])$(id).disabled=!c||id==="vPlay"&&!v.playable&&!showing();
  $("vMute").hidden=!c?.audio;$("vMuteIcon").setAttribute("href",v.sound?"#i-sound":"#i-mute");
  $("vMute").setAttribute("aria-label",v.sound?"Tắt tiếng":"Bật tiếng");$("vMute").title=v.sound?"Tắt tiếng":"Bật tiếng";
@@ -294,7 +294,7 @@ async function answer(resp){
  if(!resp.ok)throw Error(data?.error||(resp.status===413?"Video quá lớn (tối đa 512 MiB).":"Máy chủ báo lỗi "+resp.status+"."));
  return data;
 }
-const vError=e=>e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message;
+const vError=e=>e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ SR Lab trên máy tính còn mở không.":e.message;
 function vTake(clip,url,sample){
  dropResults();if(v.clip)URL.revokeObjectURL(v.clip.url);
  v.clip={...clip,url};v.sample=sample;v.frame=0;

@@ -162,7 +162,7 @@ async function runBatch(){
    await display(()=>showSaved(item));keepNote();
    if(toPhone&&!android&&item.saved)fetchShare();
   }
- }catch(e){if(signal.aborted)notify("Đã dừng. Các ảnh xong trước đó vẫn được lưu.","info");else notify(e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
+ }catch(e){if(signal.aborted)notify("Đã dừng. Các ảnh xong trước đó vẫn được lưu.","info");else notify(e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ SR Lab trên máy tính còn mở không.":e.message)}
  finally{keepDone();track();state.job=null;batch.running=false;$("progress").hidden=true;update();vUpdate();
   light(false);
   if(toPhone&&!android){await batch.fetching;await fetchShare()}

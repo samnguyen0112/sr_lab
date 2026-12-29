@@ -3,27 +3,27 @@ const $=id=>document.getElementById(id);
 const all=selector=>Array.from(document.querySelectorAll(selector));
 // In the order in which the page shows them.
 const methods={
- auto:["Tự động","Đo ảnh rồi chọn cách phù hợp","Ước lượng dấu hiệu thiếu sáng, nhiễu, nhòe, rung tay và nén để chọn cách xử lý. Soi lại ở 100%, vì gợi ý có thể nhầm."],
- learned:["Phục hồi AI","Real-ESRGAN 1×","Thử khi ảnh nhỏ có nhiều lỗi nhẹ như nhiễu, nén hoặc nhòe. Mô hình chỉ tạo hiệu chỉnh ở 1×; hãy soi chữ, tóc và họa tiết ở 100% vì chi tiết có thể sai."],
- ml_denoise:["Khử nhiễu AI","FFDNet","Dùng mô hình FFDNet để giảm nhiễu."],
- deblur:["Khử mờ","Mờ mềm / rung","Làm rõ cạnh theo dạng mờ bạn ước lượng. Chỉnh từng bước nhỏ để tránh viền sáng."],
- jpeg_ai:["Giảm nén AI","DnCNN-3","Giảm vết ô vuông và viền do nén JPEG bằng mô hình DnCNN-3. Dùng trên ảnh đã nén, không nhằm đổi dung lượng tệp."],
- shadows:["Nâng vùng tối","Mặt & vùng tối","Làm sáng mặt và chỗ tối, giữ nguyên vùng đang sáng. Nếu ảnh có hạt thì khử hạt trước, vừa đủ để hạt không lộ ra. Giảm độ mạnh nếu ảnh nhạt đi."],
- letters:["Làm rõ chữ mờ","Màn hình, bảng, giấy","Dùng cho ảnh chụp chữ bị mờ hoặc phóng số. Tách các nét dính nhau, bỏ quầng sáng. Không dùng cho ảnh người, cảnh. Nét đã dính hẳn thì không lấy lại được: đừng dựa vào kết quả để đọc số hay tên."],
- tone:["Sáng & màu","Ảnh sáng, tươi hơn","Chỉnh sáng, tương phản và màu theo từng ảnh, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên."],
- portrait:["Chân dung","Giữ kết cấu da","Giảm nhiễu nhẹ và làm rõ nét vừa phải, không tái tạo khuôn mặt. Kiểm tra chi tiết da ở 100%."],
- landscape:["Phong cảnh","Kết cấu & đường nét","Làm rõ đường viền và kết cấu. Hạ độ mạnh nếu thấy viền sáng hoặc bầu trời bị lộ nhiễu."],
- phone:["Ảnh điện thoại","Nhiễu & nén","Giảm nhiễu và vết nén nhẹ. Hữu ích khi ảnh đã qua xử lý hoặc lưu qua ứng dụng chat."],
- denoise:["Khử nhiễu","Non-local Means","Làm dịu hạt và đốm màu bằng các vùng ảnh tương tự. Giảm độ mạnh nếu mất kết cấu nhỏ."],
- deblock:["Giảm lỗi JPEG","Vết ô vuông","Xử lý ranh giới khối nén. Khi không phát hiện lưới JPEG rõ ràng, kết quả có thể không đổi."],
- detail:["Tăng chi tiết 1×","Lai có kiểm soát","Làm rõ chi tiết có sẵn và tiết chế khi ảnh nhiều nhiễu hoặc nén. Không dựng lại chi tiết đã mất."],
- restore:["Phục hồi kết hợp","Nhiều lỗi","Giảm lỗi JPEG, khử nhiễu rồi khử mờ. Dùng khi ảnh có nhiều lỗi cùng lúc."],
- photo:["Ảnh tự nhiên","Sáng · màu · nét","Chỉnh nhẹ độ sáng, màu và cạnh. Không thay thế khử mờ hoặc phục hồi chi tiết đã mất."],
- face:["Khuôn mặt AI","CodeFormer 1×","Làm rõ khuôn mặt nhỏ hoặc mờ. Chi tiết do AI đoán; màu mắt, tàn nhang, nốt ruồi có thể sai. Không dùng để nhận mặt."],
- sr_ai:["Phóng bằng AI","Real-ESRGAN","Đoán thêm cạnh và kết cấu, rồi sửa lại cho khớp màu và chi tiết của ảnh gốc. Khoảng 50% là cân bằng, 100% nét nhất. Chữ nhỏ và khuôn mặt có thể bị vẽ sai."],
- sr_text:["Chữ & tài liệu","AI + giữ nét chữ","Trộn AI với bicubic rồi sửa mạnh tay những nét chữ lệch với ảnh gốc, để chữ ít bị vẽ sai. Khoảng 50% dễ đọc nhất. Vẫn có thể sai: đừng dựa vào kết quả để đọc số hay tên."],
- sr_lanczos:["Lanczos","Nội suy","Nội suy 8×8 điểm lân cận. Nét hơn bicubic một chút, không thêm chi tiết mới."],
- sr_bicubic:["Bicubic","Nội suy · mốc","Nội suy 4×4 điểm lân cận. Mốc so sánh chuẩn khi đánh giá Super Resolution."]
+ auto:["Tự động","Đo ảnh rồi tự chọn cách","Đo sáng, hạt, độ mờ và vết nén rồi tự chọn cách hợp nhất. Có thể chọn nhầm, nên hãy xem lại kết quả ở 100%."],
+ learned:["Phục hồi AI","Nhiều lỗi nhẹ","Cho ảnh nhỏ hoặc có nhiều lỗi nhẹ cùng lúc: hạt, vết nén, hơi mờ. AI có thể vẽ sai chữ nhỏ, tóc và họa tiết, nên hãy xem lại ở 100%."],
+ ml_denoise:["Khử nhiễu AI","Ảnh nhiều hạt","Cho ảnh đêm hoặc ảnh có hạt rõ. Độ mạnh cao có thể làm mất tóc, vân vải và chữ nhỏ."],
+ deblur:["Khử mờ","Mờ đều hoặc rung tay","Cho ảnh mờ đều hoặc rung tay theo một hướng. Chọn sai dạng mờ hoặc để quá mạnh sẽ sinh viền sáng, bóng đôi."],
+ jpeg_ai:["Giảm nén AI","Ô vuông do nén","Cho ảnh thấy rõ ô vuông hoặc viền bẩn do nén JPEG mạnh. Chi tiết đã mất khi nén thì không lấy lại được."],
+ shadows:["Nâng vùng tối","Mặt hoặc ảnh bị tối","Cho mặt ngược sáng hoặc cả ảnh thiếu sáng; chỗ đang sáng giữ nguyên, ảnh có hạt được khử hạt trước. Giảm Độ mạnh nếu ảnh nhạt đi."],
+ letters:["Làm rõ chữ mờ","Màn hình, bảng, giấy","Cho ảnh chụp chữ bị mờ, không dùng cho ảnh người hay phong cảnh. Nét đã dính hẳn thì không lấy lại được: đừng dựa vào kết quả để đọc số hay tên."],
+ tone:["Sáng & màu","Ảnh xỉn, nhạt màu","Cho ảnh đủ nét nhưng xỉn hoặc nhạt màu: chỉnh sáng, tương phản và màu, không làm nét hơn. Da người được tăng màu ít hơn, cảnh đêm gần như giữ nguyên."],
+ portrait:["Chân dung","Giữ vân da","Cho ảnh người: giảm hạt nhẹ, làm rõ nét vừa phải, không dựng lại khuôn mặt. Giảm Độ mạnh nếu da bị mịn quá."],
+ landscape:["Phong cảnh","Cây, nước, nhà cửa","Cho ảnh cây cối, sông hồ, nhà cửa: làm rõ đường viền và vân. Giảm Độ mạnh nếu thấy viền sáng hoặc bầu trời nổi hạt."],
+ phone:["Ảnh điện thoại","Thiếu sáng, hạt nhẹ","Cho ảnh điện thoại thiếu sáng, có hạt nhẹ hoặc đã gửi qua ứng dụng chat. Hạt nhiều thì dùng Khử nhiễu AI."],
+ denoise:["Khử nhiễu","Không dùng AI","Khử hạt và đốm màu, không dùng AI. Giảm Độ mạnh nếu mất chi tiết nhỏ."],
+ deblock:["Giảm lỗi JPEG","Không dùng AI","Làm mềm đường ranh giữa các ô vuông do nén JPEG, không dùng AI. Không thấy rõ lưới ô vuông thì ảnh có thể không đổi."],
+ detail:["Làm nét cạnh","Ảnh nhỏ, đã sạch","Cho ảnh đã sạch, chỉ muốn cạnh rõ hơn. Chỉ tăng tương phản quanh cạnh có sẵn, không dựng lại chi tiết đã mất."],
+ restore:["Phục hồi kết hợp","Nhiều lỗi, không dùng AI","Giảm lỗi JPEG, khử nhiễu rồi khử mờ trong một lần chạy, không dùng AI. Chọn sai dạng mờ sẽ sinh viền sáng."],
+ photo:["Ảnh tự nhiên","Sáng, màu, nét nhẹ","Chỉnh nhẹ sáng, màu và cạnh cho ảnh không có lỗi rõ. Không khử mờ, không lấy lại chi tiết đã mất."],
+ face:["Khuôn mặt AI","Chi tiết do AI đoán","Làm rõ khuôn mặt nhỏ hoặc mờ. Chi tiết do AI đoán; màu mắt, tàn nhang, nốt ruồi có thể sai. Không dùng để nhận mặt."],
+ sr_ai:["Phóng bằng AI","Đoán thêm nét","Đoán thêm cạnh và vân rồi sửa lại cho khớp ảnh gốc; khoảng 50% là cân bằng, 100% nét nhất. Chữ nhỏ và khuôn mặt có thể bị vẽ sai."],
+ sr_text:["Chữ & tài liệu","Ảnh có chữ","Cho trang chữ, ảnh chụp màn hình, biển hiệu; khoảng 50% dễ đọc nhất. Vẫn có thể vẽ sai chữ: đừng dựa vào kết quả để đọc số hay tên."],
+ sr_lanczos:["Lanczos","Không dùng AI","Phóng không dùng AI, nét hơn Bicubic một chút. Không thêm chi tiết mới, dùng để so sánh."],
+ sr_bicubic:["Bicubic","Không dùng AI","Phóng không dùng AI, hơi mềm. Không thêm chi tiết mới, dùng làm mốc so sánh."]
 };
 const methodIcons={auto:"wand",learned:"spark",portrait:"person",landscape:"hills",phone:"phone",shadows:"half",tone:"sun",letters:"text",
  denoise:"grain",ml_denoise:"dots",deblock:"blocks",jpeg_ai:"grid",deblur:"focus",detail:"edges",restore:"layers",photo:"leaf",face:"face",
@@ -44,12 +44,12 @@ const isDemo=()=>!!sample&&[sample,cleanSample].includes(state.source?.file);
 const usesBlur=()=>state.chosen.some(id=>id==="restore"||id==="deblur")||upscaling()&&$("first").value==="deblur";
 // Step before enlarging: starting strength and what it is for.
 const firstSteps={
- auto:[0,"Chỉ thêm bước khi thấy rõ ảnh bị rung thẳng, có hạt hoặc là ảnh chụp chữ bị mờ. Mờ mềm khác, vết nén và hạt rất mịn thì AI tự xử lý khi phóng."],
+ auto:[0,"Chỉ thêm bước khi thấy rõ ảnh bị rung, có hạt hoặc là ảnh chụp chữ bị mờ. Lỗi nhẹ hơn thì AI tự xử lý khi phóng."],
  "":[0,"Phóng thẳng từ ảnh gốc."],
- deblur:[75,"Dùng cho ảnh rung tay. Khử vệt rung ở ảnh gốc rồi mới phóng."],
- letters:[55,"Dùng cho ảnh chụp chữ bị mờ: màn hình, bảng, giấy. Tách các nét dính nhau rồi mới phóng."],
- ml_denoise:[50,"Dùng cho ảnh nhiều hạt, nhất là khi Độ mạnh từ 70% trở xuống. Ảnh ít hạt thì bước này làm mất chi tiết."],
- jpeg_ai:[55,"Dùng cho ảnh nén nặng, có ô vuông. Cải thiện ít."]
+ deblur:[75,"Cho ảnh rung tay. Khử vệt rung trên ảnh gốc rồi mới phóng."],
+ letters:[55,"Cho ảnh chụp chữ bị mờ: màn hình, bảng, giấy. Tách các nét dính nhau rồi mới phóng."],
+ ml_denoise:[50,"Cho ảnh nhiều hạt, nhất là khi Độ mạnh từ 70% trở xuống. Ảnh ít hạt thì bước này làm mất chi tiết."],
+ jpeg_ai:[55,"Cho ảnh nén nặng, thấy rõ ô vuông. Cải thiện ít."]
 };
 const measuring=()=>state.chosen.filter(id=>!excludeBenchmark.has(id));
 const upscaling=()=>state.scale!==1;
@@ -66,10 +66,10 @@ const sizeTag=()=>state.scale==="4k"?"4k":state.scale+"x";
 function sizeProblem(){
  // Why this photo cannot be enlarged by the chosen amount; empty when it can.
  const s=input();if(!s||!upscaling())return"";
- const k=factor(s),[w,h]=outSize(s),cut=cropActive(),what=cut?"Vùng cắt":"Ảnh";
+ const k=factor(s),[w,h]=outSize(s),cut=cropActive(),what=cut?"Phần trong khung":"Ảnh";
  if(state.scale==="4k"&&k<=1)return what+" đã đủ cỡ 4K (cạnh dài "+Math.max(s.w,s.h)+" px). Muốn lớn hơn, hãy chọn một hệ số phóng.";
  if(k>4)return what+" quá nhỏ để lên 4K: phóng ×4 vẫn chưa đủ. Hãy chọn ×4.";
- return w*h>MAX_OUTPUT?what+" quá lớn để phóng "+times(k)+". Giới hạn đầu vào là "+(Math.floor(MAX_OUTPUT/k**2/1e5)/10).toLocaleString("vi-VN")+" MP."+(cut?" Hãy thu nhỏ khung.":batch.items.length?"":" Chọn Cắt vùng để phóng riêng một phần ảnh."):"";
+ return w*h>MAX_OUTPUT?what+" quá lớn để phóng "+times(k)+". Giới hạn đầu vào là "+(Math.floor(MAX_OUTPUT/k**2/1e5)/10).toLocaleString("vi-VN")+" MP."+(cut?" Hãy thu nhỏ khung.":batch.items.length?"":" Dùng Cắt khung để phóng riêng một phần ảnh."):"";
 }
 const settings=()=>({scale:state.scale,strength:+$("strength").value/100,film:+$("filmAmount").value/100,denoise:state.denoiseAuto?"auto":+$("denoise").value/100,blur:+$("blur").value,motion:usesBlur()&&state.moving?+$("motion").value:0,angle:usesBlur()&&state.moving?+$("angle").value:0,...(upscaling()?{first:$("first").value,first_strength:+$("firstStrength").value/100}:{})});
 const make=(tag,txt)=>{const node=document.createElement(tag);if(txt!=null)node.textContent=txt;return node};
@@ -133,7 +133,7 @@ function releaseResults(){
  $("split").value=500;splitMoved();
  if(state.source){
   displayImage($("rightImg"),"original");
-  $("hint").textContent=isDemo()?(state.source.file===sample?"Mẫu NASA có thêm nhiễu mô phỏng. Thử Khử nhiễu AI rồi kéo vạch để so sánh.":"Đây là bản mẫu sạch để kiểm định. Chuyển qua bản nhiễu để thử khử nhiễu trực tiếp."):"PNG, JPG, HEIC, WebP hoặc BMP tĩnh. Chọn Giữ 1× để phục hồi, hoặc một mức phóng để tăng số điểm ảnh.";
+  $("hint").textContent=isDemo()?(state.source.file===sample?"Ảnh mẫu của NASA, đã thêm hạt để thử. Bấm chạy rồi kéo vạch trên ảnh để so trước và sau.":"Ảnh mẫu chưa thêm hạt, dùng làm chuẩn khi đo chất lượng. Bấm Xem mẫu có hạt để thử khử nhiễu."):"Nhận PNG, JPG, HEIC, WebP và BMP. Giữ 1× để sửa lỗi ở cỡ gốc, hoặc chọn một mức phóng để ảnh lớn hơn.";
  }
  fit();
 }
@@ -209,6 +209,15 @@ function displayImage(img,key){
  img.src=item.url;img.alt=original?baseName():methods[key][0]+" "+(state.scale==="4k"?"vừa 4K":times(state.scale));
  img.style.imageRendering="auto";cropShow(img,original);
 }
+function runText(){
+ // Says what the click does. A phone has two buttons beside each other, so less fits there.
+ const id=state.chosen[0],again=state.outputs.has(id),short=phone.matches;
+ if(state.multi)return "So sánh "+state.chosen.length+" cách";
+ if(short&&isDemo())return "Chạy thử ảnh mẫu";
+ if(batch.items.length)return short?"Thử ảnh này":"Thử trên ảnh đang xem";
+ if(upscaling())return "Phóng "+(again?"lại ":"")+(state.scale==="4k"?"vừa 4K":times(state.scale))+(short?"":" bằng "+({sr_ai:"AI",sr_text:"AI giữ nét chữ"}[id]||methods[id][0]));
+ return again?"Chạy lại"+(short?"":" "+methods[id][0]):"Chạy "+methods[id][0];
+}
 function update(){
  const s=input(),n=state.chosen.length,skip=state.chosen.filter(k=>excludeBenchmark.has(k));
  const problem=sizeProblem();
@@ -217,7 +226,7 @@ function update(){
  $("methods").hidden=$("advanced").hidden=$("advancedMethods").hidden=upscaling();$("srMethods").hidden=!upscaling();
  $("strengthWrap").hidden=upscaling()&&!["sr_ai","sr_text"].some(k=>state.chosen.includes(k));
  const room=roomFor(s);$("sizeHint").hidden=upscaling()||room===1;
- $("sizeHint").firstChild.textContent=(cropActive()?"Vùng cắt":"Ảnh này")+" khá nhỏ. Phóng ×"+room+" để xem rõ hơn trên màn hình lớn.";$("sizeHint").lastChild.textContent="Phóng ×"+room;
+ $("sizeHint").firstChild.textContent=(cropActive()?"Phần trong khung":"Ảnh này")+" khá nhỏ. Phóng ×"+room+" để xem rõ hơn trên màn hình lớn.";$("sizeHint").lastChild.textContent="Phóng ×"+room;
  pressed($("denoiseAuto"),state.denoiseAuto);$("denoiseWrap").classList.toggle("auto",state.denoiseAuto);
  $("denoiseNote").textContent=(state.multi?"Chỉ dùng cho "+methods[denoised()][0]+". ":"")+(state.denoiseAuto?(upscaling()&&s&&factor(s)>2?"Phóng trên ×2 thì luôn chọn 100%, vì cho kết quả sát ảnh thật hơn.":"Đo hạt, độ mờ và vân của từng ảnh rồi chọn mức.")+" Kéo thanh để tự chỉnh.":upscaling()?"Ảnh nhiều nhiễu: để 100%. Ảnh sạch mà lông, vải, cỏ bị mịn quá: kéo về 0–25%.":"Ảnh mờ, hoặc vừa nhiễu vừa nén: để 100%. Ảnh khá sạch hay chỉ bị nén JPEG: kéo về 0–25% để ít mất vân mờ.");
  $("denoiseWrap").hidden=!state.chosen.includes(denoised());
@@ -228,22 +237,22 @@ function update(){
  $("advancedStatus").textContent=others.length===1?methods[others[0]][0]:others.length?others.length+" cách đang chọn":$("advancedMethods").children.length+" cách";
  $("fileStatus").textContent=$("format").value.toUpperCase()+(film?" · hạt phim":"");
  $("recommend").hidden=state.multi||!upscaling()&&!state.chosen.includes("auto");
- $("analysis").textContent=state.analyzing?"Đang đọc đặc trưng ảnh…":(upscaling()?state.srAnalysis:state.analysis)||"Phân tích cục bộ, chưa thay đổi ảnh.";
- $("description").textContent=state.multi?"Chọn từ 2 cách. Mỗi cách xử lý riêng trên cùng ảnh gốc.":methods[state.chosen[0]][2];
+ $("analysis").textContent=state.analyzing?"Đang đo ảnh…":(upscaling()?state.srAnalysis:state.analysis)||"Xem ảnh có lỗi gì và nên dùng cách nào, chưa sửa ảnh.";
+ $("description").textContent=state.multi?"Chọn từ 2 cách. Mỗi cách chạy riêng trên cùng ảnh gốc.":methods[state.chosen[0]][2];
  $("firstWrap").hidden=!upscaling();$("firstNote").textContent=firstSteps[$("first").value][1];
  $("firstStrengthWrap").hidden=!firstSteps[$("first").value][0];
  $("blurTools").hidden=!usesBlur();
  pressed($("gaussian"),!state.moving);pressed($("directional"),state.moving);
  $("gaussianParams").hidden=state.moving;$("motionParams").hidden=!state.moving;
- $("blurHelp").textContent=state.moving?"Đặt góc theo vệt nhòe: 0° ngang, 90° dọc. Thử vệt ngắn trước để hạn chế bóng đôi.":"Dùng khi cạnh mờ đều. Bắt đầu với 1,2 px. Nếu xuất hiện quầng sáng, giảm σ hoặc độ mạnh.";
+ $("blurHelp").textContent=state.moving?"Đặt góc theo vệt nhòe: 0° ngang, 90° dọc. Thấy bóng đôi thì rút ngắn vệt.":"Dùng khi cạnh nhòe đều mọi phía. Bắt đầu với 1,2 px; thấy quầng sáng thì giảm Độ mờ hoặc Độ mạnh.";
  for(const k of ["strength","denoise","firstStrength"])$(k+"Value").value=$(k).value+"%";
  $("filmValue").value=film?film+"%":"Tắt";
  if(state.denoiseAuto)$("denoiseValue").value="";
  $("blurValue").value=(+$("blur").value).toLocaleString("vi-VN",{minimumFractionDigits:1})+" px";
  $("motionValue").value=$("motion").value+" px";$("angleValue").value=$("angle").value+"°";
  $("runIcon").setAttribute("href","#i-"+(state.multi?"layers":methodIcons[state.chosen[0]]||"wand"));
- $("runLabel").textContent=phone.matches&&isDemo()&&!state.multi?"Chạy thử ảnh mẫu":batch.items.length&&!state.multi?(phone.matches?"Thử ảnh này":"Thử trên ảnh đang xem"):state.multi?"So sánh "+n+(phone.matches?" cách":" phương pháp"):({photo:"Cải thiện ảnh",auto:"Phục hồi tự động",portrait:"Xử lý chân dung",landscape:"Xử lý phong cảnh",phone:"Xử lý ảnh điện thoại"})[state.chosen[0]]||methods[state.chosen[0]][0];
- $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":state.source.file===sample?"Xem mẫu sạch":"Xem mẫu có nhiễu";
+ $("runLabel").textContent=runText();
+ $("toggleSample").textContent=!isDemo()?"Thử ảnh mẫu":state.source.file===sample?"Xem mẫu sạch":"Xem mẫu có hạt";
  all("#photoTab aside button:not(.head),#photoTab aside input,#photoTab aside select,#areaBar button,#areaBar input,#cropBar button,#open,#choose,#toggleSample,#goBack,#tip button").forEach(el=>el.disabled=busy());
  $("toggleSample").hidden=!sample;
  const held=videoRunning();
@@ -254,11 +263,11 @@ function update(){
  const tooLarge=s&&s.w*s.h>4000000;
  $("bench").disabled=blocked||!measuring().length||tooLarge;
  $("degradation").disabled=$("bench").disabled;
- $("benchInfo").textContent=problem?"":tooLarge?"Đo kiểm cần ảnh tối đa 4 MP. "+(cropActive()?"Vùng cắt":"Ảnh")+" hiện tại vẫn xử lý được.":!measuring().length?"Chọn Phục hồi AI, khử nhiễu, giảm lỗi JPEG, khử mờ hoặc phục hồi kết hợp để đo trên ảnh chuẩn.":upscaling()?"Thu nhỏ "+(cropActive()?"vùng cắt":isDemo()?"mẫu sạch":"ảnh này")+" "+(s?times(factor(s)).slice(1)+" lần":"")+", phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc."+($("first").value?" Phép đo không gồm bước trước khi phóng.":""):(isDemo()?"Dùng bản mẫu sạch làm chuẩn.":"Dùng ảnh đầu vào làm chuẩn, nên chọn ảnh sạch.")+(skip.length?" Bỏ qua cách tự chọn và chỉnh sáng/nét.":" Không chấm trực tiếp ảnh xuất.")+(areaActive()?" Phép đo tính trên cả ảnh.":cropActive()?" Chỉ đo trong vùng cắt.":"");
+ $("benchInfo").textContent=problem?"":tooLarge?"Chỉ đo được ảnh tối đa 4 MP. "+(cropActive()?"Phần trong khung":"Ảnh này")+" vẫn xử lý được.":!measuring().length?"Cách đang chọn không đo bằng điểm được. Hãy chọn một cách khử nhiễu, khử mờ, giảm nén, Phục hồi AI hoặc Phục hồi kết hợp.":upscaling()?"Thu nhỏ "+(cropActive()?"phần trong khung":isDemo()?"mẫu sạch":"ảnh này")+" "+(s?times(factor(s)).slice(1)+" lần":"")+", phóng lại rồi so với bản đầy đủ. Bicubic luôn là mốc."+($("first").value?" Không đo bước trước khi phóng.":""):(isDemo()?"Làm hỏng ảnh mẫu sạch, phục hồi rồi so với bản sạch.":"Làm hỏng ảnh này, phục hồi rồi so với bản đang mở, nên hãy chọn ảnh nét và sạch.")+(skip.length?" Cách nào không đo được thì bỏ qua.":"")+(areaActive()?" Đo trên cả ảnh.":cropActive()?" Chỉ đo phần trong khung.":"");
  const zero=+$("strength").value===0&&!$("strengthWrap").hidden;
  $("frameAlert").hidden=!zero&&!problem&&!held;$("staleNote").hidden=!stale();
  batchUpdate();areaUpdate();cropView();mapUpdate();viewUpdate(views.photo);
- $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":problem?problem:upscaling()?"Ở 0%, AI không được dùng. Phóng bằng AI cho kết quả như bicubic, Chữ & tài liệu chỉ nội suy rồi đối chiếu ảnh gốc.":"Ở 0%, kết quả giữ nguyên dữ liệu ảnh.";
+ $("frameAlert").textContent=held?"Tab Video đang xử lý. Hãy đợi xong hoặc bấm Dừng ở tab đó.":problem?problem:upscaling()?"Ở 0%, bước phóng không dùng AI.":"Ở 0%, cách đang chọn không sửa gì trên ảnh.";
 }
 // What read_image in app.py makes of a photo above the limit.
 function sizeFor(w,h){const fit=Math.min(1,Math.sqrt(16000000/(w*h)),16000/Math.max(w,h));return [w,h].map(n=>Math.max(1,Math.trunc(n*fit)))}
@@ -267,11 +276,11 @@ async function load(file,force,from){
  notify();state.reading=true;update();
  let url;
  try{
-  if(file.size>=64*1024*1024)throw Error("Tệp quá lớn. Mỗi yêu cầu phải dưới 64 MiB.");
+  if(file.size>=64*1024*1024)throw Error("Tệp quá lớn. Mỗi ảnh phải dưới 64 MiB.");
   // Browsers cannot show HEIC, and Windows often reports no type for it.
   const heic=/^image\/hei[cf]/.test(file.type)||/\.hei[cf]$/i.test(file.name);
   if(/dng/i.test(file.type)||/\.dng$/i.test(file.name))throw Error("Chưa mở được ảnh RAW (DNG). Khi chọn ảnh trên iPhone, đổi Định dạng trong mục Tùy chọn thành Tương thích nhất.");
-  if(!heic&&file.type&&!["image/jpeg","image/png","image/webp","image/bmp","image/x-ms-bmp"].includes(file.type))throw Error("Hãy chọn ảnh PNG, JPG, HEIC, WebP hoặc BMP tĩnh.");
+  if(!heic&&file.type&&!["image/jpeg","image/png","image/webp","image/bmp","image/x-ms-bmp"].includes(file.type))throw Error("Hãy chọn ảnh PNG, JPG, HEIC, WebP hoặc BMP.");
   const show=async pic=>{if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(pic);const img=new Image();img.src=url;await img.decode();return [img.naturalWidth,img.naturalHeight]};
   // A copy for the screen only. What gets processed is always the file itself, so that a phone
   // sends the 2 MB it has and not the 14 MB that the same photo takes as PNG.
@@ -286,16 +295,16 @@ async function load(file,force,from){
   if(w*h>16000000||Math.max(w,h)>16000){
    const before=dims(w,h);shrink=true;
    [w,h]=w*h>25000000?await preview():sizeFor(w,h); // the screen copy also spares the phone's memory
-   notify("Ảnh "+before+" px vượt 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.","warn");
+   notify("Ảnh "+before+" px lớn hơn 16 MP nên được thu nhỏ về "+dims(w,h)+" px để xử lý. Tệp gốc không đổi.","warn");
   }
   if(!force&&keep.note?.kind!=="video")keepForget(); // a video goes on while photos are looked at
   if(state.source)URL.revokeObjectURL(state.source.url);
   state.source={file,url,w,h,shrink,...from};if(from&&!cropActive())area.image=area.loading=null;else areaClear();cropClear();url=null;batch.shown=null;state.analysis=state.srAnalysis=null;state.motionNote="";
-  $("fileName").textContent=file===sample?"NASA · Mẫu có nhiễu":file===cleanSample?"NASA · Mẫu sạch":file.name;
+  $("fileName").textContent=file===sample?"NASA · Mẫu có hạt":file===cleanSample?"NASA · Mẫu sạch":file.name;
   $("fileMeta").textContent=dims(w,h)+" px · "+bytes(file.size)+(from?" · đã chỉnh "+from.steps+" bước":"");
   releaseResults();zoom(0);
   return true;
- }catch(e){if(url)URL.revokeObjectURL(url);notify(e.name==="EncodingError"?"Không thể mở ảnh. Kiểm tra tệp và thử lại.":e.message);if(state.source)$("fileMeta").textContent=dims(state.source.w,state.source.h)+" px · "+bytes(state.source.file.size)}
+ }catch(e){if(url)URL.revokeObjectURL(url);notify(e.name==="EncodingError"?"Không mở được ảnh này. Tệp có thể bị hỏng, hãy thử ảnh khác.":e.message);if(state.source)$("fileMeta").textContent=dims(state.source.w,state.source.h)+" px · "+bytes(state.source.file.size)}
  finally{state.reading=false;update()}
 }
 $("open").onclick=$("choose").onclick=()=>$("file").click();
@@ -380,7 +389,7 @@ function pair(a,b){
  const type=(active.name?/\.jpg$/.test(active.name):active.blob.type==="image/jpeg")?"JPG":"PNG";$("downloadType").textContent=type;
  $("download").download=active.name||state.source.file.name.replace(/\.[^.]+$/,"")+"-"+state.active+(active.area?"-vung":active.cut?"-cat":"")+"-"+sizeTag()+"."+type.toLowerCase();
  $("download").title="Tải "+type+" · "+name;$("download").setAttribute("aria-label",$("download").title);
- $("resultMeta").replaceChildren(make("b",(active.before?active.before+" → ":"")+(active.detail?(phone.matches?"Đã chọn ":"Tự động đã chọn ")+active.detail:name)+(active.area?" trong vùng chọn":active.cut?" trong vùng cắt":""))," ",make("span",[
+ $("resultMeta").replaceChildren(make("b",(active.before?active.before+" → ":"")+(active.detail?(phone.matches?"Đã chọn ":"Tự động đã chọn ")+active.detail:name)+(active.area?" trong vùng tô":active.cut?" trong khung cắt":""))," ",make("span",[
   active.strength!=null&&"Mức "+Math.round(100*active.strength)+"%",active.level&&"khử nhiễu "+Math.round(100*active.level)+"%",active.noFirst&&"không cần bước trước khi phóng",
   active.faces===0?"không thấy khuôn mặt phù hợp":active.faces>0&&active.faces+" khuôn mặt",active.film&&"hạt phim "+active.film+"%",
   dims(active.w,active.h)+" px",bytes(active.size),took(active.ms)].filter(Boolean).map(together).join(" · ")));
@@ -436,9 +445,9 @@ function showBenchmark(data){
   jpeg:"nén JPEG Q"+step.quality,
   downsample:step.scale&&"thu nhỏ "+times(step.scale).slice(1)+" lần"
  })[step.type]).filter(Boolean).join(" + ");
- const sourceName=(cropActive()?"vùng cắt của ":"")+(isDemo()?"mẫu NASA sạch":"ảnh đã chọn");
- $("protocol").textContent="Ảnh chuẩn: "+sourceName+" ("+dims(data.reference.width,data.reference.height)+" px). Mô phỏng "+(stepText||$("degradation").selectedOptions[0].textContent)+(data.scale?"; phóng lại từ "+dims(data.degraded.width,data.degraded.height)+" px.":"; giữ nguyên kích thước.");
- $("stats").textContent=data.scale?"Bicubic là mốc. PSNR đo độ khớp từng điểm ảnh, nên ảnh AI nhìn nét hơn vẫn có thể thấp điểm hơn.":"Dòng đầu là ảnh bị lỗi trước khi phục hồi. "+(data.protocol?.known_kernel?"Các cách khử mờ truyền thống được cấp thông số mờ mô phỏng. ":"")+"Không suy ra chất lượng trên ảnh thật khi chưa có ảnh chuẩn.";
+ const sourceName=(cropActive()?"phần trong khung của ":"")+(isDemo()?"ảnh mẫu sạch":"ảnh đang mở");
+ $("protocol").textContent="Ảnh chuẩn: "+sourceName+" ("+dims(data.reference.width,data.reference.height)+" px). Lỗi giả lập: "+(stepText||$("degradation").selectedOptions[0].textContent)+(data.scale?"; phóng lại từ "+dims(data.degraded.width,data.degraded.height)+" px.":"; giữ nguyên kích thước.");
+ $("stats").textContent=data.scale?"Bicubic là mốc. PSNR đo độ khớp từng điểm ảnh, nên ảnh AI nhìn nét hơn vẫn có thể thấp điểm hơn.":"Dòng đầu là ảnh bị lỗi, trước khi phục hồi. "+(data.protocol?.known_kernel?"Các cách khử mờ không dùng AI được cho biết trước mức mờ đã giả lập, nên có lợi thế hơn so với khi dùng trên ảnh thật. ":"")+"Điểm này đo trên lỗi giả lập, không nói chắc kết quả với ảnh thật của bạn.";
  $("rows").replaceChildren();
  const options=settings(),kind=data.degradation||$("degradation").value;
  const csv=["method,scale,strength,degradation,blur_sigma,motion_length,angle,reference_w,reference_h,degraded_w,degraded_h,psnr_db,ssim,ms,border_px,denoise"];
@@ -545,10 +554,10 @@ $("analyze").onclick=async()=>{
   const label=info.label||methods[key]?.[0];
   const why=typeof info.reason==="string"?info.reason:"";
   const suggested=Number.isFinite(info.strength)&&info.strength>0&&info.strength<=1?"Mức tham khảo: "+Math.round(100*info.strength)+"%.":"";
-  if(!label&&!why)throw Error("Chưa nhận được gợi ý cho ảnh này.");
+  if(!label&&!why)throw Error("Chưa đo được ảnh này.");
   state.srAnalysis=info.document?"Ảnh giống trang chữ hoặc ảnh chụp màn hình. Nên chọn Chữ & tài liệu, độ mạnh khoảng 50%.":"Không thấy dấu hiệu rõ của trang chữ. Nếu ảnh có chữ quan trọng, hãy thử Chữ & tài liệu rồi so với Phóng bằng AI.";
   state.analysis=[label&&"Gợi ý: "+label+".",why,suggested].filter(Boolean).join(" ");
- }catch(e){state.analysis=state.srAnalysis="Chưa phân tích được ảnh. Bạn vẫn có thể chọn cách xử lý thủ công."}
+ }catch(e){state.analysis=state.srAnalysis="Chưa đo được ảnh. Bạn vẫn tự chọn cách xử lý được."}
  finally{state.analyzing=false;update()}
 };
 const LITTLE=.1; // share of the photo; a filter over the whole photo reaches 50% or more
@@ -619,7 +628,7 @@ async function run(benchmark){
     const res=await request(upscaling()?"upscale":"restore",{method:id,format:$("format").value},signal),blob=await res.blob(),url=URL.createObjectURL(blob);
     try{
      const img=new Image();img.src=url;await img.decode();signal.throwIfAborted();
-     if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("Kích thước kết quả không đúng. Đã hủy tải kết quả này.");
+     if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error("Kết quả bị sai cỡ nên đã bỏ. Hãy chạy lại.");
      if(!idx){const at=$("split").value;releaseResults();$("split").value=at} // only now that there is a new one
      state.outputs.set(id,{key,url,blob,size:blob.size,w,h,...applied(res,id),area:areaActive(),cut:cropActive()});
     }catch(e){URL.revokeObjectURL(url);throw e}
@@ -628,7 +637,7 @@ async function run(benchmark){
    if(phone.matches)openPanel(views.photo,"");
    else if(matchMedia("(max-width:915px)").matches)$("stage").scrollIntoView({block:"start",behavior:"smooth"});
   }
- }catch(e){if(signal.aborted)notify("Đã dừng xử lý.","info");else notify(e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ chạy app.py.":e.message)}
+ }catch(e){if(signal.aborted)notify("Đã dừng xử lý.","info");else notify(e instanceof TypeError?"Không kết nối được SR Lab. Kiểm tra cửa sổ SR Lab trên máy tính còn mở không.":e.message)}
  finally{if(!benchmark)keepDone();light(false);track();state.job=null;$("progress").hidden=true;update();vUpdate()}
 }
 $("run").onclick=()=>run(false);$("bench").onclick=()=>run(true);$("cancel").onclick=()=>{stopServer();state.job?.abort()};

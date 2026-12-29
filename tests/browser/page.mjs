@@ -169,7 +169,7 @@ describe("On the computer",{concurrency:3},()=>{
   const says=id=>page.js(`$('${id}').textContent`);
   assert.deepEqual([await says("advancedStatus"),await says("areaStatus"),await says("fileStatus")],["8 cách","Cả ảnh","PNG"]);
   await page.js("state.chosen=['restore'];$('format').value='jpg';$('filmAmount').value=20;parameterChange();cropMode(true)");
-  assert.deepEqual([await says("advancedStatus"),await says("areaStatus"),await says("fileStatus")],["Phục hồi kết hợp","Cắt vùng","JPG · hạt phim"]);
+  assert.deepEqual([await says("advancedStatus"),await says("areaStatus"),await says("fileStatus")],["Phục hồi kết hợp","Cắt khung","JPG · hạt phim"]);
  },{phone:false});
  check("a result can be saved without scrolling, also in a low or narrow window",async({page})=>{
   await page.choose(B);await page.js("state.chosen=['photo'];update();void run(false)");await page.until(DONE);
@@ -219,6 +219,70 @@ describe("On the computer",{concurrency:3},()=>{
   await page.js("state.multi=true;state.chosen=['photo','tone'];update();void run(false)");await page.until("state.outputs.size===2&&!state.job");
   assert.deepEqual(await page.js(seen),[true,true,true,true]);
  },{phone:false});
+});
+
+describe("The words on the page",{concurrency:3},()=>{
+ const RUN="$('runLabel').textContent",V="$('vRunLabel').textContent";
+ check("the button says what it will do",async({page})=>{
+  await page.choose(B);
+  const says=async(change,want)=>{await page.js(change+";update()");assert.equal(await page.js(RUN),want,change)};
+  await says("state.chosen=['auto']","Chạy Tự động");
+  await says("state.chosen=['deblur']","Chạy Khử mờ");
+  await says("state.multi=true;state.chosen=['learned','deblur','restore']","So sánh 3 cách");
+  await says("state.multi=false;state.chosen=['photo']","Chạy Ảnh tự nhiên");
+  await page.js("void run(false)");await page.until(DONE);
+  assert.equal(await page.js(RUN),"Chạy lại Ảnh tự nhiên");
+  await says("$('strength').value=80","Chạy lại Ảnh tự nhiên");
+  await says("state.chosen=['tone']","Chạy Sáng & màu");
+  await says("setScale(2)","Phóng ×2 bằng AI");
+  await says("state.chosen=['sr_lanczos']","Phóng ×2 bằng Lanczos");
+  await says("setScale('4k');state.chosen=['sr_ai']","Phóng vừa 4K bằng AI");
+  await page.js("showTab('video')");await page.until("!!v.clip&&!vBusy()");
+  assert.equal(await page.js(V),"Phóng ×2 bằng AI ghép khung");
+  await page.js("$('vMulti').click()");assert.equal(await page.js(V),"So sánh 3 cách");
+ },{phone:false});
+ check("and is shorter on a phone, so that it fits beside Lưu",async({page})=>{
+  await page.choose(B);await page.js("state.chosen=['photo'];update()");
+  assert.equal(await page.js(RUN),"Chạy Ảnh tự nhiên");
+  await page.js("void run(false)");await page.until(DONE);
+  assert.equal(await page.js(RUN),"Chạy lại");
+  for(const [w,h] of [[360,640],[667,375]]){
+   await page.resize(w,h);
+   const cut=await page.js("Object.keys(methods).filter(id=>!srMethods.includes(id)).filter(id=>{state.chosen=[id];update();const b=$('run');return b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1})");
+   assert.deepEqual(cut,[],w+" px");
+  }
+  await page.js("setScale(2);update()");assert.equal(await page.js(RUN),"Phóng ×2");
+ });
+ check("a phone shows the whole description, its warning too",async({page})=>{
+  await page.choose(B);
+  for(const [w,h] of [[360,640],[390,844],[667,375],[844,390]]){
+   await page.resize(w,h);
+   for(const [tab,box,setup] of [["photo","description","setScale(1);openPanel(views.photo,'method')"],["photo","description","setScale(2);openPanel(views.photo,'method')"],["video","vDescription","openPanel(views.video,'method')"]]){
+    await page.js(`showTab('${tab}')`);if(tab==="video")await page.until("!!v.clip&&!vBusy()");
+    await page.js(setup);
+    const cut=await page.js(`(()=>{const d=$('${box}'),panel=d.closest('aside'),out=[];
+     const list=${tab==="video"}?Object.keys(vMethods):Object.keys(methods).filter(id=>srMethods.includes(id)===upscaling());
+     for(const id of list){if(${tab==="video"}){v.chosen=[id];vUpdate()}else{state.chosen=[id];update()}
+      if(!d.offsetHeight||d.scrollHeight>d.clientHeight+1||getComputedStyle(d).webkitLineClamp!=='none'&&d.scrollHeight>d.clientHeight)out.push(id)}
+     return out})()`);
+    assert.deepEqual(cut,[],w+" px, "+box);
+   }
+   await page.js("showTab('photo')");
+  }
+ });
+ const guide=async({page})=>{
+  for(const [tab,id] of [["photo","guide"],["video","vGuide"]]){
+   await page.js(`showTab('${tab}');$('help').click()`);
+   assert.ok(await page.js(`$('${id}').open`),id);
+   const parts=await page.js(`all('#${id} details').filter(d=>d.offsetWidth).map(d=>{const s=d.firstElementChild;d.open=true;return [s.textContent,s.getBoundingClientRect().height,d.scrollWidth-d.clientWidth]})`);
+   assert.ok(parts.length>=8);
+   for(const [name,height,over] of parts){assert.ok(height>=44,name+" is hard to tap");assert.ok(over<=0,name+" is cut off")}
+   assert.ok(await page.js(`$('${id}').scrollWidth<=$('${id}').clientWidth`),"scrolls sideways");
+   await page.js(`$('${id}').querySelector('[data-close]').click()`);assert.equal(await page.js(`$('${id}').open`),false);
+  }
+ };
+ check("the guide of each tab opens part by part, on a phone",guide);
+ check("and on the computer",guide,{phone:false});
 });
 
 describe("On a phone",{concurrency:3},()=>{

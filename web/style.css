@@ -212,8 +212,18 @@ dialog{background:#fff;border:none;border-radius:20px;box-shadow:0 24px 100px #0
 dialog::backdrop{background:#161817a6}
 dialog p,dialog li{line-height:1.65;color:var(--muted);font-size:14px}
 dialog p b,dialog li b{color:var(--ink)}
-dialog ol{padding-left:22px}
-dialog li{padding-left:6px;margin-bottom:10px}
+dialog :is(ol,ul){margin:4px 0 12px;padding-left:22px}
+dialog li{padding-left:4px;margin-bottom:8px}
+/* The guide: one part per thing to do, so that only what is asked for has to be read */
+dialog details{border-top:1px solid var(--line)}
+summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;font-size:15px;font-weight:600;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:7px;height:7px;margin-right:6px;border:solid var(--muted);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform .14s}
+[open]>summary::after{transform:rotate(45deg)}
+details>p{margin:4px 0 14px}
+details table{margin:2px 0 14px;font-size:14px;white-space:normal}
+details :is(td,th):is(td,th){padding:8px 6px;text-align:left}
+.keep{white-space:nowrap}
 dialog a{color:var(--green)}
 :is(#tableWrap,#vTableWrap){overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -429,8 +439,7 @@ th{background:var(--soft);font-size:12px;font-weight:600;color:var(--muted)}
 .phone .rail>div:not(#_) .method{display:flex;flex:none;gap:7px;min-height:44px;padding:0 15px;border-radius:22px;font-size:14px;white-space:nowrap}
 .phone .rail>div:not(#_) :is(.method b,.mark){display:none}
 .phone .rail>.multi:not(#_) .mark{display:grid}
-.phone :is(#description,#vDescription){min-height:37px;margin:8px 0 0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.phone :is(#description,#vDescription).whole{display:block}
+.phone :is(#description,#vDescription){min-height:57px;margin:8px 0 0} /* three lines, so that the photo keeps its size from one method to the next */
 .phone .seg{margin-top:6px}
 .phone .seg button{height:44px;min-width:44px;padding:0 5px}
 .phone .long{display:none}

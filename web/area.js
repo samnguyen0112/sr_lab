@@ -104,7 +104,7 @@ function areaFile(){
   const {w,h,mask}=area,c=make("canvas"),data=new ImageData(w,h);c.width=w;c.height=h;
   for(let i=0,p=0;i<mask.length;i++,p+=4){data.data[p]=data.data[p+1]=data.data[p+2]=mask[i];data.data[p+3]=255}
   c.getContext("2d").putImageData(data,0,0);
-  c.toBlob(b=>b?resolve(b):reject(Error("Không tạo được vùng chọn.")),"image/png");
+  c.toBlob(b=>b?resolve(b):reject(Error("Không đọc được vùng tô. Hãy tô lại.")),"image/png");
  });
 }
 function areaView(){
@@ -119,9 +119,9 @@ function areaUpdate(){
  const marked=area.share>0,cut=cropActive(),shown=(areaActive()||cut)&&!!state.outputs.size,paused=area.on&&marked&&upscaling()&&!batch.items.length;
  $("areaWrap").hidden=!cropReady();$("areaOn").hidden=upscaling();
  pressed($("areaOff"),!areaActive()&&!cut);pressed($("areaOn"),areaActive());pressed($("cropOn"),cut);
- $("areaStatus").textContent=cut?"Cắt vùng":areaActive()?"Vùng chọn":"Cả ảnh";
- $("areaNote").hidden=!areaActive()&&!paused&&!cut;$("areaEdit").hidden=!shown;$("areaEdit").textContent=cut?"Sửa khung cắt":"Sửa vùng chọn";
- $("areaNote").textContent=cut?"Chỉ lấy phần trong khung: "+dims(crop.box.w,crop.box.h)+" px. Phần ngoài khung bị bỏ khỏi ảnh kết quả, tệp gốc giữ nguyên.":paused?"Khi phóng, cả ảnh được xử lý. Muốn phóng ảnh đã chỉnh theo vùng: ở Giữ 1×, xử lý xong thì bấm Chỉnh tiếp rồi mới phóng.":marked?"Đã chọn khoảng "+(area.share<.01?"dưới 1":Math.round(100*area.share))+"% ảnh. Phần còn lại giữ nguyên.":"Chưa chọn chỗ nào. Hãy chạm hoặc tô lên ảnh.";
+ $("areaStatus").textContent=cut?"Cắt khung":areaActive()?"Tô vùng":"Cả ảnh";
+ $("areaNote").hidden=!areaActive()&&!paused&&!cut;$("areaEdit").hidden=!shown;$("areaEdit").textContent=cut?"Sửa khung cắt":"Sửa vùng tô";
+ $("areaNote").textContent=cut?"Chỉ lấy phần trong khung: "+dims(crop.box.w,crop.box.h)+" px. Phần ngoài khung bị bỏ khỏi ảnh kết quả, tệp gốc giữ nguyên.":paused?"Khi phóng, cả ảnh được xử lý. Muốn phóng ảnh đã sửa theo vùng: chạy ở Giữ 1×, bấm Chỉnh tiếp, rồi mới chọn mức phóng.":marked?"Đã tô khoảng "+(area.share<.01?"dưới 1":Math.round(100*area.share))+"% ảnh. Phần còn lại giữ nguyên.":"Chưa tô chỗ nào. Hãy chạm hoặc tô lên ảnh.";
  for(const b of all("[data-tool]"))if(b.tagName==="BUTTON")pressed(b,b.dataset.tool===area.tool);
  const [min,max]=areaLimits[area.tool];
  Object.assign($("areaSize"),{min,max});$("areaSize").value=area.size[area.tool];$("areaSizeValue").value=area.size[area.tool]+"%";

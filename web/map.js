@@ -50,7 +50,7 @@ async function drawMap(key){
   const found=await compare(await picture(src.url),await picture(active.url),active.cut?{...crop.box}:{x:0,y:0,w:src.w,h:src.h},active,src.shrink,current);
   if(!found||!current())return;
   paint(found);
-  map.note=(state.outputs.size>1?methods[state.active][0]+": ":"")+(found.seen<.005?"gần như không chỗ nào đổi đủ thấy":Math.round(100*found.seen)+"% ảnh đổi đủ thấy · càng sáng càng đổi nhiều")+(upscaling()?" · so với phóng thường":"");
+  map.note=(state.outputs.size>1?methods[state.active][0]+": ":"")+(found.seen<.005?"gần như không chỗ nào đổi đủ thấy":Math.round(100*found.seen)+"% ảnh đổi đủ thấy · càng sáng càng đổi nhiều")+(upscaling()?" · so với phóng không dùng AI":"");
   map.note=map.note[0].toUpperCase()+map.note.slice(1);mapShow(true);
  }catch{if(current()){map.note="Không so được hai ảnh này.";mapShow(false)}}
 }

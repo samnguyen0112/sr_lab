@@ -6,13 +6,18 @@ Chuẩn bị: chạy lại `START-WINDOWS.bat` trên máy tính, bật Tailscale
 
 - [ ] **A1.** Chạy Tự động một ảnh dọc, rồi kéo ngang ở bất kỳ đâu trên ảnh. Vạch chia chạy theo ngón tay, không khựng.
 - [ ] **A2.** Giữ ngón tay trên ảnh: thấy ảnh gốc. Nhả ra: thấy trọn kết quả.
-- [ ] **A3.** Chụm hai ngón, rồi thử chạm hai lần: ảnh phóng to đúng chỗ đang chạm. Kéo để dời ảnh.
+- [ ] **A3.** Chụm hai ngón, rồi thử chạm hai lần: xem gần đúng chỗ đang chạm. Kéo để dời ảnh.
 - [ ] **A4.** Chạm một lần: xem toàn màn hình. Chạm lần nữa: thoát.
-- [ ] **A5.** Mở từng nút dưới ảnh (Cách xử lý, Độ mạnh, Cỡ ảnh, Vùng, Khác). Không có chữ bị che, nút nào cũng dễ bấm.
+- [ ] **A5.** Mở từng nút dưới ảnh (Cách xử lý, Độ mạnh, Cỡ ảnh, Phạm vi, Khác). Không có chữ bị che, nút nào cũng dễ bấm.
+- [ ] **A6.** Mới mở trang, đang ở ảnh mẫu: nút đậm bên phải là **Chọn ảnh**, bên trái là **Chạy thử ảnh mẫu**. Tab Video cũng vậy với clip mẫu.
+- [ ] **A7.** Xoay ngang máy khi đang có kết quả: ảnh cao hết màn hình bên trái, mọi nút nằm bên phải, không nút nào bị tai thỏ che. Xoay lại thì các nút về chỗ cũ.
+- [ ] **A8.** Có kết quả rồi kéo **Độ mạnh**: kết quả cũ còn nguyên, có dòng "Thiết lập đã đổi". Kéo về đúng mức cũ thì dòng đó mất. Bấm chạy rồi **Dừng**: kết quả cũ vẫn còn.
+- [ ] **A9.** Mục **Khác**, bấm **Xem gốc**: thấy ảnh gốc. Bấm lần nữa: thấy lại kết quả.
+- [ ] **A10.** Bấm dấu hỏi ở đầu trang: từng phần của Hướng dẫn mở ra và gập lại được, chữ không tràn ra ngoài.
 
 ## B. Biểu tượng (iPhone)
 
-- [ ] **B1.** Xóa biểu tượng cũ nếu có. Trong Safari, bấm Chia sẻ rồi **Thêm vào MH chính**: tên là SR Lab, biểu tượng xanh đậm có mũi tên phóng to.
+- [ ] **B1.** Xóa biểu tượng cũ nếu có. Trong Safari, bấm Chia sẻ rồi **Thêm vào MH chính**: tên là SR Lab, biểu tượng xanh đậm có hình tròn chia đôi: nửa trái là các ô vuông, nửa phải tròn mịn.
 - [ ] **B2.** Mở từ biểu tượng: không có thanh địa chỉ, không phần nào bị tai thỏ hay thanh dưới che.
 - [ ] **B3.** Trong ứng dụng đó, xử lý một ảnh rồi **Lưu ảnh**: ảnh vào ứng dụng Ảnh như trước.
 - [ ] **B4.** Đóng cửa sổ tool trên máy tính, rồi mở lại biểu tượng: trang báo "SR Lab chưa chạy trên máy tính". Chạy lại tool: trang tự mở.
@@ -31,7 +36,7 @@ Chuẩn bị: chạy lại `START-WINDOWS.bat` trên máy tính, bật Tailscale
 
 ## E. Chỗ đã đổi
 
-- [ ] **E1.** Có kết quả rồi bấm **Chỗ đã đổi**: ảnh tối đi, chỗ thay đổi sáng lên, có dòng ghi phần trăm.
+- [ ] **E1.** Có kết quả rồi bấm **Chỗ đã đổi** ở thanh dưới ảnh: ảnh tối đi, chỗ thay đổi sáng lên, có dòng ghi phần trăm.
 - [ ] **E2.** Đang mở bản đồ, giữ ngón tay trên ảnh: thấy ảnh gốc. Nhả ra: thấy lại bản đồ.
 - [ ] **E3.** Bấm **Lưu ảnh** khi bản đồ đang mở: ảnh lưu ra là kết quả bình thường.
 - [ ] **E4.** Ảnh 12 MP: bản đồ hiện ra trong một hai giây, trang không tự tải lại.
@@ -62,8 +67,8 @@ Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
 
 ## K. Hạt phim
 
-- [ ] **K1.** Mục **Khác**, kéo **Hạt phim** lên 30% rồi chạy lại: ảnh có hạt mịn, dòng kết quả ghi **Hạt phim 30%**.
-- [ ] **K2.** Bấm **Chỉnh tiếp từ ảnh này**: thanh Hạt phim về **Tắt**, để hạt không bị thêm hai lần.
+- [ ] **K1.** Mục **Khác**, kéo **Hạt phim** lên 30% rồi chạy lại: ảnh có hạt mịn, dòng kết quả ghi **hạt phim 30%**.
+- [ ] **K2.** Mục **Khác**, bấm **Chỉnh tiếp**: thanh Hạt phim về **Tắt**, để hạt không bị thêm hai lần.
 
 ## L. Trang chữ nhỏ
 
@@ -73,7 +78,7 @@ Nên dùng ảnh lớn và phóng ×4 để lượt chạy đủ lâu.
 ## M. Khuôn mặt AI
 
 - [ ] **M1.** Ở **Giữ 1×**, chọn **Khuôn mặt AI**, mở ảnh có khuôn mặt nhỏ hoặc hơi mờ, bấm chạy (lần đầu đợi khoảng 20–30 giây biên dịch): mặt rõ hơn, vùng ngoài khuôn mặt giữ nguyên, dòng kết quả ghi số khuôn mặt.
-- [ ] **M2.** Mở ảnh không có mặt người hoặc chỉ có mặt cận cảnh rất lớn, chạy **Khuôn mặt AI**: ảnh giữ nguyên và hiện thông báo "Không thấy khuôn mặt phù hợp, ảnh được giữ nguyên.".
+- [ ] **M2.** Mở ảnh không có mặt người hoặc chỉ có mặt cận cảnh rất lớn, chạy **Khuôn mặt AI**: ảnh giữ nguyên và hiện thông báo màu xám "Không thấy khuôn mặt phù hợp, ảnh được giữ nguyên."
 - [ ] **M3.** Sau khi để yên hơn 1 phút (mô hình đã giải phóng RAM), bấm chạy **Khuôn mặt AI** rồi bấm **Dừng** ngay lúc đang chuẩn bị mô hình: dừng ngay, chạy lượt khác được liền.
 
 ## H. Android (bỏ qua nếu không dùng)

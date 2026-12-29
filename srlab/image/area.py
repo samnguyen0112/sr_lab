@@ -15,7 +15,7 @@ def read_area(file, h: int, w: int) -> np.ndarray:
         mw, mh = im.size
         # Rounding each side to whole pixels may shift the ratio a little.
         if max(mw, mh) > MAX_SIDE or abs(mw*h-mh*w) > w+h:
-            raise ValueError('Vùng chọn không khớp với ảnh. Hãy chọn lại vùng.')
+            raise ValueError('Vùng tô không khớp với ảnh. Hãy tô lại.')
         mask = np.array(im.convert('L'))
     if not mask.any():
         raise ValueError('Chưa chọn vùng nào. Hãy chạm hoặc tô lên ảnh trước.')

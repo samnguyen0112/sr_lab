@@ -15,7 +15,7 @@ const views={
    method:state.multi?"So sánh "+state.chosen.length:(methods[state.chosen[0]]?.[0]||"").replace("Phóng bằng AI","Phóng AI"),
    strength:$("strengthWrap").hidden?"—":$("strength").value+"%",
    size:upscaling()?(state.scale==="4k"?"Vừa 4K":times(state.scale)):"Giữ 1×",
-   area:cropActive()?"Cắt vùng":areaActive()?"Vùng chọn":"Cả ảnh",
+   area:cropActive()?"Cắt khung":areaActive()?"Tô vùng":"Cả ảnh",
    more:$("format").value.toUpperCase()+(+$("filmAmount").value?" · hạt":"")}),
   off:()=>({strength:$("strengthWrap").hidden&&$("denoiseWrap").hidden&&$("blurTools").hidden,area:$("areaWrap").hidden}),
   moves:{rail:["advancedMethods"],info:["resultMeta"],see:["mapOn"],strip:["batchAdd"],area:["areaBar","cropBar"],status:["batchMeta","batchNote","staleNote","frameAlert"],extra:["pair","peek","goOn","goBack","toggleSample"],actions:["run","choose","keep","batchRun","batchKeep"]}
@@ -47,7 +47,7 @@ for(const view of Object.values(views)){
  fits.onclick=()=>view.zoomTo(view.zoomed()?0:closer(view));
  full.onclick=()=>fullView(true);leave.onclick=()=>fullView(false);
  see.append(first,fits,full);bar.append(see);stage.append(leave);
- const coach=view.coach=box("coach","p");coach.hidden=true;coach.textContent="Kéo để so · Giữ để xem gốc · Chụm để phóng";stage.append(coach);
+ const coach=view.coach=box("coach","p");coach.hidden=true;coach.textContent="Kéo để so · Giữ để xem gốc · Chụm để xem gần";stage.append(coach);
  dock.setAttribute("aria-label","Thiết lập");
  for(const [key,pic,label] of view.panels){
   const b=make("button");b.dataset.panel=key;b.innerHTML=icon(pic);b.append(make("b",label),make("span"));
@@ -58,7 +58,7 @@ for(const view of Object.values(views)){
  view.places={rail:$("rail"),info:bar.querySelector(".info"),see:first,strip:$("batch"),area:$("areaWrap"),status,extra,actions};
  for(const ids of Object.values(view.moves))for(const id of ids){const mark=document.createComment(id);$(id).before(mark);$(id).home=mark}
 }
-for(const id of ["description","vDescription","resultMeta","vResultMeta"])$(id).onclick=()=>$(id).classList.toggle("whole"); // two or three lines unless tapped
+for(const id of ["resultMeta","vResultMeta"])$(id).onclick=()=>$(id).classList.toggle("whole"); // three lines unless tapped
 function openPanel(view,key){
  view.aside.dataset.open=key;view.aside.scrollTop=0;viewUpdate(view);
  for(const row of [view.aside.querySelector(".rail"),view.tab.querySelector("#chips,#vChips")])row.querySelector("[aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"center"});

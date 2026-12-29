@@ -55,7 +55,7 @@ function cropView(){
  const {w:W,h:H}=state.source,{x,y,w,h}=crop.box,l=100*x/W+"%",t=100*y/H+"%",r=100*(x+w)/W+"%",b=100*(y+h)/H+"%";
  Object.assign($("cropFrame").style,{left:l,top:t,width:100*w/W+"%",height:100*h/H+"%"});
  $("cropShade").style.clipPath=`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${l} ${t},${r} ${t},${r} ${b},${l} ${b},${l} ${t})`;
- $("cropSize").textContent="Vùng cắt: "+dims(w,h)+" px";
+ $("cropSize").textContent="Khung cắt: "+dims(w,h)+" px";
 }
 function cropAt(e){
  const r=$("cropLayer").getBoundingClientRect(),{w,h}=state.source;

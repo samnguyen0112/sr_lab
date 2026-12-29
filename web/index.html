@@ -98,7 +98,7 @@ document.documentElement.classList.toggle("phone",phone.matches);
 </div>
 <div id="stage">
 <div id="scroll">
-<div id="board"><div id="back" class="layer"><img id="rightImg" alt=""></div><div class="layer" id="front" hidden><div class="slide"><img id="leftImg" alt=""></div></div><div id="areaLayer" hidden><canvas id="areaCanvas" role="img" aria-label="Vùng chọn trên ảnh"></canvas><i id="areaRing" hidden></i></div><canvas id="mapCanvas" role="img" aria-label="Bản đồ những chỗ đã đổi" hidden></canvas><div id="cropLayer" hidden><i id="cropShade"></i><div id="cropFrame" data-edge="" tabindex="0" role="group" aria-label="Khung cắt. Phím mũi tên để dời, giữ thêm Shift để dời 10 px"></div></div>
+<div id="board"><div id="back" class="layer"><img id="rightImg" alt=""></div><div class="layer" id="front" hidden><div class="slide"><img id="leftImg" alt=""></div></div><div id="areaLayer" hidden><canvas id="areaCanvas" role="img" aria-label="Vùng đã tô trên ảnh"></canvas><i id="areaRing" hidden></i></div><canvas id="mapCanvas" role="img" aria-label="Bản đồ những chỗ đã đổi" hidden></canvas><div id="cropLayer" hidden><i id="cropShade"></i><div id="cropFrame" data-edge="" tabindex="0" role="group" aria-label="Khung cắt. Phím mũi tên để dời, giữ thêm Shift để dời 10 px"></div></div>
 </div></div>
 <div id="splitbox" hidden>
 <input id="split" aria-label="Vị trí vạch so sánh" type="range" min="0" max="1000" value="500" hidden>
@@ -108,7 +108,7 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div id="veil" hidden>Thả ảnh để mở</div>
 <div id="progress" role="status" hidden><i></i><span id="progressText"></span><button id="cancel">Dừng</button></div>
 </div>
-<div id="areaBar" role="group" aria-label="Công cụ chọn vùng" hidden>
+<div id="areaBar" role="group" aria-label="Công cụ tô vùng" hidden>
 <div class="seg"><button data-tool="pick" aria-pressed="true">Chạm chọn</button><button data-tool="brush" aria-pressed="false">Cọ tô</button><button data-tool="erase" aria-pressed="false">Tẩy</button></div>
 <div class="row" id="areaSizing"><label for="areaSize">Cỡ</label><input id="areaSize" type="range" step="1"><output id="areaSizeValue" for="areaSize"></output></div>
 <div class="row" id="areaActs"><button id="areaUndo" title="Hoàn tác (Ctrl + Z)">Hoàn tác</button><button id="areaInvert" title="Đổi phần đã chọn với phần chưa chọn">Đảo vùng</button><button id="areaWipe">Xóa vùng</button></div>
@@ -143,7 +143,7 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div id="blurTools" data-panel="strength" hidden>
 <p class="label">Dạng mờ cần khử</p>
 <div id="blurMode" class="seg" role="group" aria-label="Dạng mờ cần khử"><button id="gaussian" aria-pressed="true">Mờ mềm</button><button id="directional" aria-pressed="false">Rung có hướng</button></div>
-<div id="gaussianParams"><div class="between"><label for="blur">Độ mờ (σ)</label><output id="blurValue" for="blur"></output></div>
+<div id="gaussianParams"><div class="between"><label for="blur">Độ mờ</label><output id="blurValue" for="blur"></output></div>
 <input type="range" min="0.4" max="2.8" step="0.1" value="1.2" id="blur"></div>
 <div id="motionParams" hidden><button id="findMotion" class="btn">Ước lượng từ ảnh</button><p id="motionNote" role="status"></p><div class="between"><label for="motion">Độ dài vệt rung</label><output id="motionValue" for="motion"></output></div>
 <input type="range" min="1" max="30" step="1" value="9" id="motion">
@@ -154,17 +154,17 @@ document.documentElement.classList.toggle("phone",phone.matches);
 <div class="fold" id="advanced" data-panel=""><button class="head" aria-expanded="false" aria-controls="advancedBody"><span>Cách khác</span><span class="state" id="advancedStatus"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="advancedBody">
 <div id="advancedMethods" role="group" aria-label="Cách khác"></div></div></div>
 <div class="fold" id="areaWrap" data-panel="area" hidden><button class="head" aria-expanded="false" aria-controls="areaBody"><span>Phạm vi</span><span class="state" id="areaStatus"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="areaBody">
-<div class="seg" id="areaSeg" role="group" aria-label="Phần ảnh được xử lý"><button id="areaOff" aria-pressed="true">Cả ảnh</button><button id="areaOn" aria-pressed="false" title="Giữ cả ảnh, chỉ chỉnh phần được tô">Vùng chọn</button><button id="cropOn" aria-pressed="false" title="Chỉ lấy phần trong khung">Cắt vùng</button></div>
-<p id="areaNote" role="status" hidden></p><button id="areaEdit" hidden>Sửa vùng chọn</button>
+<div class="seg" id="areaSeg" role="group" aria-label="Phần ảnh được xử lý"><button id="areaOff" aria-pressed="true">Cả ảnh</button><button id="areaOn" aria-pressed="false" title="Giữ cả ảnh, chỉ sửa phần được tô">Tô vùng</button><button id="cropOn" aria-pressed="false" title="Chỉ lấy phần trong khung">Cắt khung</button></div>
+<p id="areaNote" role="status" hidden></p><button id="areaEdit" hidden>Sửa vùng tô</button>
 </div></div>
 <div class="fold" id="fileFold"><button class="head" aria-expanded="false" aria-controls="fileBody"><span>Tệp lưu</span><span class="state" id="fileStatus"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="fileBody">
 <div id="formatWrap" class="between" data-panel="more"><label for="format" class="label">Lưu dạng</label><select id="format"><option value="png">PNG, nguyên chất lượng</option><option value="jpg">JPG, nhẹ hơn</option></select></div>
-<div id="filmWrap" data-panel="more"><div class="between"><label for="filmAmount" class="label">Hạt phim</label><output id="filmValue" for="filmAmount"></output></div><input id="filmAmount" type="range" min="0" max="100" step="5" value="0" aria-describedby="filmNote"><p id="filmNote">Thêm hạt như ảnh chụp phim, sau mọi bước khác. Chỉ là kiểu ảnh, không làm ảnh rõ hơn.</p></div>
+<div id="filmWrap" data-panel="more"><div class="between"><label for="filmAmount" class="label">Hạt phim</label><output id="filmValue" for="filmAmount"></output></div><input id="filmAmount" type="range" min="0" max="100" step="5" value="0" aria-describedby="filmNote"><p id="filmNote">Thêm hạt như ảnh chụp phim. Chỉ là kiểu ảnh, không làm ảnh rõ hơn.</p></div>
 </div></div>
 <div class="fold" id="measureFold"><button class="head" aria-expanded="false" aria-controls="measureBody"><span>Đo chất lượng</span><span class="state"></span><svg><use href="#i-fold"/></svg></button><div class="body" id="measureBody">
-<div id="recommend" data-panel="more" hidden><div class="between"><span>Gợi ý từ ảnh</span><button id="analyze" title="Phân tích tại chỗ, chưa chỉnh sửa ảnh">Phân tích</button></div><p id="analysis" role="status"></p></div>
+<div id="recommend" data-panel="more" hidden><div class="between"><span>Gợi ý từ ảnh</span><button id="analyze" title="Đo ảnh trên máy, chưa sửa gì">Phân tích</button></div><p id="analysis" role="status"></p></div>
 
-<div id="measure" data-panel="more"><div class="between"><label for="degradation">Lỗi mô phỏng</label>
+<div id="measure" data-panel="more"><div class="between"><label for="degradation">Lỗi giả lập</label>
 <select id="degradation"></select></div>
 <button id="bench" class="btn" disabled aria-describedby="benchInfo"><svg><use href="#i-chart"/></svg>Đo PSNR &amp; SSIM</button><p id="benchInfo"></p></div>
 </div></div>
@@ -173,7 +173,7 @@ document.documentElement.classList.toggle("phone",phone.matches);
 </aside>
 <div class="foot"><p id="staleNote" role="status" hidden>Thiết lập đã đổi. Kết quả đang xem là của lần chạy trước.</p>
 <div id="frameAlert" role="status" hidden></div>
-<button id="run" class="btn" disabled><svg><use id="runIcon" href="#i-wand"/></svg><span id="runLabel">Phục hồi tự động</span></button>
+<button id="run" class="btn" disabled><svg><use id="runIcon" href="#i-wand"/></svg><span id="runLabel">Chạy Tự động</span></button>
 </div>
 </div>
 </div>
@@ -238,48 +238,161 @@ document.documentElement.classList.toggle("phone",phone.matches);
 </div>
 </div>
 </main>
-<dialog id="guide"><div class="between"><h2>Dùng SR Lab</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
-<p class="touchonly"><b>Trên điện thoại:</b> kéo ngang trên ảnh để so trước/sau. Giữ ngón tay trên ảnh để xem ảnh gốc, nhả ra để xem trọn kết quả. Chụm hai ngón hoặc chạm hai lần để phóng, chạm một lần để xem toàn màn hình. Thiết lập nằm ở hàng nút dưới ảnh, bấm lại nút đang mở để thu gọn. Để mở như một ứng dụng: trên iPhone, bấm Chia sẻ của Safari rồi <b>Thêm vào MH chính</b>; trên Android, mở menu của Chrome rồi <b>Thêm vào màn hình chính</b>. Trên Android, sau đó có thể chọn ảnh trong thư viện, bấm <b>Chia sẻ</b> rồi chọn <b>SR Lab</b>.</p>
+<dialog id="guide"><div class="between"><h2>Hướng dẫn · Ảnh</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
+<details open><summary>Bắt đầu</summary>
 <ol>
-<li><b>Chọn ảnh</b>, kéo thả hoặc dán từ clipboard. Ảnh được xử lý trong ứng dụng chạy trên máy của bạn.</li>
-<li><b>Nhiều ảnh cùng lúc:</b> chọn hoặc kéo thả nhiều tệp để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>. Mọi ảnh dùng chung một thiết lập; <b>Tự động</b> vẫn chọn cách riêng cho từng ảnh. Kết quả tự lưu vào một thư mục mới cho mỗi lượt chạy, ảnh gốc giữ nguyên. Bấm tên ảnh đã xong để so trước/sau, kể cả khi danh sách còn đang chạy. Trên điện thoại, xong cả lượt thì bấm <b>Lưu … ảnh</b> để đưa hết về máy.</li>
-<li><b>Ảnh nhỏ hoặc bị nhiều lỗi nhẹ:</b> thử <b>Phục hồi AI · Real-ESRGAN 1×</b> ở 35–55%, xem 100% để đối chiếu chữ nhỏ, tóc và họa tiết. <b>Tự động</b> dùng phép đo cạnh, nhiễu và dấu hiệu nén để chọn cách xử lý. Đây chỉ là gợi ý, không xác định chắc nguyên nhân ảnh xấu.</li>
-<li><b>Chân dung, Phong cảnh, Ảnh điện thoại</b> chỉnh chi tiết và màu theo loại ảnh. Các chế độ này không thay mặt, không tự sinh chữ và không bảo đảm lấy lại chi tiết nguồn. Với da hoặc chữ, giảm độ mạnh nếu thấy mất kết cấu hoặc quầng cạnh.</li>
-<li><b>Cách khác</b> gồm khử nhiễu, giảm lỗi JPEG và phục hồi kết hợp không dùng AI, các cách chỉnh theo loại ảnh, và <b>Khuôn mặt AI</b> (cần cài thêm mô hình; chi tiết khuôn mặt là do AI đoán, không dùng để nhận mặt). Bấm <b>So sánh nhiều cách</b> để chạy các cách độc lập trên cùng một ảnh gốc.</li>
-<li><b>Vùng chọn</b> (ở Giữ 1×) chỉ chỉnh một phần ảnh. <b>Chạm chọn</b> lấy những phần cùng màu quanh chỗ chạm, <b>Cọ tô</b> và <b>Tẩy</b> để thêm hoặc bỏ bằng tay. Phần không tô được giữ nguyên. Muốn chỉnh tiếp phần khác, bấm <b>Chỉnh tiếp</b> rồi <b>Đảo vùng</b> hoặc chọn vùng mới.</li>
-<li><b>Cắt vùng</b> chỉ lấy phần trong khung rồi phục hồi hoặc phóng, dùng được cả ở <b>Giữ 1×</b> lẫn các mức phóng. Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ, kéo ngoài khung để vẽ khung mới. Hợp khi muốn phóng một người hay chi tiết ở xa, hoặc khi ảnh quá lớn để phóng cả tấm. Phân tích và Tự động chỉ xét phần trong khung.</li>
-<li><b>Mờ mềm</b> phù hợp khi các cạnh nhòe đều. Tăng σ từng chút một. <b>Rung có hướng</b> dùng cho vệt kéo dài: 0° là ngang, 90° là dọc. Bấm <b>Ước lượng từ ảnh</b> để tool tự tìm góc và độ dài; cách này chỉ đúng khi tay rung gần như thẳng. Nếu thấy viền sáng hoặc bóng đôi, hãy giảm độ mạnh, rút ngắn vệt hoặc đổi dạng mờ.</li>
-<li><b>Kéo vạch chia</b> để đối chiếu hai ảnh. Khi có từ hai kết quả, chọn hai bên bằng hai ô dưới ảnh. Ở mức 100%, mỗi điểm ảnh đầu ra tương ứng một pixel CSS. Hai bên dùng chung vị trí, tỉ lệ hiển thị và chế độ làm mượt của trình duyệt. Khi phóng to, kéo ảnh hoặc dùng thanh cuộn để xem vùng khác.</li>
-<li><b>Chỗ đã đổi</b> làm tối ảnh và tô sáng những chỗ khác ảnh gốc, càng sáng là đổi càng nhiều. Dùng khi nhìn mắt thường không thấy khác. Bản đồ chỉ để xem, không có trong tệp lưu. Đổi nhiều không có nghĩa là đẹp hơn: ảnh nhiều hạt thường sáng gần như cả tấm.</li>
-<li><b>Tải PNG</b> hoặc <b>Tải JPG</b> để lưu phương pháp đang chọn trong mục Kết quả; đổi loại tệp ở <b>Lưu dạng</b> trước khi chạy. Trên điện thoại có thêm nút <b>Chia sẻ</b>. Muốn lưu thêm ảnh, chọn từng kết quả rồi tải. Đổi ảnh, cỡ ảnh hoặc phần ảnh được xử lý sẽ xóa các kết quả tạm; đổi thiết lập khác thì kết quả cũ còn tới khi lần chạy mới xong. Ở 0%, dữ liệu màu và độ trong suốt giữ nguyên. Mức xem 100%, 200% hay 400% không làm thay đổi tệp tải về.</li>
-<li><b>Phóng ×1,5 / ×2 / ×3 / ×4 và Vừa 4K</b> tạo ảnh có nhiều điểm ảnh hơn. <b>AI Real-ESRGAN</b> đoán thêm cạnh và kết cấu; <b>Bicubic</b> và <b>Lanczos</b> chỉ nội suy, dùng làm mốc so sánh. Độ mạnh trộn giữa bicubic (0%) và AI (100%): khoảng 50% cân bằng, 100% nét nhất nhưng dễ bịa chi tiết. <b>Mức khử nhiễu của AI</b> để <b>Tự động</b> thì tool chọn theo từng ảnh; kéo thanh để tự chỉnh: 100% cho ảnh sạch hạt nhất, 0% giữ lại nhiều hạt và vân mịn nhất. Khác biệt thấy rõ khi Độ mạnh cao. Thanh này dùng cho Phóng bằng AI và Phục hồi AI ở 1×. Không dùng AI để đọc chữ nhỏ, biển số hay nhận mặt, vì mô hình có thể vẽ ra ký tự sai.</li>
-<li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. <b>Tự động</b> chỉ khử rung, khử nhiễu hoặc làm rõ chữ mờ khi dấu hiệu rõ, và ghi bước đã chạy ở mục Kết quả. Nếu ảnh rung mà tool bỏ sót, chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
+<li>Bấm <b>Chọn ảnh</b>, kéo thả ảnh vào trang, hoặc dán bằng Ctrl + V. Ảnh được xử lý trên máy tính chạy SR Lab, không gửi cho dịch vụ nào.</li>
+<li>Chọn cỡ: <b>Giữ 1×</b> sửa lỗi và giữ nguyên số điểm ảnh, các mức phóng làm ảnh lớn hơn.</li>
+<li>Để <b>Tự động</b> hoặc chọn một cách khác, rồi bấm chạy.</li>
+<li>Kéo vạch trên ảnh để so trước và sau, xem lại ở <b>100%</b>, ưng ý thì lưu.</li>
 </ol>
-<p><b>Đo PSNR và SSIM</b> trên ảnh sạch có tối đa 4 MP, không trong suốt. Ứng dụng tạo bản mô phỏng nhiễu, nén hoặc mờ, giữ nguyên kích thước rồi đối chiếu với ảnh sạch. Ảnh mẫu có sẵn bản tham chiếu sạch. Tự động, Tăng chi tiết 1× và các cách chỉnh theo loại ảnh không tham gia kiểm định.</p>
-<p><b>Giới hạn:</b> ảnh tĩnh PNG, JPEG, HEIC, BMP hoặc WebP, dưới 64 MiB. Ảnh trên 16 MP (tối đa 110 MP) được tự thu nhỏ về 16 MP khi mở. Ảnh sau khi phóng tối đa 40 MP: đầu vào tới 10 MP với ×2, 4,4 MP với ×3, 2,5 MP với ×4; ảnh lớn hơn thì dùng <b>Cắt vùng</b>. <b>Vừa 4K</b> đưa cạnh dài về đúng 3840 px, dùng được cho ảnh có cạnh dài từ 960 đến 3839 px. Chi tiết hoàn toàn thiếu trong tệp nguồn không thể được xác minh hay khôi phục đúng nguyên trạng.</p>
+</details>
+<details class="touchonly"><summary>Trên điện thoại</summary>
+<ul>
+<li>Kéo ngang trên ảnh để so trước và sau. Giữ ngón tay để xem ảnh gốc, nhả ra để xem trọn kết quả.</li>
+<li>Chụm hai ngón hoặc chạm hai lần để xem gần. Chạm một lần để xem toàn màn hình.</li>
+<li>Thiết lập là hàng nút dưới ảnh. Bấm lại nút đang mở để thu gọn.</li>
+<li>Khóa máy hay mất mạng giữa chừng thì máy tính vẫn làm tiếp. Quay lại trang là kết quả tự hiện.</li>
+<li>Để mở như một ứng dụng: trên iPhone, bấm <b>Chia sẻ</b> của Safari rồi <b>Thêm vào MH chính</b>; trên Android, mở menu của Chrome rồi <b>Thêm vào màn hình chính</b>. Sau đó, trên Android có thể chia sẻ ảnh từ thư viện thẳng vào SR Lab.</li>
+</ul>
+</details>
+<details><summary>Chọn cách xử lý</summary>
+<table><thead><tr><th>Ảnh của bạn</th><th>Hãy thử</th></tr></thead><tbody>
+<tr><td>Chưa biết chọn gì</td><td>Tự động</td></tr>
+<tr><td>Nhỏ, hoặc có nhiều lỗi nhẹ cùng lúc</td><td>Phục hồi AI, <span class="keep">45–55%</span></td></tr>
+<tr><td>Nhiều hạt, ảnh đêm</td><td>Khử nhiễu AI, <span class="keep">35–55%</span></td></tr>
+<tr><td>Mờ đều hoặc rung tay</td><td>Khử mờ</td></tr>
+<tr><td>Thấy rõ ô vuông do nén</td><td>Giảm nén AI, <span class="keep">khoảng 80%</span></td></tr>
+<tr><td>Mặt hoặc cả ảnh bị tối</td><td>Nâng vùng tối, <span class="keep">45–70%</span></td></tr>
+<tr><td>Ảnh chụp chữ bị mờ</td><td>Làm rõ chữ mờ, <span class="keep">55%</span></td></tr>
+<tr><td>Đủ nét nhưng xỉn, nhạt màu</td><td>Sáng &amp; màu, <span class="keep">40–70%</span></td></tr>
+<tr><td>Ảnh người</td><td>Chân dung</td></tr>
+<tr><td>Đã sạch, muốn cạnh rõ hơn</td><td>Làm nét cạnh, <span class="keep">35–50%</span></td></tr>
+</tbody></table>
+<ul>
+<li><b>Tự động</b> chỉ ước lượng nên có thể nhầm. Dòng kết quả ghi rõ nó đã chọn cách nào, mức bao nhiêu.</li>
+<li><b>Độ mạnh</b> 0% nghĩa là không sửa gì. Thấy da bị mịn quá, viền sáng hay chi tiết lạ thì kéo xuống.</li>
+<li><b>Khử mờ</b> có hai dạng. <b>Mờ mềm</b> cho cạnh nhòe đều mọi phía. <b>Rung có hướng</b> cho vệt kéo dài; bấm <b>Ước lượng từ ảnh</b> để tool tìm góc và độ dài, cách này chỉ đúng khi tay rung gần như thẳng.</li>
+<li><b>Khuôn mặt AI</b> nằm trong mục Cách khác và cần cài thêm mô hình. Chi tiết khuôn mặt là do AI đoán, không dùng để nhận mặt.</li>
+<li><b>So sánh nhiều cách</b> chạy từng cách riêng trên cùng một ảnh gốc để bạn chọn.</li>
+</ul>
+</details>
+<details><summary>Phóng to ảnh</summary>
+<ul>
+<li>Các mức từ ×1,5 đến ×4 tạo ảnh có nhiều điểm ảnh hơn. <b>Vừa 4K</b> đưa cạnh dài lên đúng 3840 px, dùng cho ảnh có cạnh dài từ 960 đến 3839 px.</li>
+<li><b>Phóng bằng AI</b> đoán thêm cạnh và vân. <b>Chữ &amp; tài liệu</b> giữ nét chữ sát ảnh gốc hơn. <b>Lanczos</b> và <b>Bicubic</b> không dùng AI, chủ yếu để so sánh.</li>
+<li><b>Độ mạnh</b> khoảng 50% là cân bằng. 100% nét nhất nhưng AI dễ vẽ thêm chi tiết không có thật.</li>
+<li><b>Mức khử nhiễu của AI</b> cứ để Tự động. Kéo về 0–25% để giữ lông, vải, cỏ; để 100% khi ảnh nhiều hạt hoặc mờ.</li>
+<li><b>Trước khi phóng</b> chạy thêm một bước trên ảnh gốc trong cùng lần bấm. Tự động chỉ thêm khi dấu hiệu rõ. Ảnh rung mà tool bỏ sót thì chọn <b>Khử rung / mờ</b> rồi bấm <b>Ước lượng từ ảnh</b>.</li>
+</ul>
+</details>
+<details><summary>Chỉnh một phần ảnh</summary>
+<p>Mở mục <b>Phạm vi</b>:</p>
+<ul>
+<li><b>Tô vùng</b> giữ cả ảnh và chỉ sửa phần được tô, dùng ở Giữ 1×. <b>Chạm chọn</b> lấy những phần cùng màu quanh chỗ chạm, <b>Cọ tô</b> và <b>Tẩy</b> để thêm hoặc bỏ bằng tay. Phần không tô giữ nguyên.</li>
+<li><b>Cắt khung</b> chỉ lấy phần trong khung rồi sửa hoặc phóng. Hợp khi muốn phóng một người hay chi tiết ở xa, hoặc khi ảnh quá lớn để phóng cả tấm.</li>
+<li>Kéo khung để dời, kéo góc hoặc cạnh để đổi cỡ<span class="mouse">, kéo ngoài khung để vẽ khung mới</span>.</li>
+<li><b>Chỉnh tiếp</b> lấy kết quả làm ảnh gốc cho bước sau. Muốn sửa phần còn lại theo cách khác, bấm Chỉnh tiếp rồi <b>Đảo vùng</b>.</li>
+</ul>
+</details>
+<details><summary>Nhiều ảnh cùng lúc</summary>
+<ul>
+<li>Chọn hoặc kéo thả nhiều ảnh để mở <b>Danh sách ảnh</b>. Thử thiết lập trên ảnh đang xem, rồi bấm <b>Xử lý cả … ảnh</b>.</li>
+<li>Mọi ảnh dùng chung một thiết lập, riêng <b>Tự động</b> vẫn chọn cách cho từng ảnh.</li>
+<li>Kết quả tự lưu vào một thư mục mới trên máy tính cho mỗi lượt chạy, ảnh gốc giữ nguyên. Trên điện thoại, xong cả lượt thì bấm <b>Lưu … ảnh</b> để đưa về máy.</li>
+<li>Bấm tên ảnh đã xong để so trước và sau, kể cả khi danh sách còn đang chạy.</li>
+</ul>
+</details>
+<details><summary>So sánh và lưu</summary>
+<ul>
+<li><b>Xem gốc</b> hiện riêng ảnh gốc. Khi có từ hai kết quả, chọn ảnh cho mỗi bên bằng hai ô dưới ảnh.</li>
+<li><b>Chỗ đã đổi</b> làm tối ảnh và tô sáng những chỗ khác ảnh gốc, càng sáng là đổi càng nhiều. Đổi nhiều không có nghĩa là đẹp hơn. Bản đồ này chỉ để xem, không có trong tệp lưu.</li>
+<li>Mức xem 100%, 200% hay 400% chỉ đổi cách nhìn, không đổi tệp.</li>
+<li><b>Lưu dạng</b> chọn trước khi chạy: PNG nguyên chất lượng, JPG nhẹ hơn.</li>
+<li><b>Hạt phim</b> thêm hạt như ảnh chụp phim. Đây chỉ là kiểu ảnh, không làm ảnh rõ hơn.</li>
+<li>Đổi thiết lập thì kết quả cũ vẫn còn tới khi lần chạy mới xong. Mở ảnh khác, đổi Cỡ ảnh, đổi vùng tô hoặc khung cắt thì kết quả bị xóa, nên hãy lưu trước.</li>
+</ul>
+</details>
+<details><summary>Video</summary>
+<p>Tab <b>Video</b> phóng video và khử nhấp nháy ánh sáng. Mở tab đó rồi bấm lại nút dấu hỏi để xem hướng dẫn riêng.</p>
+</details>
+<details><summary>Đo chất lượng</summary>
+<p><b>Đo PSNR &amp; SSIM</b> lấy ảnh đang mở làm chuẩn, giả lập lỗi, xử lý rồi so lại với chuẩn. Điểm càng cao là càng giống bản chuẩn, không nhất thiết là đẹp hơn. Cần ảnh nét, sạch, tối đa 4 MP và không có vùng trong suốt. Tự động và các cách chỉnh sáng, màu hay cạnh không đo được bằng điểm này.</p>
+</details>
+<details><summary>Giới hạn cần biết</summary>
+<ul>
+<li>AI đoán chi tiết nên có thể vẽ sai. Không dùng kết quả để đọc chữ nhỏ, biển số, số liệu hay nhận mặt.</li>
+<li>Chi tiết đã mất hẳn trong ảnh gốc thì không cách nào lấy lại đúng như thật.</li>
+<li>Nhận ảnh PNG, JPG, HEIC, WebP và BMP không động, dưới 64 MiB. Ảnh trên 16 MP được thu nhỏ về 16 MP khi mở, tối đa 110 MP.</li>
+<li>Ảnh sau khi phóng tối đa 40 MP: ảnh vào tới 10 MP với ×2, 4,4 MP với ×3, 2,5 MP với ×4. Ảnh lớn hơn thì dùng Cắt khung.</li>
+</ul>
+</details>
+<details><summary>Mô hình đang dùng</summary>
+<ul>
+<li>Phục hồi AI, Phóng bằng AI, Chữ &amp; tài liệu: Real-ESRGAN (general-x4v3).</li>
+<li>Khử nhiễu AI, và bước khử hạt của Nâng vùng tối: FFDNet.</li>
+<li>Giảm nén AI: DnCNN-3.</li>
+<li>Khuôn mặt AI: CodeFormer, dò khuôn mặt bằng YuNet.</li>
+<li>Các cách còn lại không dùng AI. Khử nhiễu dùng Non-local Means, Khử mờ dùng bộ lọc Wiener.</li>
+</ul>
+</details>
 </dialog>
-<dialog id="vGuide"><div class="between"><h2>Dùng tab Video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
+<dialog id="vGuide"><div class="between"><h2>Hướng dẫn · Video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
+<details open><summary>Bắt đầu</summary>
 <ol>
-<li><b>Chọn video</b> hoặc kéo thả tệp MP4, MOV, MKV, WebM, AVI. Video quay dọc, HDR của iPhone và tốc độ khung thay đổi được tự chuẩn hóa. Tệp nằm trong thư mục tạm trên máy và được xóa khi tắt ứng dụng.</li>
-<li><b>Chọn đoạn cần xử lý</b> bằng Bắt đầu và Độ dài: kéo thanh, gõ số như <b>1:30</b>, hoặc bấm <b>Cả video</b>. Tối đa 10 phút mỗi lần. Khung xem chỉ phát đúng đoạn đó. Nên thử vài giây trước, rồi xem dòng ước tính trước khi chạy đoạn dài: 1 phút video 1280 × 720 phóng ×2 có thể mất gần nửa giờ.</li>
-<li><b>AI ghép khung</b> là Video Super Resolution: phóng từng khung bằng Real-ESRGAN, ước lượng chuyển động (optical flow) để căn 2 khung trước và 2 khung sau, rồi ghép các điểm khớp nhau. Điểm không khớp như vật che khuất hoặc chỗ chuyển cảnh bị bỏ qua.</li>
-<li><b>AI từng khung</b> bỏ bước ghép, còn <b>Bicubic</b> chỉ nội suy. Bấm <b>So sánh nhiều cách</b> để có cả ba.</li>
-<li><b>Khử nhấp nháy ánh sáng</b> dành cho video có độ sáng nhảy liên tục hoặc sọc sáng tối chạy qua hình, thường gặp khi quay dưới đèn LED, đèn huỳnh quang hay quay tua nhanh thời gian. Công cụ bám theo chuyển động để đo ánh sáng đổi bao nhiêu, rồi san về mức trung bình của các khung lân cận. Chọn <b>Giữ 1×</b> nếu chỉ cần khử nhấp nháy, hoặc bật cùng lúc với phóng ×2, ×4.</li>
-<li><b>Độ mạnh AI</b> trộn giữa bicubic (0%) và AI (100%). Khoảng 50% cân bằng; 100% nét nhất nhưng dễ bịa chi tiết và nhấp nháy hơn. Không dùng để đọc chữ nhỏ, biển số hay nhận mặt.</li>
-<li><b>So sánh kết quả:</b> kéo vạch chia khi đang phát hoặc tạm dừng, tua từng khung, hoặc phát chậm 0,25× để thấy nhấp nháy. Phím cách để phát hoặc dừng.</li>
+<li>Bấm <b>Chọn video</b> hoặc kéo thả tệp vào trang. Video được xử lý trên máy tính chạy SR Lab, không gửi cho dịch vụ nào.</li>
+<li>Chọn đoạn bằng <b>Bắt đầu</b> và <b>Độ dài</b>: kéo thanh, gõ số như <b>1:30</b>, hoặc bấm <b>Cả video</b>. Mỗi lần tối đa 10 phút.</li>
+<li>Chọn mức phóng, hoặc <b>Giữ 1×</b> nếu chỉ cần khử nhấp nháy.</li>
+<li>Thử vài giây trước, xem dòng ước tính thời gian, rồi mới chạy đoạn dài.</li>
 </ol>
-<p><b>Đo PSNR, SSIM và nhấp nháy:</b> lấy tối đa 24 khung làm chuẩn, tạo bản mờ, nhỏ, nhiễu và nén, phóng lại rồi so với chuẩn. Ở <b>Giữ 1×</b>, phép đo giả lập đèn nhấp nháy trên tối đa 48 khung rồi khử. <b>Nhấp nháy</b> là mức thay đổi của sai số giữa hai khung liền nhau sau khi bù chuyển động; càng thấp càng ổn định.</p>
-<p><b>Giới hạn:</b> tệp dưới 512 MiB, kết quả tối đa 4K (đầu vào tới 1920 × 1080 với ×2, 960 × 540 với ×4), tối đa 60 fps. Chỗ đã cháy trắng hoặc đen kịt thì khử nhấp nháy không lấy lại được chi tiết; sọc sáng tối đứng yên một chỗ thì vẫn còn. Chỉ bật khử nhấp nháy khi video thật sự nhấp nháy. Kết quả là MP4 H.264, giữ âm thanh của đoạn đã chọn.</p>
-<p><b>Khi chạy đoạn dài:</b> giữ tab này mở; đóng tab là dừng. Tab Ảnh phải đợi tới khi xong. Chỉ kết quả mới nhất được giữ trong thư mục tạm, nên hãy tải về trước khi tắt ứng dụng. Ổ đĩa sắp đầy thì tool không chạy, hoặc dừng giữa chừng.</p>
+</details>
+<details><summary>Chọn cách phóng</summary>
+<ul>
+<li><b>AI ghép khung</b> phóng từng khung bằng AI, căn 2 khung trước và 2 khung sau theo chuyển động rồi ghép lại. Ít nhấp nháy nhất.</li>
+<li><b>AI từng khung</b> bỏ bước ghép, nét tương tự nhưng dễ nhấp nháy hơn.</li>
+<li><b>Bicubic</b> không dùng AI, rất nhanh, dùng làm mốc so sánh.</li>
+<li><b>Độ mạnh AI</b> khoảng 50% là cân bằng. 100% nét nhất nhưng dễ vẽ thêm chi tiết không có thật và nhấp nháy hơn.</li>
+</ul>
+</details>
+<details><summary>Khử nhấp nháy ánh sáng</summary>
+<p>Dành cho video có độ sáng nhảy liên tục hoặc sọc sáng tối chạy qua hình, thường gặp khi quay dưới đèn LED, đèn huỳnh quang hay quay tua nhanh thời gian. Chỉ bật khi video thật sự nhấp nháy. Chỗ đã cháy trắng hoặc đen kịt thì không lấy lại được chi tiết; sọc sáng tối đứng yên một chỗ thì vẫn còn.</p>
+</details>
+<details><summary>So sánh và lưu</summary>
+<ul>
+<li>Kéo vạch để so trước và sau, cả khi đang phát. Tua từng khung hoặc phát chậm 0,25× để thấy nhấp nháy<span class="mouse">. Phím cách để phát hoặc dừng</span>.</li>
+<li>Kết quả là MP4 (H.264), giữ tiếng của đoạn đã chọn.</li>
+<li>Tool chỉ giữ kết quả mới nhất trong thư mục tạm và xóa khi tắt, nên hãy tải về.</li>
+</ul>
+</details>
+<details><summary>Khi chạy đoạn dài</summary>
+<ul>
+<li>1 phút video 1280 × 720 phóng ×2 có thể mất gần nửa giờ.</li>
+<li>Giữ trang này mở: trên máy tính, đóng trang là dừng. Tab Ảnh phải đợi tới khi xong.</li>
+<li>Ổ đĩa sắp đầy thì tool không chạy, hoặc dừng giữa chừng và báo lý do.</li>
+</ul>
+</details>
+<details><summary>Đo chất lượng</summary>
+<p>Lấy tối đa 24 khung làm chuẩn, làm xấu, phóng lại rồi so với chuẩn. Ở <b>Giữ 1×</b>, tool giả lập đèn nhấp nháy trên tối đa 48 khung rồi khử. PSNR và SSIM càng cao càng giống bản chuẩn; <b>Nhấp nháy</b> càng thấp hình càng ổn định.</p>
+</details>
+<details><summary>Giới hạn cần biết</summary>
+<ul>
+<li>AI đoán chi tiết nên có thể vẽ sai. Không dùng kết quả để đọc chữ nhỏ, biển số hay nhận mặt.</li>
+<li>Nhận MP4, MOV, MKV, WebM, AVI và vài định dạng khác, dưới 512 MiB. Video HDR được đổi về màu thường.</li>
+<li>Video ra tối đa 4K và 60 khung mỗi giây: video vào tới 1920 × 1080 với ×2, 960 × 540 với ×4.</li>
+</ul>
+</details>
+<details><summary>Mô hình đang dùng</summary>
+<p>AI ghép khung và AI từng khung dùng Real-ESRGAN (general-x4v3). Bước ghép khung và khử nhấp nháy bám theo chuyển động bằng optical flow, không dùng AI.</p>
+</details>
 </dialog>
 <dialog id="vReport"><div class="between"><h2>Kết quả đo video</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
-<p id="vProtocol"></p><div id="vTableWrap"><table><thead><tr><th>Phương pháp</th><th>PSNR (dB) ↑</th><th>SSIM ↑</th><th>Nhấp nháy ↓</th></tr></thead><tbody id="vRows"></tbody></table></div>
-<p class="muted">PSNR và SSIM càng cao càng gần bản chuẩn. Nhấp nháy tính bằng mức xám, càng thấp càng ổn định theo thời gian. Đo trước khi nén kết quả thành MP4.</p>
+<p id="vProtocol"></p><div id="vTableWrap"><table><thead><tr><th>Cách phóng</th><th>PSNR (dB) ↑</th><th>SSIM ↑</th><th>Nhấp nháy ↓</th></tr></thead><tbody id="vRows"></tbody></table></div>
+<p class="muted">PSNR và SSIM càng cao càng gần bản chuẩn. Nhấp nháy càng thấp hình càng ổn định. Đo trước khi nén kết quả thành MP4.</p>
 <a id="vCsv" class="btn" download="sr-lab-video.csv"><svg><use href="#i-save"/></svg>Tải CSV</a>
 </dialog>
-<dialog id="report"><div class="between"><h2>Kết quả kiểm định</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
-<p id="protocol"></p><p id="stats"></p><div id="tableWrap"><table><thead><tr><th>Phương pháp</th><th>PSNR (dB)</th><th>SSIM</th><th>ms</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="muted">Điểm cao hơn nghĩa là kênh độ sáng Y′ gần ảnh tham chiếu hơn trong phép thử này, không nhất thiết đẹp hơn. ∞: trùng khớp hoàn toàn. Dấu —: không đủ dữ liệu. Thời gian chỉ để tham khảo.</p>
+<dialog id="report"><div class="between"><h2>Kết quả đo ảnh</h2><button class="icon" data-close aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div>
+<p id="protocol"></p><p id="stats"></p><div id="tableWrap"><table><thead><tr><th>Cách xử lý</th><th>PSNR (dB) ↑</th><th>SSIM ↑</th><th>Thời gian (ms)</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">Điểm càng cao thì độ sáng của ảnh càng gần bản chuẩn trong phép thử này, không nhất thiết là đẹp hơn. ∞ là trùng khớp hoàn toàn, — là không đủ dữ liệu. Thời gian chỉ để tham khảo.</p>
 <a id="csv" class="btn" download="sr-lab-benchmark.csv"><svg><use href="#i-save"/></svg>Tải CSV</a>
 </dialog>
 <script src="/main.js"></script>
