@@ -27,10 +27,10 @@ HALO = 34  # 34 adjacent 3×3 stride-1 convolutions.
 _GATE = BoundedSemaphore(1)
 
 
-def _load(denoise: float = 1.):
+def _load(denoise: float = 1., fast: bool = False):
     """Function from NCHW input to the restored image, both in 0–1."""
     if denoise < 1:
-        net = load_network(denoise)
+        net = load_network(denoise, fast=fast)
         return lambda x: x+net(x).reshape(1, 3, 16, *x.shape[2:]).mean(axis=2)
     try:
         b = MODEL.read_bytes()
@@ -38,7 +38,7 @@ def _load(denoise: float = 1.):
         raise ModelError('Thiếu mô hình AI. Hãy giải nén toàn bộ bản SR Lab.') from exc
     if hashlib.sha256(b).hexdigest() != MODEL_SHA256:
         raise ModelError('Mô hình AI không khớp SHA-256. Hãy giải nén lại bản gốc.')
-    return Network(b)
+    return Network(b, fast=fast)
 
 
 def _fused_tiles(rgb: np.ndarray, strength: float, denoise: float = 1., tile: int = TILE) -> np.ndarray:
@@ -49,7 +49,7 @@ def _fused_tiles(rgb: np.ndarray, strength: float, denoise: float = 1., tile: in
     # Reflecting up to a whole tile gives the network one input size.
     pad = cv.copyMakeBorder(rgb, HALO, HALO + -h % tile, HALO, HALO + -w % tile, cv.BORDER_REFLECT_101)
     with _GATE:
-        net = _load(denoise)
+        net = _load(denoise, fast=True)
         for y, x in tiles(h, w, tile):
             end_y, end_x = min(h,y+tile), min(w,x+tile)
             core_h, core_w = end_y-y, end_x-x

@@ -70,6 +70,7 @@ Cách mới chỉ được đưa vào khi hơn rõ cách đang dùng. Làm theo 
 | Restormer cho chữ mờ | Hơn trên trang giả lập, kém trên ảnh thật, có lúc vẽ sai chữ | mục 17 |
 | RealBasicVSR cho video | Số đo không hơn cách ghép khung | mục 8 |
 | DeblurGAN-v2 MobileNet | Giảm PSNR ở một số mức rung giả lập | `models/README.md` |
+| Tính 16 bit cho Phóng AI, Khử nhiễu AI, Giảm nén AI | Phóng AI/Chữ lệch tới 8–10 mức xám; FFDNet và DnCNN-3 giảm tới 0,13 và 0,15 dB | mục 8 |
 
 ## Thêm mô hình AI
 

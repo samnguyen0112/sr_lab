@@ -410,13 +410,15 @@ Ngưỡng chọn trên 14 ảnh, kiểm tra trên 15 ảnh khác. Các ca qua ba
 
 | | OpenCV | OpenVINO, GPU | OpenVINO, chỉ CPU |
 |---|---|---|---|
-| Phục hồi AI 1×, giây/MP | 19,5 | 1,5 | 5,4 |
+| Phục hồi AI 1×, giây/MP | 19,5 | 0,9 | 5,4 |
 | Phóng AI ×2, giây/MP vào | 19,5 | 1,9 | 5,8 |
 | Khử nhiễu FFDNet, giây/MP | 2,1 | 0,3 | 1,0 |
 | Giảm nén DnCNN-3, giây/MP | 9,7 | 0,7 | 2,7 |
 | Video ×2 ghép khung 640×360, giây/khung | 0,44 (GPU) | 0,20 | 0,86 |
 
-Ảnh tính ở 32 bit: so với OpenCV chỉ khoảng 0,01% giá trị điểm ảnh khác đi, hầu hết 1 mức xám, nhiều nhất 2. Video tính ở 16 bit, nhanh gấp đôi, lệch trung bình khoảng 0,3 mức xám và PSNR đổi không quá 0,01 dB. Với video, GPU chạy mạng cho khung kế tiếp trong lúc CPU ghép khung hiện tại. Mỗi mô hình được đối chiếu với CPU khi chuẩn bị cho GPU; lệch quá 5% thì tự chuyển sang CPU.
+Riêng Phục hồi AI 1× tính ở 16 bit trên GPU; các mạng ảnh còn lại (Phóng AI, Chữ & tài liệu, Khử nhiễu AI, Giảm nén AI, Khuôn mặt AI) giữ 32 bit: ở 32 bit, so với OpenCV chỉ khoảng 0,01% giá trị điểm ảnh khác đi, hầu hết 1 mức xám, nhiều nhất 2. Video tính ở 16 bit, nhanh gấp đôi, lệch trung bình khoảng 0,3 mức xám và PSNR đổi không quá 0,01 dB. Với video, GPU chạy mạng cho khung kế tiếp trong lúc CPU ghép khung hiện tại. Mỗi mô hình được đối chiếu với CPU khi chuẩn bị cho GPU; lệch quá 5% thì tự chuyển sang CPU.
+
+**Vì sao chỉ Phục hồi AI 1× dùng 16 bit (đo 2026-12-30).** Thử ép 16 bit trên Intel Arc với bộ mẫu chung (`evaluate_all.py`) và 34 ảnh thật cộng 5 ca bắt buộc (ảnh nét, đêm có đèn, nhiều hạt, nén mạnh, trang chữ). Phục hồi AI 1× giảm thời gian ảnh 12 MP từ 18,8 xuống 10,6 giây (−44%, ~0,9 giây/MP) ở mức khử nhiễu 100% và từ 24,4 xuống 16,7 giây (−32%, ~1,4 giây/MP) ở mức 25%; ở độ mạnh 55% lệch tối đa 3 mức xám (mức 99,9% không quá 1), ở 100% tối đa 6; trên bộ mẫu chung, nhánh khử nhiễu 100% tệ nhất −0,005 dB, nhánh dưới 100% chỉ có một dòng vượt 0,02 dB là biểu đồ sạch (`chart/clean`, mức 25%, −0,022 dB, SSIM −0,00006), và kết quả Tự động trên 34 ảnh thật không đổi (vì bước dò hạt của `superres` vẫn chạy 32 bit). Khi chạy nối tiếp Phục hồi AI rồi Phóng AI trên cùng ảnh 4 MP ở mức 25%, RAM đỉnh tăng từ 500 lên 598 MB (bộ nhớ GPU 108 lên 178 MB) vì bản 16 bit và 32 bit giữ hai mục riêng trong bộ nhớ đệm. Các mạng ảnh khác không đạt nên giữ 32 bit: Phóng AI và Chữ & tài liệu ×2 ở độ mạnh 55% lệch tới 6 mức xám (và tới 8 mức xám ở mức khử 25%), ở 100% tới 10 mức xám, Chữ & tài liệu giảm 0,038 dB trên biểu đồ; Khử nhiễu AI (FFDNet) giảm tới 0,132 dB và lệch mức 99,9% tới 4 (tối đa 7); Giảm nén AI (DnCNN-3) giảm tới 0,153 dB và lệch tối đa 13 mức xám; Khuôn mặt AI giữ 32 bit theo mục 19.
 
 **Cách đo** (`video_bench.py`). Làm mờ clip nét, thu nhỏ, thêm nhiễu σ = 3, nén H.264 CRF 26, phóng lại rồi so với bản nét. Ngoài PSNR và SSIM còn đo **nhấp nháy**: lấy sai số độ sáng của từng khung, bù chuyển động, rồi tính mức thay đổi trung bình giữa hai khung liên tiếp, theo mức xám (thấp hơn là tốt hơn). Cách bù chuyển động này gần với phép đo độ ổn định của [Lai và cộng sự, 2018](https://doi.org/10.1007/978-3-030-01267-0_11), nhưng đo trên sai số nên không thưởng cho video chỉ đơn giản là mờ đều.
 

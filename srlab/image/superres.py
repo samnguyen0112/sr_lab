@@ -85,12 +85,12 @@ def model_bytes(path: Path = MODEL, checksum: str = MODEL_SHA256) -> bytes:
     return b
 
 
-def load_network(denoise: float = 1.) -> Network:
+def load_network(denoise: float = 1., fast: bool = False) -> Network:
     """The network with 48 outputs per pixel, its weights mixed for this denoise level."""
     if denoise == 1:
-        return Network(model_bytes())
+        return Network(model_bytes(), fast=fast)
     mild = model_bytes(MILD_MODEL, MILD_SHA256)
-    return Network(model_bytes(), other=mild, share=denoise) if denoise else Network(mild)
+    return Network(model_bytes(), fast=fast, other=mild, share=denoise) if denoise else Network(mild, fast=fast)
 
 
 def output_size(h: int, w: int, scale: float) -> tuple[int, int]:
