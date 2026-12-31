@@ -120,12 +120,26 @@ class JpegColourTests(unittest.TestCase):
             self.assertLessEqual(int(delta.max()), jpeg_ai._MOST)
             self.assertGreater(int(delta.max()), 0)
 
+    def test_colour_follows_the_strength(self):
+        ycc = cv.cvtColor(self.jpg15, cv.COLOR_RGB2YCrCb)
+        before = ycc.copy()
+        clean = ycc[:, :, 0].astype(np.float32)
+        jpeg_ai._calm_colour(ycc, clean, .2)
+        limit = .2 * jpeg_ai._MOST + 1
+        for c in (1, 2):
+            delta = np.abs(ycc[:, :, c].astype(int) - before[:, :, c].astype(int))
+            self.assertLessEqual(int(delta.max()), limit)
+            self.assertGreater(int(delta.max()), 0)
+
     def test_strips_leave_no_seam(self):
         part = self.jpg15[:210, :230]
         striped = jpeg_ai.deblock_ai_rgb(part, .8)
         with patch.object(jpeg_ai, '_ROWS', 1000):
             whole = jpeg_ai.deblock_ai_rgb(part, .8)
         np.testing.assert_array_equal(striped, whole)
+        with patch.object(jpeg_ai, '_THREADS', 1), patch.object(jpeg_ai, '_ROWS', 16):
+            serial = jpeg_ai.deblock_ai_rgb(part, .8)
+        np.testing.assert_array_equal(serial, whole)
 
     def test_strength_zero_and_tiny_photos(self):
         np.testing.assert_array_equal(jpeg_ai.deblock_ai_rgb(self.jpg15, 0.0), self.jpg15)

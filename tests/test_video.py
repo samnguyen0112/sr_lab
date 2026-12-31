@@ -159,6 +159,75 @@ class ModelTests(unittest.TestCase):
             difference = np.abs(video_sr.FrameNet().upscale(frame, scale, 1.).astype(int)-_network(frame, scale, 1.))
             self.assertLess(float(difference[40:-40, 40:-40].mean()), .6)
 
+    def test_a_frame_in_parts_equals_the_whole_frame(self):
+        # Long side 1330 > _PART splits into 3 strips (1330 % 3 != 0, last strip shorter).
+        big = np.pad(PHOTO, ((0, 1330-PHOTO.shape[0]), (0, 1330-PHOTO.shape[1]), (0, 0)), 'symmetric')
+        frames = [
+            ('landscape', np.ascontiguousarray(big[:96, :1330])),
+            ('portrait', np.ascontiguousarray(big[:1330, :96])),
+        ]
+        runners = [('cpu', video_sr.FrameNet(gpu=False))]
+        if engine.gpu_name():
+            runners.append(('gpu', video_sr.FrameNet(gpu=True)))
+        for kind, net in runners:
+            for name, frame in frames:
+                for scale in (2, 4):
+                    with self.subTest(device=kind, orientation=name, scale=scale):
+                        got = net.upscale(frame, scale, .5)
+                        with patch.object(video_sr, '_PART', 10_000):
+                            whole = net.upscale(frame, scale, .5)
+                        diff = np.abs(got.astype(int)-whole.astype(int))
+                        self.assertLessEqual(int(diff.max()), 1)
+                        if kind == 'gpu':
+                            self.assertLess(float((diff > 0).mean()), 1e-4)
+
+    def test_all_parts_share_one_model(self):
+        frame = np.zeros((96, 1330, 3), np.uint8)
+        net = video_sr.FrameNet(gpu=False)
+        shapes = []
+
+        def fake(x):
+            shapes.append(x.shape)
+            return np.zeros((1, 48, x.shape[2], x.shape[3]), np.float32)
+
+        with patch.object(net, '_net', side_effect=fake):
+            out = net.upscale(frame, 2, .5)
+        self.assertEqual(out.shape, (192, 2660, 3))
+        self.assertEqual(len(shapes), 3)
+        self.assertEqual(len(set(shapes)), 1)
+        self.assertEqual(shapes[0], (1, 3, 96+2*video_sr._PAD, 448+2*video_sr._HALO))
+
+    def test_small_frames_are_not_cut(self):
+        frame = np.zeros((360, 640, 3), np.uint8)
+        net = video_sr.FrameNet(gpu=False)
+        shapes = []
+
+        def fake(x):
+            shapes.append(x.shape)
+            return np.zeros((1, 48, x.shape[2], x.shape[3]), np.float32)
+
+        with patch.object(net, '_net', side_effect=fake):
+            out = net.upscale(frame, 2, .5)
+        self.assertEqual(out.shape, (720, 1280, 3))
+        self.assertEqual(shapes, [(1, 3, 360+2*video_sr._PAD, 640+2*video_sr._PAD)])
+
+    def test_the_longer_side_is_cut(self):
+        frame = np.zeros((1330, 360, 3), np.uint8)
+        net = video_sr.FrameNet(gpu=False)
+        shapes = []
+
+        def fake(x):
+            shapes.append(x.shape)
+            return np.zeros((1, 48, x.shape[2], x.shape[3]), np.float32)
+
+        with patch.object(net, '_net', side_effect=fake):
+            out = net.upscale(frame, 2, .5)
+        self.assertEqual(out.shape, (2660, 720, 3))
+        self.assertEqual(len(shapes), 3)
+        self.assertEqual(len(set(shapes)), 1)
+        self.assertEqual(shapes[0][3], 360+2*video_sr._PAD)
+        self.assertLess(shapes[0][2], 1330+2*video_sr._PAD)
+
 
 class FusionTests(unittest.TestCase):
     @staticmethod

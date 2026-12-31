@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+import math
 
 import cv2 as cv
 import numpy as np
@@ -25,6 +26,8 @@ MISMATCH = 12.    # grey levels; differences well above this are not averaged
 SHADE = 3.        # the same for a lasting difference in light or colour, where the picture moves
 FAST = 8.         # input pixels per step from which SHADE counts in full
 _PAD = 8          # reflected border, hides the network's zero padding
+_HALO = 34        # 34 adjacent 3×3 convolutions: receptive field across each cut
+_PART = 640       # longest strip core before cutting along the longer side
 _MIN_SIDE = 32    # optical flow needs a few pyramid levels
 _MEAN = np.full((1, 3), 1/3, np.float32)  # of the three colours
 
@@ -48,8 +51,32 @@ class FrameNet:
         if not strength:
             return soft
         h, w = rgb.shape[:2]
-        phases = self._net(as_input(cv.copyMakeBorder(rgb, _PAD, _PAD, _PAD, _PAD, cv.BORDER_REFLECT_101)))[0]
-        return blend(rgb, phases[:, _PAD:_PAD+h, _PAD:_PAD+w], scale, strength, soft)
+        padded = cv.copyMakeBorder(rgb, _PAD, _PAD, _PAD, _PAD, cv.BORDER_REFLECT_101)
+        tall = h > w
+        side = h if tall else w
+        parts = math.ceil(side / _PART)
+        if parts == 1:
+            phases = self._net(as_input(padded))[0]
+            return blend(rgb, phases[:, _PAD:_PAD+h, _PAD:_PAD+w], scale, strength, soft)
+        core = (math.ceil(side / parts) + 7) // 8 * 8
+        length = min(core + 2*_HALO, side + 2*_PAD)
+        for start in range(0, side, core):
+            end = min(side, start + core)
+            first = min(max(start + _PAD - _HALO, 0), side + 2*_PAD - length)
+            offset = start + _PAD - first
+            span = end - start
+            if tall:
+                phases = self._net(as_input(padded[first:first+length]))[0]
+                soft[start*scale:end*scale] = blend(
+                    rgb[start:end], phases[:, offset:offset+span, _PAD:_PAD+w],
+                    scale, strength, soft[start*scale:end*scale])
+            else:
+                phases = self._net(as_input(padded[:, first:first+length]))[0]
+                soft[:, start*scale:end*scale] = blend(
+                    rgb[:, start:end], phases[:, _PAD:_PAD+h, offset:offset+span],
+                    scale, strength, soft[:, start*scale:end*scale])
+            del phases
+        return soft
 
 
 # --- Temporal fusion ---------------------------------------------------------
