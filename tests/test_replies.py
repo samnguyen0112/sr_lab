@@ -70,7 +70,7 @@ class ReplyTests(unittest.TestCase):
         self.assertEqual(fetch(self.ticket).status_code, 200)
 
     def test_the_same_request_sent_twice_is_worked_on_once(self):
-        started, go, runs, got = Event(), Event(), [], []
+        started, go, runs, first, dups = Event(), Event(), [], [], []
         real = server.restore_image
 
         def slow(*args, **kwargs):
@@ -79,17 +79,29 @@ class ReplyTests(unittest.TestCase):
             go.wait(20)
             return real(*args, **kwargs)
         with patch.object(server, 'restore_image', slow):
-            both = [Thread(target=lambda: got.append(send(self.ticket).data)) for _ in range(2)]
-            both[0].start()
-            self.assertTrue(started.wait(20))
-            both[1].start()
-            both[1].join(.3)
-            self.assertEqual(got, [])
-            go.set()
-            for thread in both:
-                thread.join(20)
-        self.assertEqual((len(runs), len(got)), (1, 2))
-        self.assertEqual(got[0], got[1])
+            worker = Thread(target=lambda: first.append(send(self.ticket)))
+            worker.start()
+            try:
+                self.assertTrue(started.wait(20))
+                for _ in range(2):
+                    got = []
+                    dup = Thread(target=lambda g=got: g.append(send(self.ticket)))
+                    dups.append(dup)
+                    dup.start()
+                    dup.join(2)
+                    self.assertFalse(dup.is_alive(), 'duplicate request must return 202 at once')
+                    self.assertEqual((got[0].status_code, got[0].data), (202, b''))
+                    self.assertIs(replies.find(self.ticket), replies.WORKING)
+            finally:
+                go.set()
+                worker.join(20)
+                for dup in dups:
+                    dup.join(20)
+        self.assertEqual((len(runs), first[0].status_code), (1, 200))
+        again = send(self.ticket)
+        fetched = fetch(self.ticket)
+        self.assertEqual((again.status_code, again.data), (200, first[0].data))
+        self.assertEqual((fetched.status_code, fetched.data), (200, first[0].data))
 
     def test_unknown_or_missing_tickets_keep_nothing(self):
         self.assertEqual(fetch(str(uuid4())).status_code, 404)

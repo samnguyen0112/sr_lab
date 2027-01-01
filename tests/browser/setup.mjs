@@ -46,7 +46,10 @@ function startProxy(appPort){
   proxy.asked.push(req.method+" "+req.url);
   if(proxy.fail(req))return req.socket.destroy();
   if(proxy.hang(req))return;
-  const host="127.0.0.1:"+appPort,headers={...req.headers,host};if(headers.origin)headers.origin="http://"+host;
+  const host="127.0.0.1:"+appPort,headers={...req.headers,host};
+  // Safari follows the Fetch standard: from a page without referrers, sendBeacon carries no origin. Chromium sends it.
+  if(req.method==="POST"&&headers["sec-fetch-mode"]==="no-cors")headers.origin="null";
+  else if(headers.origin==="http://"+req.headers.host)headers.origin="http://"+host;
   const on=http.request({port:appPort,host:"127.0.0.1",path:req.url,method:req.method,headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});
   on.on("error",()=>{if(res.headersSent)res.destroy();else{res.writeHead(502);res.end()}});
   req.pipe(on);

@@ -33,11 +33,13 @@ class Job:
         self.done = self.total = 0
         self.stage = (1, 1)  # which part of a chained job, out of how many
         self.cancelled = False
+        self.users = 0
 
 
-def _entry(job_id: str) -> Job:
+def _entry(job_id: str, users: int = 0) -> Job:
     with _lock:
         entry = _jobs.setdefault(job_id, Job())
+        entry.users += users
         while len(_jobs) > _MAX_JOBS:
             _jobs.popitem(last=False)
         return entry
@@ -46,13 +48,17 @@ def _entry(job_id: str) -> Job:
 @contextmanager
 def job(job_id: str):
     """Track the current thread's work. An empty id runs without tracking."""
-    _active.job = _entry(job_id) if job_id else None
+    entry = _entry(job_id, 1) if job_id else None
+    _active.job = entry
     try:
         yield
     finally:
         _active.job = None
-        with _lock:
-            _jobs.pop(job_id, None)
+        if entry is not None:
+            with _lock:
+                entry.users -= 1
+                if entry.users <= 0 and _jobs.get(job_id) is entry:
+                    del _jobs[job_id]
 
 
 def cancel(job_id: str) -> None:

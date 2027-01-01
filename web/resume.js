@@ -59,7 +59,7 @@ async function keepAside(){
  const note=keep.on&&await caches.match("/run/note",{cacheName:KEPT}).then(r=>r?.json());
  if(!note)return "";
  if(note.kind==="video"&&Date.now()-note.at<=KEPT_MS)return recallVideo(note);
- if(!note.done&&note.job){const body=new FormData();body.append("job",note.job);navigator.sendBeacon("/api/cancel",body)}
+ if(!note.done&&note.job)tellStop(note.job);
  keepForget();return "";
 }
 async function recall(){

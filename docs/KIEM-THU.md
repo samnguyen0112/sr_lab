@@ -47,6 +47,8 @@ Chuẩn bị: chạy lại `START-WINDOWS.bat` trên máy tính, bật Tailscale
 - [ ] **F2.** Hai ảnh tối hoặc ảnh đêm: trời vẫn đen, chỗ tối không lấm tấm thêm.
 - [ ] **F3.** Bấm **Dừng** khi đang xử lý ảnh lớn: dừng trong khoảng một giây.
 - [ ] **F4.** Mục **Khác** (hoặc **Ước lượng từ ảnh** trong Khử mờ → Rung có hướng), bấm **Phân tích** một ảnh lớn rồi bấm **Dừng** trên thanh tiến độ: dừng ngay, hiện "Đã dừng đo ảnh.", không báo lỗi, và chạy lượt khác được liền.
+- [ ] **F5.** Trên iPhone, chạy một ảnh lớn, bấm **Dừng** rồi bấm chạy lại ngay với **Ảnh điện thoại**: lượt sau xong nhanh như bình thường, không phải đợi lượt trước.
+- [ ] **F6.** Trên iPhone, phóng một video khoảng 10 giây rồi bấm **Dừng**: dừng trong vài giây và hiện "Đã dừng xử lý.", không đứng mãi ở "Đang dừng…".
 
 ## G. Nhiều ảnh
 

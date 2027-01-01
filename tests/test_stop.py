@@ -1,6 +1,8 @@
 """Mid-run cancellation for every 1× method and exact tiling parity for denoise_rgb."""
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
+from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +17,7 @@ from srlab.image import letters
 from srlab.image import recommendations
 from srlab.image import restore
 from srlab.image import shadows
+from srlab.server import app as server
 from srlab.server.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -221,6 +224,123 @@ class DenoiseTilingParityTests(unittest.TestCase):
                 blended = area.blend_area(self.noisy, part, mask)
                 np.testing.assert_array_equal(blended, area.blend_area(self.noisy, whole, mask))
                 np.testing.assert_array_equal(blended[mask == 0], self.noisy[mask == 0])
+
+
+class SameIdTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        buf = BytesIO()
+        Image.fromarray(np.full((16, 16, 3), 120, np.uint8)).save(buf, 'PNG')
+        cls.photo = buf.getvalue()
+
+    def tearDown(self):
+        with runtime._lock:
+            runtime._jobs.pop('twin', None)
+            runtime._jobs.pop('list', None)
+
+    def post(self, job_id: str):
+        with app.test_client().post(
+            '/api/restore',
+            data={'image': (BytesIO(self.photo), 'a.png'), 'method': 'photo', 'strength': '1', 'job': job_id},
+        ) as reply:
+            return reply.status_code
+
+    def _run_pair(self, fake_restore):
+        real_job = runtime.job
+        entered, second_queued = [], Event()
+
+        @contextmanager
+        def track_job(job_id):
+            with real_job(job_id):
+                entered.append(job_id)
+                if len(entered) == 2:
+                    second_queued.set()
+                yield
+
+        return patch.object(server, 'restore_image', fake_restore), patch.object(server, 'job', track_job), second_queued
+
+    def test_the_second_keeps_its_progress_and_stop(self):
+        first_in, release_first = Event(), Event()
+        second_in, release_second = Event(), Event()
+        calls = 0
+
+        def fake_restore(rgb, *_args, **_kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                runtime.stage(2, 2)
+                first_in.set()
+                release_first.wait(10)
+                return rgb.copy()
+            runtime.step(6, 10)
+            second_in.set()
+            release_second.wait(10)
+            runtime.step(7, 10)
+            return rgb.copy()
+
+        p_restore, p_job, second_queued = self._run_pair(fake_restore)
+        results = {}
+        t1 = Thread(target=lambda: results.__setitem__(1, self.post('twin')))
+        t2 = Thread(target=lambda: results.__setitem__(2, self.post('twin')))
+        with p_restore, p_job:
+            t1.start()
+            try:
+                self.assertTrue(first_in.wait(10))
+                t2.start()
+                self.assertTrue(second_queued.wait(10))
+                release_first.set()
+                self.assertTrue(second_in.wait(10))
+                with app.test_client().get('/api/progress/twin') as prog:
+                    seen = prog.get_json()
+                with app.test_client().post('/api/cancel', data={'job': 'twin'}) as stop:
+                    self.assertEqual(stop.status_code, 204)
+            finally:
+                release_first.set()
+                release_second.set()
+                t1.join(10)
+                if t2.ident is not None:
+                    t2.join(10)
+        self.assertEqual(seen, {'done': 6, 'total': 10, 'stage': 1, 'stages': 1})
+        self.assertEqual((results[1], results[2]), (200, 409))
+        self.assertNotIn('twin', runtime._jobs)
+
+    def test_stop_reaches_both(self):
+        first_in, release_first = Event(), Event()
+
+        def fake_restore(rgb, *_args, **_kwargs):
+            runtime.stage(2, 2)
+            first_in.set()
+            release_first.wait(10)
+            runtime.step(1, 2)
+            return rgb.copy()
+
+        p_restore, p_job, second_queued = self._run_pair(fake_restore)
+        results = {}
+        t1 = Thread(target=lambda: results.__setitem__(1, self.post('twin')))
+        t2 = Thread(target=lambda: results.__setitem__(2, self.post('twin')))
+        with p_restore, p_job:
+            t1.start()
+            try:
+                self.assertTrue(first_in.wait(10))
+                t2.start()
+                self.assertTrue(second_queued.wait(10))
+                with app.test_client().post('/api/cancel', data={'job': 'twin'}) as stop:
+                    self.assertEqual(stop.status_code, 204)
+            finally:
+                release_first.set()
+                t1.join(10)
+                if t2.ident is not None:
+                    t2.join(10)
+        self.assertEqual((results[1], results[2]), (409, 409))
+        self.assertNotIn('twin', runtime._jobs)
+
+    def test_stop_between_two_requests_stops_the_next(self):
+        self.assertEqual(self.post('list'), 200)
+        runtime.cancel('list')
+        self.assertEqual(self.post('list'), 409)
+        self.assertEqual(self.post('list'), 200)
+        self.assertNotIn('list', runtime._jobs)
+        self.assertNotIn('twin', runtime._jobs)
 
 
 if __name__ == '__main__':

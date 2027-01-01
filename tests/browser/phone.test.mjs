@@ -215,4 +215,25 @@ describe("The page stays",{concurrency:3},()=>{
   await page.js("showTab('photo');for(const b of [...document.querySelectorAll('#batchList .drop')])b.click()");await wait(200);
   assert.equal(await page.js("keep.note?.job"),job);
  });
+ check("and Stop ends a video",async({page})=>{
+  await startVideo(page,5);await page.js("$('vCancel').click()");
+  await page.until("!v.job&&/Đã dừng/.test($('vNoticeText').textContent)",5);
+ });
+ check("and Stop frees the computer for the next photo",async({page})=>{
+  await page.choose(B);await page.js(run("ml_denoise"));await wait(800);
+  await page.js("$('cancel').click()");await page.until("!busy()",5);
+  await page.js(run("photo"));await page.until(DONE,10);
+ });
+ check("and the browser sends the same request twice: it is worked on once",async({page,proxy})=>{
+  await page.choose(B);
+  await page.js(`const real=window.fetch;window.fetch=(url,o)=>{
+   if(!o?.headers?.["X-Ticket"])return real(url,o);
+   real(url,{...o,signal:undefined}).catch(()=>{});
+   return new Promise((ok,no)=>setTimeout(()=>real(url,o).then(ok,no),500));
+  };true`);
+  await page.js(run("learned"));await page.until(DONE,15);
+  assert.ok(await page.js("$('notice').hidden"));
+  assert.equal(proxy.count(RESTORE),2);
+  assert.ok(proxy.count("GET /api/reply/")>=1);
+ });
 });

@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
-from threading import Condition, Timer, current_thread
+from threading import Lock, Timer, current_thread
 
 KEEP_SECONDS = 15*60
 KEEP_BYTES = 128*1024*1024  # the newest reply stays even when it is larger
 WORKING = object()
 _TICKET = re.compile(r'[0-9a-f-]{8,64}')
-_lock = Condition()
+_lock = Lock()
 _replies: OrderedDict[str, object] = OrderedDict()  # ticket → WORKING or (status, headers, body)
 _timers: dict[str, Timer] = {}
 
@@ -21,14 +21,12 @@ _timers: dict[str, Timer] = {}
 def begin(ticket: str):
     """Note that a request is being worked on: (ticket, None), or ('', None) for something that is not a ticket.
 
-    A browser may send a request again by itself when the connection breaks. That one waits
-    for the work already going on and gets the same reply: ('', reply).
+    A browser may send a request again while the first one is still running or already finished.
+    It never holds a server thread waiting: it gets ('', WORKING) or ('', reply) at once.
     """
     if not _TICKET.fullmatch(ticket):
         return '', None
     with _lock:
-        while _replies.get(ticket) is WORKING:
-            _lock.wait()
         if ticket in _replies:
             return '', _replies[ticket]
         _replies[ticket] = WORKING
@@ -50,7 +48,6 @@ def finish(ticket: str, status: int, headers: list[tuple[str, str]], body: bytes
                 del _replies[name]
                 _timers.pop(name).cancel()
         _timers[ticket] = timer
-        _lock.notify_all()
     timer.start()
 
 
@@ -62,11 +59,10 @@ def _forget(ticket: str) -> None:
 
 
 def drop(ticket: str) -> None:
-    """Forget a request that ended without a reply, so that nobody waits for one."""
+    """Forget a request that ended without a reply, so polling stops seeing WORKING."""
     with _lock:
         if _replies.get(ticket) is WORKING:
             del _replies[ticket]
-            _lock.notify_all()
 
 
 def find(ticket: str):

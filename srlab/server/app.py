@@ -75,6 +75,8 @@ def local_post():
         return jsonify(error='Yêu cầu phải đến từ trang SR Lab.'), 403
     if request.method == 'POST':
         g.ticket,reply = replies.begin(request.headers.get('X-Ticket',''))
+        if reply is replies.WORKING:
+            return '', 202
         if reply:
             return replay(reply)
 
@@ -131,7 +133,7 @@ def sample():
 def work():
     # Registered before waiting for the lock, so a queued job can be stopped too.
     with job(request.form.get('job','')[:64]), WORK, awake():
-        step()
+        stage(1,1)
         yield
 
 

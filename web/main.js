@@ -506,7 +506,7 @@ async function deliver(url,body,signal){
   const returned=new Promise((_,no)=>{back=()=>{if(document.hidden)away=true;else if(away)no(TypeError("returned"))}});
   if(touch)document.addEventListener("visibilitychange",back);
   try{
-   const sent=reach(url,{method:"POST",body,signal:direct.signal,headers:{"X-Ticket":ticket}}).then(async r=>new Response(await r.blob(),r));
+   const sent=reach(url,{method:"POST",body,signal:direct.signal,headers:{"X-Ticket":ticket}}).then(async r=>{if(r.status===202)throw TypeError("working");return new Response(await r.blob(),r)});
    sent.catch(()=>{});
    return await Promise.race([sent,returned]);
   }catch(e){
@@ -601,9 +601,14 @@ function track(label,estimate=true){
   $("progressText").textContent=label+(p.stages>1?" · bước "+p.stage+"/"+p.stages:"")+" · "+Math.round(100*p.done/p.total)+"%"+(left>=60?" · còn khoảng "+Math.round(left/60)+" phút":left>=3?" · còn khoảng "+Math.round(left)+" giây":"");
  },700);
 }
+function tellStop(job){
+ // sendBeacon uses no-cors, so Safari sends Origin: null under Referrer-Policy: no-referrer and gets 403.
+ const body=new FormData();body.append("job",job);
+ fetch("/api/cancel",{method:"POST",body,keepalive:true}).catch(()=>{});
+}
 function stopServer(){
  if(!state.job)return;
- const body=new FormData();body.append("job",state.job.id);navigator.sendBeacon("/api/cancel",body);
+ tellStop(state.job.id);
 }
 $("findMotion").onclick=async()=>{
  if(busy()||!state.source)return;

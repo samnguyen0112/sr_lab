@@ -411,10 +411,10 @@ $("vBench").onclick=()=>{if(!$("vBench").disabled)vWork("benchmark",{},"Đang đ
 $("vCancel").onclick=()=>{
  if(!v.job)return;
  $("vCancel").disabled=true;$("vProgressText").textContent="Đang dừng…";
- const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body);
+ tellStop(v.job);
 };
 // A phone finds its run again when it is back (resume.js).
-addEventListener("pagehide",()=>{if(v.job&&(keep.note?.job!==v.job||keep.note.done)){const body=new FormData();body.append("job",v.job);navigator.sendBeacon("/api/cancel",body)}});
+addEventListener("pagehide",()=>{if(v.job&&(keep.note?.job!==v.job||keep.note.done))tellStop(v.job)});
 addEventListener("beforeunload",e=>{if(v.job)e.preventDefault()});
 let vCsvUrl;
 function showVideoReport(r){
